@@ -1,0 +1,116 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-plangraph-plan",
+  "verifies": "mg-plangraph-plan",
+  "candidate_commit": "e5ae77b8c61763ee4d21934c10950cad452fb777",
+  "frozen": {
+    "head": "e5ae77b8c61763ee4d21934c10950cad452fb777",
+    "manifest_sha256": "a1ff90138a0af60c0360aeb97345d8cebe66c989408ff50cbb016ee4be62b887"
+  },
+  "dispatch": {
+    "base_commit": "249bae52fe65c35fa0d158a472ef7b1cb97d72f9",
+    "brief_sha256": "b82a48b6d4cc00cdb95a360822bd2d225899a90aa0aabf33bd7cfe81c532621c",
+    "done_sha256": "da0c2df1222530f87fd35026aca412f9a97a8610fed02a660351b9de500acaf3"
+  },
+  "models": {
+    "author": "google/gemini-4-neon",
+    "verifier": "stepfun/step-5-preview"
+  },
+  "verdict": "accepted",
+  "proofs_reopened": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10"
+  ],
+  "defects": [],
+  "new_defects": [],
+  "notes": [
+    "Cross-family QA by stepfun/step-5-preview entirely in scratch clones; no product checkout, worktree, branch ref or installed skill was mutated.",
+    "Hosted CI verify, full Linux test:node and the 7.5.1 self-judge are external gates (PENDING-CI, PENDING-NODE, PENDING-SELFJUDGE).",
+    "The three external gates have since executed and passed; this seat independently inspected their evidence (GitHub Actions API run records, the 7.5.1 self-judge RUN.txt three-way comparison, and the Q147 Hetzner Linux gate report) and recorded them as inspected, not self-executed. The worktrees carry charter reopen attestations for proofs 1-7 (vocabulary) and 1-10 (plangraph), including runs gh-ci-46182592174 and gh-ci-46182595578."
+  ],
+  "checks": [
+    {
+      "id": "C01",
+      "classification": "executed",
+      "description": "Scope: git diff d225c034..frozen-head -- src/closeout/bundle-runtime.ts is empty (0 lines); touched files match charter/DONE/<slice>.md only; no package.json/version bump; 0 removed or edited baseline test lines; 0 added TS comments; 0 PII matches on every touched file."
+    },
+    {
+      "id": "C02",
+      "classification": "executed",
+      "description": "charter check --strict exits ok in the scratch clone; charter gate --dispatch <slice> dispatched at the DONE-list done_sha256; freeze record head/tree/manifest_sha256 match the frozen target; dispatch base_commit and brief_sha256 match the brief; DONE-file sha256 equals the dispatch done_sha256."
+    },
+    {
+      "id": "C03",
+      "classification": "executed",
+      "description": "Build: pnpm install --frozen-lockfile --ignore-scripts --offline, bun run build:materials and pnpm exec tsc --noEmit exit 0; bun run build:raw twice yields identical sha256 for bin/mister-clean.js and MANIFEST.sha256 equal to the frozen committed bytes; sync:cli:check and manifest:package:check pass (82 entries)."
+    },
+    {
+      "id": "C04",
+      "classification": "executed",
+      "description": "audit:public passes (83 files) and the inspection.test.ts private-identifier tree test exits 0 with 1 passed."
+    },
+    {
+      "id": "P1",
+      "classification": "executed",
+      "description": "plangraph proof 1 starter-plan-is-clean: reopen green; mutant (plangraph pass removed from auditPlanningArtifacts chain) failed with planning_input_unparsed (exit 1); restored green."
+    },
+    {
+      "id": "P2",
+      "classification": "executed",
+      "description": "plangraph proof 2 populated-plan-is-clean: reopen green; mutant (recognition false when nodes non-empty) failed the three-finding case (exit 1); restored green."
+    },
+    {
+      "id": "P3",
+      "classification": "executed",
+      "description": "plangraph proof 3 recognition-is-by-structure: both reopens green; mutant (recognition requires plans/graph.json path) failed the planning/anything.json case (exit 1); restored green; multi-artifact collection test unchanged and green."
+    },
+    {
+      "id": "P4",
+      "classification": "executed",
+      "description": "plangraph proof 4 near-plans-fail-closed: reopen green; mutant A (any object with a nodes array recognized) and mutant B (classify despite parse error) each failed the near-plan case (exit 1); restored green after each."
+    },
+    {
+      "id": "P5",
+      "classification": "executed",
+      "description": "plangraph proof 5 classification-is-visible: reopen green; mutant (empty rationale) failed the rationale assertion (exit 1); restored green."
+    },
+    {
+      "id": "P6",
+      "classification": "executed",
+      "description": "plangraph proof 6 other-debt-still-found: reopen green; mutant (classify every source once one plan is seen) failed (exit 1); restored green."
+    },
+    {
+      "id": "P7",
+      "classification": "executed",
+      "description": "Full src/closeout/plangraph-plan.test.ts: 7 passed (exit 0); bun plangraph-check.ts exits 0."
+    },
+    {
+      "id": "P8",
+      "classification": "executed",
+      "description": "Proof 8 exact built-CLI capsule: scratch package holds exactly the 82 MANIFEST paths plus MANIFEST.sha256 (83 files); bin/mister-clean.js sha256 equals the frozen repo bytes; RELEASE_ATTESTATION.json generated with git_commit e5ae77b8 (freeze commit parent, read by git) and git_tag v7.5.2; attest exits 0 with status pass and source_checkout false; audit planning --json --no-subject-hash with the capsule CLI on code-like@f44bf588, lang-guard-gate@e00f764 and round-authority@e88c10e each exits 0 with 0 findings and suppressed_by_typed_nonartifact_count=1, while the attested 7.5.1 exits 1 with 3/1/1 plans/graph.json findings; direct node <checkout>/bin/mister-clean.js exits 2 (attestation invariant unchanged)."
+    },
+    {
+      "id": "P9",
+      "classification": "inspected",
+      "description": "hosted-ci-verify (plangraph proof 9), INSPECTED (not run by this seat): gh run view -R bradheitmann/mister-clean 46182595578 --json headSha,jobs shows headSha 3ced4291f6852d1f04ba7d5679e9b135b58f8c40 with the required verify job conclusion success; the non-required charter job fails as NOT CHECKED by design. The worktree charter/.freeze/reopen/mg-plangraph-plan.json attests proof 9 under run gh-ci-46182595578."
+    },
+    {
+      "id": "P10",
+      "classification": "inspected",
+      "description": "self-judge-no-new-debt (plangraph proof 10), INSPECTED (not run by this seat): the same RUN.txt (sha256 24702c9e8c39...) and the same three-way comparison as the vocabulary proof-7 check; plangraph 3ced4291 carries the same two baseline debt classes as d225c034 (native-gate plus semantic-boundary family, count 2), so zero new debt classes; the semantic-set digest differs only because it is content-addressed. Attested under run selfjudge-751-20261128."
+    },
+    {
+      "id": "LINUX-GATE",
+      "classification": "inspected",
+      "description": "Hetzner Linux test:node gate, INSPECTED (not run by this seat): the Q147 report named in the vocabulary LINUX-GATE check gives PASS with h2_plangraph in scope: 0 red tests in test:node not also red at control d225c034 (identical sole red test, one whole rerun), 0 harness defects, 4/4 heads green on steps 1-6, bundle-runtime.ts diff empty and audit:public 83 files."
+    }
+  ]
+}

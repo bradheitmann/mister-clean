@@ -1,0 +1,12 @@
+{
+  "accepted_unix_s": 1795898149,
+  "accepted_utc": "2026-11-28T20:35:49Z",
+  "base_commit": "249bae52fe65c35fa0d158a472ef7b1cb97d72f9",
+  "brief_sha256": "b82a48b6d4cc00cdb95a360822bd2d225899a90aa0aabf33bd7cfe81c532621c",
+  "done_sha256": "da0c2df1222530f87fd35026aca412f9a97a8610fed02a660351b9de500acaf3",
+  "receipt": "qa/mg-plangraph-plan/receipt.json",
+  "receipt_sha256": "ef4cc484b932f1981e778c23d96083e6bbe578098473ebec287ae473bfcfdb6e",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-plangraph-plan",
+  "state": "accepted"
+}

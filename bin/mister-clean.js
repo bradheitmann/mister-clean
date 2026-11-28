@@ -11131,9 +11131,52 @@ function proveCurrentProjectionCommand(command, repository) {
 }
 
 // src/closeout/planning-analysis/policy.ts
-var import_yaml = __toESM(require_dist(), 1);
+var import_yaml2 = __toESM(require_dist(), 1);
 import { createHash as createHash6 } from "crypto";
 import { basename as basename4, dirname as dirname4, extname as extname3 } from "path";
+
+// src/closeout/planning-analysis/plangraph-plan.ts
+var import_yaml = __toESM(require_dist(), 1);
+var PLANGRAPH_PLAN_RATIONALE = "plangraph plan: validated by planctl plan-check, not by this audit";
+function isRecord2(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isPlangraphPlan(value) {
+  if (!isRecord2(value)) return false;
+  if (!Array.isArray(value.nodes)) return false;
+  if (value.nodes.length === 0) {
+    return typeof value.project_policy === "number" && Number.isInteger(value.project_policy) && typeof value.graph_id === "string" && value.graph_id.length > 0;
+  }
+  return value.nodes.every((node) => isRecord2(node) && typeof node.id === "string" && node.id.length > 0 && typeof node.node_type === "string" && node.node_type.startsWith("t."));
+}
+function parsePlangraphJson(content) {
+  if (!content.trimStart().startsWith("{")) return void 0;
+  try {
+    (0, import_yaml.parse)(content);
+    return JSON.parse(content);
+  } catch {
+    return void 0;
+  }
+}
+function isPlangraphPlanSource(content) {
+  return isPlangraphPlan(parsePlangraphJson(content));
+}
+function contextualizePlangraphPlanSources(sources) {
+  return sources.map((source) => {
+    if (source.compoundEnvelope !== void 0) return source;
+    if (source.declaredClass !== void 0 && !isNonArtifactPlanningClass(source.declaredClass)) {
+      return source;
+    }
+    if (!isPlangraphPlanSource(source.content)) return source;
+    return {
+      ...source,
+      classificationRationale: PLANGRAPH_PLAN_RATIONALE,
+      declaredClass: "reference"
+    };
+  });
+}
+
+// src/closeout/planning-analysis/policy.ts
 var TEXT_EXTENSIONS = /* @__PURE__ */ new Set([".json", ".md", ".mdx", ".txt", ".yaml", ".yml"]);
 var DONE = /* @__PURE__ */ new Set([
   "accept",
@@ -11770,8 +11813,8 @@ function frontmatterRange(content) {
 }
 function parseStructured(content, kind) {
   try {
-    if (kind === "json") (0, import_yaml.parse)(content);
-    const value = kind === "json" ? JSON.parse(content) : (0, import_yaml.parse)(content);
+    if (kind === "json") (0, import_yaml2.parse)(content);
+    const value = kind === "json" ? JSON.parse(content) : (0, import_yaml2.parse)(content);
     const metadata = object2(value);
     if (!metadata) return { metadata: {}, parseError: `${kind} root is not an object`, structured: false };
     return { metadata, structured: true };
@@ -12926,7 +12969,8 @@ function parseArtifact(source) {
   const contextualPolicy = implicitPlanningPolicy(source, parsed.metadata);
   const contextualEvidence = implicitPlanningEvidence(source, parsed.metadata);
   const contextualCompound = Boolean(source.compoundEnvelope);
-  const nonArtifactRequested = contextualPolicy || contextualEvidence || contextualCompound || isNonArtifactPlanningClass(source.declaredClass ?? "") || isNonArtifactPlanningClass(type);
+  const contextualPlangraph = isNonArtifactPlanningClass(source.declaredClass ?? "") && Boolean(source.classificationRationale?.trim()) && isPlangraphPlanSource(source.content);
+  const nonArtifactRequested = contextualPolicy || contextualEvidence || contextualCompound || contextualPlangraph || isNonArtifactPlanningClass(source.declaredClass ?? "") || isNonArtifactPlanningClass(type);
   const classificationRationale = scalarAliasValues(
     parsed.metadata,
     ["classification_rationale", "justification", "non_artifact_rationale", "rationale", "reason"],
@@ -13001,7 +13045,7 @@ function parseArtifact(source) {
     "relationship_target_column",
     "rollup_target_column"
   ]).length > 0;
-  const contextualNonArtifact = (contextualPolicy || contextualEvidence || contextualCompound) && parsed.parseError === void 0;
+  const contextualNonArtifact = (contextualPolicy || contextualEvidence || contextualCompound || contextualPlangraph) && parsed.parseError === void 0;
   const nonArtifact = contextualNonArtifact || nonArtifactRequested && nonArtifactRationale && !hasPlanningSignals;
   const structuredSurface = parsed.structured || table.length > 0 || currentBody.values.length > 0;
   const structured = parsed.parseError === void 0 && (nonArtifact || structuredSurface && hasPlanningSignals);
@@ -13640,8 +13684,10 @@ function auditPlanningCompletionRollups(artifacts, childrenByParent, findings) {
   }
 }
 function auditPlanningArtifacts(sources, planningRootCount = sources.length > 0 ? 1 : 0, options = {}) {
-  const artifacts = contextualizeGovernanceValidatorSources(
-    contextualizeDispatchPacketSources(sources)
+  const artifacts = contextualizePlangraphPlanSources(
+    contextualizeGovernanceValidatorSources(
+      contextualizeDispatchPacketSources(sources)
+    )
   ).map(parseArtifact);
   const findings = [];
   for (const artifact of artifacts) {
@@ -14213,7 +14259,7 @@ import { createHash as createHash9 } from "crypto";
 import { isDeepStrictEqual } from "util";
 
 // src/closeout/semantic.ts
-var import_yaml2 = __toESM(require_dist(), 1);
+var import_yaml3 = __toESM(require_dist(), 1);
 import { createHash as createHash8 } from "crypto";
 import { spawnSync as spawnSync3 } from "child_process";
 import { existsSync as existsSync3, lstatSync as lstatSync4, readFileSync as readFileSync3, readlinkSync as readlinkSync2 } from "fs";
@@ -14302,10 +14348,10 @@ function planningRecord(path, content) {
   try {
     const extension = extname4(path).toLocaleLowerCase("und");
     if (extension === ".json") return object3(JSON.parse(content));
-    if (extension === ".yaml" || extension === ".yml") return object3((0, import_yaml2.parse)(content));
+    if (extension === ".yaml" || extension === ".yml") return object3((0, import_yaml3.parse)(content));
     if (extension === ".md" || extension === ".mdx") {
       const metadata = frontmatter(content);
-      return metadata ? object3((0, import_yaml2.parse)(metadata)) : void 0;
+      return metadata ? object3((0, import_yaml3.parse)(metadata)) : void 0;
     }
   } catch {
     return void 0;
@@ -14611,7 +14657,7 @@ function nativeRoutes(root, paths, packages) {
   for (const workflowPath of paths.filter((path) => /^\.github\/workflows\/[^/]+\.ya?ml$/u.test(path))) {
     let document;
     try {
-      document = (0, import_yaml2.parse)(readFileSync3(resolve7(root, workflowPath), "utf8"));
+      document = (0, import_yaml3.parse)(readFileSync3(resolve7(root, workflowPath), "utf8"));
     } catch {
       routes.skipped.push(`${workflowPath}: unparseable workflow`);
       continue;
@@ -23799,7 +23845,7 @@ function auditLanguagePolicy(root) {
 }
 
 // src/closeout/github-actions.ts
-var import_yaml3 = __toESM(require_dist(), 1);
+var import_yaml4 = __toESM(require_dist(), 1);
 import { createHash as createHash17 } from "crypto";
 import { execFileSync as execFileSync5 } from "child_process";
 import { lstatSync as lstatSync8, readFileSync as readFileSync8 } from "fs";
@@ -24017,7 +24063,7 @@ function auditWorkflow(repository, path, text3) {
   const findings = [];
   let workflow;
   try {
-    const document = (0, import_yaml3.parseDocument)(text3, { prettyErrors: false, uniqueKeys: true });
+    const document = (0, import_yaml4.parseDocument)(text3, { prettyErrors: false, uniqueKeys: true });
     if (document.errors.length > 0) throw new Error(document.errors.map((error) => error.message).join("; "));
     workflow = document.toJS({ mapAsMap: true });
     if (!(workflow instanceof Map)) throw new Error("workflow root is not a mapping");

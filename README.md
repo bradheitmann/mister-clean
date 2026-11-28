@@ -295,6 +295,17 @@ binary, and symlinked entries inside a discovered planning root fail the
 standalone audit; a CLEAN bundle must include every live entry and explicitly
 classify unsupported regular files as reasoned non-artifacts.
 
+A plangraph plan is recognized by its JSON structure, never by its path: a JSON
+object root with a `nodes` array where every node is an object carrying a
+nonempty string `id` and a `node_type` starting with `t.`, or an empty `nodes`
+array accompanied by an integer `project_policy` and a nonempty string
+`graph_id`. Recognized plans are classified as `reference` with rationale
+`plangraph plan: validated by planctl plan-check, not by this audit` and are
+not expanded into Mister Clean completion artifacts; `planctl plan-check`
+validates them rather than this audit. A near-plan that fails structural
+recognition or JSON parsing (including duplicate keys) is never classified and
+fails closed under the normal planning audit rules.
+
 The installed skill resolves the same standalone CLI from its own
 `bin/mister-clean.js`; it never
 assumes the target repository contains Mister Clean tooling. Keep the report,

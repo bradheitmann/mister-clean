@@ -1,0 +1,69 @@
+{
+  "done_sha256": "da0c2df1222530f87fd35026aca412f9a97a8610fed02a660351b9de500acaf3",
+  "entries": [
+    {
+      "evidence_sha256": "586fb54a58e123b911a399b1eab015e7075f94d8c6f3c423f42a436e5fc08dd0",
+      "proof": "1",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "94f9b9bb06cc1d94a18c517097c7ff45aaf6c0ee12b68cbc97b636d49cb0d6aa",
+      "proof": "2",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "25288738a6a0896b088e768ed4646fe1b02558c02030e38ca59cfacb6056a221",
+      "proof": "3",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "5a87bcf9b45f24ae82f7a78fff0c3dfa4a22cd7e7344d5be32dc5b0d34cac760",
+      "proof": "4",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "3da9f7e2da84f20752e0827c6cfc26e8f19316d9aa42219c895dead511ef7308",
+      "proof": "5",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "c668bd56a056152cda032a85f6adea29fc6bc3b59f5be16eac9931f9f692eef5",
+      "proof": "6",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "d1bf8e69e1a848c425594fdb7f1e3b2c21db1af2c6da245efa91b25af5508a02",
+      "proof": "7",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "e3913e9d1b2859e5ddd7e3cc63441716ab8914d093d5d4da8b3ae194e2229149",
+      "proof": "8",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "2e6175163682e8d22cb2f79390c63fb98e595fdac443cf1fe64b76ff1b429e2b",
+      "proof": "9",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "gh-ci-46182595578"
+    },
+    {
+      "evidence_sha256": "24702c9e8c3954c5ac042ff44b9267b167185540307699a4ba8dd7b548ab170e",
+      "proof": "10",
+      "recorded_utc": "2026-11-28T20:16:26Z",
+      "run_id": "selfjudge-751-20261128"
+    }
+  ],
+  "head": "e5ae77b8c61763ee4d21934c10950cad452fb777",
+  "manifest_sha256": "a1ff90138a0af60c0360aeb97345d8cebe66c989408ff50cbb016ee4be62b887",
+  "schema_version": "charter.reopen/1",
+  "slice": "mg-plangraph-plan"
+}

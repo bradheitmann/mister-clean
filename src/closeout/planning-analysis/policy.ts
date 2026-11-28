@@ -3,6 +3,7 @@ import { basename, dirname, extname } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { foldCase } from "../normalization.js";
 import { planningLaneLifecycle } from "./lifecycle.js";
+import { contextualizePlangraphPlanSources, isPlangraphPlanSource } from "./plangraph-plan.js";
 
 /** Private composition hooks. Never exported through the supported package surface. */
 export interface PlanningRepositoryObservations {
@@ -1936,7 +1937,10 @@ function parseArtifact(source: PlanningSource): Artifact {
   const contextualPolicy = implicitPlanningPolicy(source, parsed.metadata);
   const contextualEvidence = implicitPlanningEvidence(source, parsed.metadata);
   const contextualCompound = Boolean(source.compoundEnvelope);
-  const nonArtifactRequested = contextualPolicy || contextualEvidence || contextualCompound
+  const contextualPlangraph = isNonArtifactPlanningClass(source.declaredClass ?? "")
+    && Boolean(source.classificationRationale?.trim())
+    && isPlangraphPlanSource(source.content);
+  const nonArtifactRequested = contextualPolicy || contextualEvidence || contextualCompound || contextualPlangraph
     || isNonArtifactPlanningClass(source.declaredClass ?? "")
     || isNonArtifactPlanningClass(type);
   const classificationRationale = scalarAliasValues(
@@ -2034,7 +2038,7 @@ function parseArtifact(source: PlanningSource): Artifact {
       "child_relationship_role", "child_target_column", "relationship_role", "relationship_target_column",
       "rollup_target_column",
     ]).length > 0;
-  const contextualNonArtifact = (contextualPolicy || contextualEvidence || contextualCompound)
+  const contextualNonArtifact = (contextualPolicy || contextualEvidence || contextualCompound || contextualPlangraph)
     && parsed.parseError === undefined;
   const nonArtifact = contextualNonArtifact
     || (nonArtifactRequested && nonArtifactRationale && !hasPlanningSignals);
@@ -2788,8 +2792,10 @@ export function auditPlanningArtifacts(
   planningRootCount = sources.length > 0 ? 1 : 0,
   options: { readonly observations?: PlanningRepositoryObservations; readonly snapshot?: string } = {},
 ): PlanningAuditResult {
-  const artifacts = contextualizeGovernanceValidatorSources(
-    contextualizeDispatchPacketSources(sources),
+  const artifacts = contextualizePlangraphPlanSources(
+    contextualizeGovernanceValidatorSources(
+      contextualizeDispatchPacketSources(sources),
+    ),
   ).map(parseArtifact);
   const findings: PlanningFinding[] = [];
 
