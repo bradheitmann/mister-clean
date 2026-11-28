@@ -62,7 +62,7 @@ import {
   type OpenGuardValidationFixture,
   type TestRecord,
 } from "./guard-authority.test-fixture.js";
-import { relative } from "node:path";
+import { isAbsolute, relative } from "node:path";
 import { createFixtureRepository, fixtureCommit } from "../test-support/fixture-repo.js";
 import { PLANNING_CONFIG_PATH, PLANNING_CONFIG_SCHEMA } from "./repository.js";
 import type { FilePort } from "./bundle.js";
@@ -3564,9 +3564,11 @@ describe("planning scope", { timeout: 120_000 }, () => {
     const evidence = join(root, "evidence");
     await mkdir(join(repo, "workspace", "nested"), { recursive: true });
     await mkdir(join(repo, "workspace", "tagged"), { recursive: true });
+    await mkdir(join(repo, "a"), { recursive: true });
     await mkdir(outside, { recursive: true });
     await mkdir(evidence, { recursive: true });
     await writeFile(join(repo, "workspace", "nested", "note.md"), "fixture\n", "utf8");
+    await writeFile(join(repo, "a", "note.md"), "other\n", "utf8");
     await writeFile(
       join(repo, "workspace", "tagged", "CACHEDIR.TAG"),
       "Signature: 8a477f597d28d172789f06886806bc55\n",
@@ -3583,22 +3585,50 @@ describe("planning scope", { timeout: 120_000 }, () => {
       exclusions: ["workspace/tagged"],
     });
     const entry = census.entries[0]!;
-    const invalidRootCases: readonly unknown[] = [
-      ["workspace", "workspace"],
-      ["workspace", "workspace/nested"],
-      "workspace",
-      ["workspace", 23],
-      ["workspace/z", "workspace/a"],
-      ["../outside"],
-      ["escape"],
+    const makeSystem = (id: string, roots: unknown, censusOverride?: unknown) => ({
+      id,
+      kind: "repo_files",
+      sources: ["workspace"],
+      schema_sources: ["fixture"],
+      validators: ["fixture"],
+      corpus: {
+        roots,
+        include_globs: ["**/*.md"],
+        total: 1,
+        classified: 1,
+        unclassified: 0,
+        artifacts: [{
+          path: entry.path,
+          class: "reference",
+          classification_rationale: "fixture",
+          sha256: entry.sha256,
+          byte_length: entry.byte_length,
+        }],
+        census: censusOverride === undefined ? { ...census, scope: { ...census.scope, roots } } : censusOverride,
+      },
+    });
+    const invalidSystemCases: ReadonlyArray<readonly unknown[]> = [
+      [makeSystem("repository-planning", ["workspace", "workspace"])],
+      [makeSystem("repository-planning", ["workspace", "workspace/nested"])],
+      [makeSystem("repository-planning", "workspace")],
+      [makeSystem("repository-planning", ["workspace", 23])],
+      [makeSystem("repository-planning", ["workspace/z", "workspace/a"])],
+      [makeSystem("repository-planning", [])],
+      [makeSystem("repository-planning", ["workspace/"])],
+      [makeSystem("repository-planning", ["workspace/./nested"])],
+      [makeSystem("repository-planning", ["../outside"])],
+      [makeSystem("repository-planning", ["escape"])],
+      [makeSystem("repository-planning", ["workspace"], { ...census, entries: null, scope: { ...census.scope, roots: [] } })],
+      [makeSystem("repository-planning", ["workspace"], "invalid")],
+      [makeSystem("valid-first", ["workspace"]), makeSystem("invalid-second", ["../outside"])],
     ];
 
-    const runCase = async (roots: unknown) => {
+    const runCase = async (systems: readonly unknown[]) => {
       const seenIo: string[] = [];
       const observe = (kind: string, path: string): void => {
         const rel = relative(repo, path);
-        if (rel === "workspace" || rel.startsWith("workspace/")) {
-          seenIo.push(`${kind} ${rel}`);
+        if (rel !== ".." && !rel.startsWith("../") && !isAbsolute(rel)) {
+          seenIo.push(`${kind} ${rel || "."}`);
         }
       };
       const files: FilePort = {
@@ -3617,28 +3647,7 @@ describe("planning scope", { timeout: 120_000 }, () => {
         manifest: { path: "manifest.json", sha256: "0".repeat(64) },
         planning_discovery: {
           unknown: false,
-          systems: [{
-            id: "repository-planning",
-            kind: "repo_files",
-            sources: ["workspace"],
-            schema_sources: ["fixture"],
-            validators: ["fixture"],
-            corpus: {
-              roots,
-              include_globs: ["**/*.md"],
-              total: 1,
-              classified: 1,
-              unclassified: 0,
-              artifacts: [{
-                path: entry.path,
-                class: "reference",
-                classification_rationale: "fixture",
-                sha256: entry.sha256,
-                byte_length: entry.byte_length,
-              }],
-              census: { ...census, scope: { ...census.scope, roots } },
-            },
-          }],
+          systems,
         },
       };
       const bundlePath = join(evidence, "bundle.json");
@@ -3655,13 +3664,19 @@ describe("planning scope", { timeout: 120_000 }, () => {
       };
     };
 
-    for (const invalidRoots of invalidRootCases) {
-      const observed = await runCase(invalidRoots);
+    for (const invalidSystems of invalidSystemCases) {
+      const observed = await runCase(invalidSystems);
       expect(observed.planningErrors.length).toBeGreaterThan(0);
       expect(observed.seenIo).toEqual([]);
     }
 
-    const validObserved = await runCase(["workspace"]);
+    const disagreeObserved = await runCase([
+      makeSystem("repository-planning", ["workspace"], { ...census, scope: { ...census.scope, roots: ["a"] } }),
+    ]);
+    expect(disagreeObserved.planningErrors.some((error) => error.includes("must equal corpus.roots"))).toBe(true);
+    expect(disagreeObserved.seenIo.filter((item) => item.startsWith("readBytes ") || item.startsWith("readText "))).toEqual([]);
+
+    const validObserved = await runCase([makeSystem("repository-planning", ["workspace"])]);
     expect(validObserved.planningErrors).toEqual([]);
     expect(validObserved.seenIo.length).toBeGreaterThan(0);
   });

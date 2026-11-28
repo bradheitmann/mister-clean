@@ -10692,15 +10692,17 @@ function* runPlanningDiscovery(repoRoot, exclude) {
   const fileExcludes = [...exclude, PLANNING_CONFIG_PATH];
   const rootEntries = yield { kind: "listDirectory", directory: repoRoot };
   const queue = [
-    { directory: repoRoot, entries: rootEntries }
+    { directory: repoRoot, entries: rootEntries, inAcceptedRoot: false }
   ];
   while (queue.length > 0) {
-    const { directory, entries: entries2 } = queue.shift();
+    const { directory, entries: entries2, inAcceptedRoot } = queue.shift();
     const relativePath = relative3(repoRoot, directory);
     const visible = entries2.filter((entry) => !PLANNING_IGNORED_NAMES.has(entry.name));
-    for (const entry of visible) {
-      if (entry.kind === "file" && isCanonicalPlanningFileName(entry.name) && !isPlanningPathExcluded(join2(relativePath, entry.name), fileExcludes)) {
-        candidates.add(join2(directory, entry.name));
+    if (!inAcceptedRoot) {
+      for (const entry of visible) {
+        if (entry.kind === "file" && isCanonicalPlanningFileName(entry.name) && !isPlanningPathExcluded(join2(relativePath, entry.name), fileExcludes)) {
+          candidates.add(join2(directory, entry.name));
+        }
       }
     }
     const eligibleDirectories = [];
@@ -10723,17 +10725,24 @@ function* runPlanningDiscovery(repoRoot, exclude) {
       }
       eligibleDirectories.push({ name: entry.name, path: childPath, entries: childListed });
     }
+    if (inAcceptedRoot) {
+      for (const child of eligibleDirectories) {
+        queue.push({ directory: child.path, entries: child.entries, inAcceptedRoot: true });
+      }
+      continue;
+    }
     const laneCount = eligibleDirectories.filter((child) => PLANNING_LANE_NAMES.has(child.name.toLocaleLowerCase("und"))).length;
     if (laneCount >= 2 && relativePath !== "") {
       candidates.add(directory);
+      for (const child of eligibleDirectories) {
+        queue.push({ directory: child.path, entries: child.entries, inAcceptedRoot: true });
+      }
       continue;
     }
     for (const child of eligibleDirectories) {
-      if (PLANNING_DIRECTORY_NAMES.has(child.name.toLocaleLowerCase("und"))) {
-        candidates.add(child.path);
-      } else {
-        queue.push({ directory: child.path, entries: child.entries });
-      }
+      const accepted = PLANNING_DIRECTORY_NAMES.has(child.name.toLocaleLowerCase("und"));
+      if (accepted) candidates.add(child.path);
+      queue.push({ directory: child.path, entries: child.entries, inAcceptedRoot: accepted });
     }
   }
   return finalizePlanningRoots(repoRoot, candidates);
@@ -27398,7 +27407,10 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
   for (const [index, raw] of systems.entries()) {
     const spath = `${path}.systems[${index}]`;
     const system = requireObject(raw, ["id", "kind", "sources", "schema_sources", "validators", "corpus"], spath, errors);
-    if (!system) continue;
+    if (!system) {
+      rootPreflightFailed = true;
+      continue;
+    }
     if (!text(system.id)) errors.push(`${spath}.id: required`);
     else if (systemIds.has(system.id)) errors.push(`${spath}.id: duplicate ${JSON.stringify(system.id)}`);
     else systemIds.add(system.id);
@@ -27409,7 +27421,10 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
       }
     }
     const corpus = requireObject(system.corpus, ["roots", "include_globs", "total", "classified", "unclassified", "artifacts"], `${spath}.corpus`, errors);
-    if (!corpus) continue;
+    if (!corpus) {
+      rootPreflightFailed = true;
+      continue;
+    }
     let corpusRoots;
     if (system.kind === "repo_files") {
       const corpusRootSet = validateCensusRootSet(corpus.roots, `${spath}.corpus.roots`, { requireSorted: true });
@@ -27426,23 +27441,37 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
     const roots = array2(corpus.roots).filter(text);
     const includeGlobs = array2(corpus.include_globs).filter(text);
     const artifacts = array2(corpus.artifacts);
+    const hasCensus = corpus.census !== void 0;
     const rawFileCensus = object5(corpus.census);
     let fileCensus;
     let censusRoots;
-    if (system.kind === "repo_files" && (repo || clean) && !rawFileCensus) {
+    if (system.kind === "repo_files" && (repo || clean) && !hasCensus) {
       errors.push(`${spath}.corpus.census: canonical file census is required for a live or CLEAN repository-file corpus`);
-    }
-    if (rawFileCensus) {
-      if (rawFileCensus.record_type !== "mister-clean.file-census" || rawFileCensus.schema_version !== "1.0" || !object5(rawFileCensus.scope) || !object5(rawFileCensus.summary) || !Array.isArray(rawFileCensus.entries)) {
+      rootPreflightFailed = true;
+    } else if (hasCensus && !rawFileCensus) {
+      errors.push(`${spath}.corpus.census: malformed canonical file census`);
+      rootPreflightFailed = true;
+    } else if (rawFileCensus) {
+      const rawScope = object5(rawFileCensus.scope);
+      if (rawFileCensus.record_type !== "mister-clean.file-census" || rawFileCensus.schema_version !== "1.0" || !rawScope || !object5(rawFileCensus.summary) || !Array.isArray(rawFileCensus.entries)) {
         errors.push(`${spath}.corpus.census: malformed canonical file census`);
+        if (rawScope) {
+          const rawScopeRootSet = validateCensusRootSet(rawScope.roots, `${spath}.corpus.census.scope.roots`, { requireSorted: true });
+          if (rawScopeRootSet.errors.length > 0) errors.push(...rawScopeRootSet.errors);
+        }
+        rootPreflightFailed = true;
       } else fileCensus = rawFileCensus;
     }
+    let rootsDisagree = false;
     if (fileCensus) {
       for (const error of validateFileCensus(fileCensus)) errors.push(`${spath}.corpus.census: ${error}`);
       const censusRootSet = validateCensusRootSet(fileCensus.scope.roots, `${spath}.corpus.census.scope.roots`, { requireSorted: true });
       censusRoots = censusRootSet.roots;
       if (censusRootSet.errors.length > 0) rootPreflightFailed = true;
-      if (!stableEqual2(fileCensus.scope.roots, roots)) errors.push(`${spath}.corpus.census.scope.roots: must equal corpus.roots`);
+      if (!stableEqual2(fileCensus.scope.roots, roots)) {
+        errors.push(`${spath}.corpus.census.scope.roots: must equal corpus.roots`);
+        rootsDisagree = true;
+      }
       if (fileCensus.summary.file_count !== artifacts.length) errors.push(`${spath}.corpus.census.summary.file_count: must equal artifact rows`);
     }
     if (system.kind === "repo_files" && includeGlobs.length === 0) errors.push(`${spath}.corpus.include_globs: repo_files requires at least one discovery glob`);
@@ -27489,7 +27518,8 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
       corpusRoots,
       artifacts,
       fileCensus,
-      censusRoots
+      censusRoots,
+      rootsDisagree
     });
   }
   if (!repo || rootPreflightFailed) return;
@@ -27519,7 +27549,7 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
   const planningSourcePaths = /* @__PURE__ */ new Set();
   const planningSources = [];
   for (const parsed of parsedSystems) {
-    if (parsed.kind !== "repo_files") continue;
+    if (parsed.kind !== "repo_files" || parsed.rootsDisagree) continue;
     const { spath, artifacts, fileCensus, censusRoots } = parsed;
     for (const [artifactIndex, rawArtifact] of artifacts.entries()) {
       const artifact = object5(rawArtifact);

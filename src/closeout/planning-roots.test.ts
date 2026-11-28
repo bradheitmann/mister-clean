@@ -198,7 +198,10 @@ describe("planning scope", () => {
     expect([...await discoverBundlePlanningRoots(repository, listWrappingPort)].sort()).toEqual(["planning"]);
     expect(counts.walkCalls).toBe(0);
     expect(counts.fullTagReads).toBe(0);
-    expect(prefixes).toEqual([["target/CACHEDIR.TAG", CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH, CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH]]);
+    expect([...prefixes].sort((left, right) => left[0].localeCompare(right[0]))).toEqual([
+      ["planning/cache/CACHEDIR.TAG", CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH, CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH],
+      ["target/CACHEDIR.TAG", CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH, CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH],
+    ]);
 
     const audit = auditPlanningRepository(repository);
     expect(audit.findings).toEqual([]);
@@ -224,25 +227,41 @@ describe("planning scope", () => {
   it("planning scope: unreadable in-scope directories fail closed while pruned trees are never listed", async () => {
     const cases = [
       { label: "canonical-unreadable", cursor: "planning", expectThrow: true },
+      { label: "canonical-descendant", cursor: "planning/hidden", expectThrow: true },
       { label: "lane-unreadable", cursor: "progress/backlog", expectThrow: true },
+      { label: "lane-descendant", cursor: "progress/backlog/hidden", expectThrow: true },
       { label: "unexcluded", cursor: "generated/unreadable", expectThrow: true },
       { label: "tagged", cursor: "generated/unreadable", expectThrow: false },
       { label: "configured", cursor: "generated/unreadable", expectThrow: false },
+      { label: "tagged-inside-root", cursor: "planning/cache/hidden", expectThrow: false },
+      { label: "excluded-inside-root", cursor: "planning/_templates/hidden", expectThrow: false },
     ] as const;
 
     for (const testCase of cases) {
       const repository = makeRepo(`unreadable-${testCase.label}`);
       put(repository, "planning/backlog/A.md", validTask);
-      if (testCase.label === "lane-unreadable") put(repository, "progress/done/a.txt", "other lane\n");
+      if (testCase.label === "lane-unreadable" || testCase.label === "lane-descendant") {
+        put(repository, "progress/done/a.txt", "other lane\n");
+      }
       put(repository, `${testCase.cursor}/plans/a.txt`, "fixture\n");
       if (testCase.label === "tagged") {
         put(repository, "generated/CACHEDIR.TAG", `${validTagPrefix}\n${"x".repeat(1_048_576)}`);
+      }
+      if (testCase.label === "tagged-inside-root") {
+        put(repository, "planning/cache/CACHEDIR.TAG", `${validTagPrefix}\n${"x".repeat(1_048_576)}`);
       }
       if (testCase.label === "configured") {
         put(
           repository,
           PLANNING_CONFIG_PATH,
           `${JSON.stringify({ schema: PLANNING_CONFIG_SCHEMA, exclude: ["generated"] }, null, 2)}\n`,
+        );
+      }
+      if (testCase.label === "excluded-inside-root") {
+        put(
+          repository,
+          PLANNING_CONFIG_PATH,
+          `${JSON.stringify({ schema: PLANNING_CONFIG_SCHEMA, exclude: ["planning/_templates"] }, null, 2)}\n`,
         );
       }
 
@@ -262,10 +281,15 @@ describe("planning scope", () => {
           }
           expect(counts.walkCalls).toBe(0);
           expect(counts.fullTagReads).toBe(0);
-          expect(listed).not.toContain("generated/unreadable");
+          expect(listed).not.toContain(testCase.cursor);
           if (testCase.label === "configured") {
             expect(listed).not.toContain("generated");
             expect(prefixes).toEqual([]);
+          } else if (testCase.label === "excluded-inside-root") {
+            expect(listed).not.toContain("planning/_templates");
+            expect(prefixes).toEqual([]);
+          } else if (testCase.label === "tagged-inside-root") {
+            expect(prefixes).toEqual([["planning/cache/CACHEDIR.TAG", CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH, CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH]]);
           } else {
             expect(prefixes).toEqual([["generated/CACHEDIR.TAG", CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH, CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH]]);
           }

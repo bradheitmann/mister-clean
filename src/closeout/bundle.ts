@@ -221,12 +221,16 @@ async function validatePlanning(
     readonly artifacts: readonly unknown[];
     readonly fileCensus: FileCensus | undefined;
     readonly censusRoots: readonly string[] | undefined;
+    readonly rootsDisagree: boolean;
   }> = [];
   let rootPreflightFailed = false;
   for (const [index, raw] of systems.entries()) {
     const spath = `${path}.systems[${index}]`;
     const system = requireObject(raw, ["id", "kind", "sources", "schema_sources", "validators", "corpus"], spath, errors);
-    if (!system) continue;
+    if (!system) {
+      rootPreflightFailed = true;
+      continue;
+    }
     if (!text(system.id)) errors.push(`${spath}.id: required`);
     else if (systemIds.has(system.id)) errors.push(`${spath}.id: duplicate ${JSON.stringify(system.id)}`);
     else systemIds.add(system.id);
@@ -237,7 +241,10 @@ async function validatePlanning(
       }
     }
     const corpus = requireObject(system.corpus, ["roots", "include_globs", "total", "classified", "unclassified", "artifacts"], `${spath}.corpus`, errors);
-    if (!corpus) continue;
+    if (!corpus) {
+      rootPreflightFailed = true;
+      continue;
+    }
     let corpusRoots: readonly string[] | undefined;
     if (system.kind === "repo_files") {
       const corpusRootSet = validateCensusRootSet(corpus.roots, `${spath}.corpus.roots`, { requireSorted: true });
@@ -254,24 +261,38 @@ async function validatePlanning(
     const roots = array(corpus.roots).filter(text);
     const includeGlobs = array(corpus.include_globs).filter(text);
     const artifacts = array(corpus.artifacts);
+    const hasCensus = corpus.census !== undefined;
     const rawFileCensus = object(corpus.census);
     let fileCensus: FileCensus | undefined;
     let censusRoots: readonly string[] | undefined;
-    if (system.kind === "repo_files" && (repo || clean) && !rawFileCensus) {
+    if (system.kind === "repo_files" && (repo || clean) && !hasCensus) {
       errors.push(`${spath}.corpus.census: canonical file census is required for a live or CLEAN repository-file corpus`);
-    }
-    if (rawFileCensus) {
+      rootPreflightFailed = true;
+    } else if (hasCensus && !rawFileCensus) {
+      errors.push(`${spath}.corpus.census: malformed canonical file census`);
+      rootPreflightFailed = true;
+    } else if (rawFileCensus) {
+      const rawScope = object(rawFileCensus.scope);
       if (rawFileCensus.record_type !== "mister-clean.file-census" || rawFileCensus.schema_version !== "1.0"
-        || !object(rawFileCensus.scope) || !object(rawFileCensus.summary) || !Array.isArray(rawFileCensus.entries)) {
+        || !rawScope || !object(rawFileCensus.summary) || !Array.isArray(rawFileCensus.entries)) {
         errors.push(`${spath}.corpus.census: malformed canonical file census`);
+        if (rawScope) {
+          const rawScopeRootSet = validateCensusRootSet(rawScope.roots, `${spath}.corpus.census.scope.roots`, { requireSorted: true });
+          if (rawScopeRootSet.errors.length > 0) errors.push(...rawScopeRootSet.errors);
+        }
+        rootPreflightFailed = true;
       } else fileCensus = rawFileCensus as unknown as FileCensus;
     }
+    let rootsDisagree = false;
     if (fileCensus) {
       for (const error of validateFileCensus(fileCensus)) errors.push(`${spath}.corpus.census: ${error}`);
       const censusRootSet = validateCensusRootSet(fileCensus.scope.roots, `${spath}.corpus.census.scope.roots`, { requireSorted: true });
       censusRoots = censusRootSet.roots;
       if (censusRootSet.errors.length > 0) rootPreflightFailed = true;
-      if (!stableEqual(fileCensus.scope.roots, roots)) errors.push(`${spath}.corpus.census.scope.roots: must equal corpus.roots`);
+      if (!stableEqual(fileCensus.scope.roots, roots)) {
+        errors.push(`${spath}.corpus.census.scope.roots: must equal corpus.roots`);
+        rootsDisagree = true;
+      }
       if (fileCensus.summary.file_count !== artifacts.length) errors.push(`${spath}.corpus.census.summary.file_count: must equal artifact rows`);
     }
     if (system.kind === "repo_files" && includeGlobs.length === 0) errors.push(`${spath}.corpus.include_globs: repo_files requires at least one discovery glob`);
@@ -320,6 +341,7 @@ async function validatePlanning(
       artifacts,
       fileCensus,
       censusRoots,
+      rootsDisagree,
     });
   }
   if (!repo || rootPreflightFailed) return;
@@ -349,7 +371,7 @@ async function validatePlanning(
   const planningSourcePaths = new Set<string>();
   const planningSources: PlanningSource[] = [];
   for (const parsed of parsedSystems) {
-    if (parsed.kind !== "repo_files") continue;
+    if (parsed.kind !== "repo_files" || parsed.rootsDisagree) continue;
     const { spath, artifacts, fileCensus, censusRoots } = parsed;
     for (const [artifactIndex, rawArtifact] of artifacts.entries()) {
       const artifact = object(rawArtifact);

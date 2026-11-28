@@ -688,18 +688,24 @@ function* runPlanningDiscovery(
   const candidates = new Set<string>();
   const fileExcludes = [...exclude, PLANNING_CONFIG_PATH];
   const rootEntries = (yield { kind: "listDirectory", directory: repoRoot }) as readonly PlanningDirectoryEntry[];
-  const queue: Array<{ readonly directory: string; readonly entries: readonly PlanningDirectoryEntry[] }> = [
-    { directory: repoRoot, entries: rootEntries },
+  const queue: Array<{
+    readonly directory: string;
+    readonly entries: readonly PlanningDirectoryEntry[];
+    readonly inAcceptedRoot: boolean;
+  }> = [
+    { directory: repoRoot, entries: rootEntries, inAcceptedRoot: false },
   ];
   while (queue.length > 0) {
-    const { directory, entries } = queue.shift()!;
+    const { directory, entries, inAcceptedRoot } = queue.shift()!;
     const relativePath = relative(repoRoot, directory);
     const visible = entries.filter((entry) => !PLANNING_IGNORED_NAMES.has(entry.name));
-    for (const entry of visible) {
-      if (entry.kind === "file"
-        && isCanonicalPlanningFileName(entry.name)
-        && !isPlanningPathExcluded(join(relativePath, entry.name), fileExcludes)) {
-        candidates.add(join(directory, entry.name));
+    if (!inAcceptedRoot) {
+      for (const entry of visible) {
+        if (entry.kind === "file"
+          && isCanonicalPlanningFileName(entry.name)
+          && !isPlanningPathExcluded(join(relativePath, entry.name), fileExcludes)) {
+          candidates.add(join(directory, entry.name));
+        }
       }
     }
     const eligibleDirectories: Array<{
@@ -726,18 +732,25 @@ function* runPlanningDiscovery(
       }
       eligibleDirectories.push({ name: entry.name, path: childPath, entries: childListed });
     }
+    if (inAcceptedRoot) {
+      for (const child of eligibleDirectories) {
+        queue.push({ directory: child.path, entries: child.entries, inAcceptedRoot: true });
+      }
+      continue;
+    }
     const laneCount = eligibleDirectories
       .filter((child) => PLANNING_LANE_NAMES.has(child.name.toLocaleLowerCase("und"))).length;
     if (laneCount >= 2 && relativePath !== "") {
       candidates.add(directory);
+      for (const child of eligibleDirectories) {
+        queue.push({ directory: child.path, entries: child.entries, inAcceptedRoot: true });
+      }
       continue;
     }
     for (const child of eligibleDirectories) {
-      if (PLANNING_DIRECTORY_NAMES.has(child.name.toLocaleLowerCase("und"))) {
-        candidates.add(child.path);
-      } else {
-        queue.push({ directory: child.path, entries: child.entries });
-      }
+      const accepted = PLANNING_DIRECTORY_NAMES.has(child.name.toLocaleLowerCase("und"));
+      if (accepted) candidates.add(child.path);
+      queue.push({ directory: child.path, entries: child.entries, inAcceptedRoot: accepted });
     }
   }
   return finalizePlanningRoots(repoRoot, candidates);
