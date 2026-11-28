@@ -502,9 +502,8 @@ function canonicalWholeNumber(digits: string): string {
   return digits.replace(/^0+(?=\d)/, "");
 }
 
-function normalizeScoreProbe(value: string): string {
-  const withoutComments = value.replace(/<!--[\s\S]*?-->|<!--[\s\S]*$/g, "");
-  const withoutTags = withoutComments.replace(/<\/?[A-Za-z][A-Za-z0-9:-]*(?:\s+[^<>]*)?\/?>/g, "");
+function normalizeScoreProbe(withoutClosedComments: string): string {
+  const withoutTags = withoutClosedComments.replace(/<\/?[A-Za-z][A-Za-z0-9:-]*(?:\s+[^<>]*)?\/?>/g, "");
   return withoutTags
     .replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (entity, hex: string | undefined, dec: string | undefined) => {
       const codePoint = hex ? Number.parseInt(hex, 16) : Number.parseInt(dec ?? "", 10);
@@ -524,7 +523,9 @@ function normalizeScoreProbe(value: string): string {
 
 function hasScoreSignal(value: string): boolean {
   if (SCORE_UNICODE_FRACTION_SIGNAL.test(value)) return true;
-  const decoded = normalizeScoreProbe(value);
+  const withoutClosedComments = value.replace(/<!--[\s\S]*?-->/g, "");
+  if (withoutClosedComments.includes("<!--")) return true;
+  const decoded = normalizeScoreProbe(withoutClosedComments);
   if (SCORE_UNICODE_FRACTION_SIGNAL.test(decoded)) return true;
   const normalized = decoded
     .replace(SCORE_FORMAT_INVISIBLE, "")
@@ -1645,8 +1646,15 @@ function scanBody(content: string): ScannedBodyLine[] {
   let normativeLabel: NormativeLabel = { state: "none" };
   let fence: OpenFence | undefined;
   let inHtmlComment = false;
+  let lastCommentCloseLine = -1;
+  for (let index = lines.length - 1; index >= start; index -= 1) {
+    if ((lines[index] ?? "").includes("-->")) {
+      lastCommentCloseLine = index;
+      break;
+    }
+  }
   const activeHeadingSection = (): BodySectionClass => sectionStack.at(-1)?.section ?? "current";
-  const visibleText = (raw: string): string => {
+  const visibleText = (raw: string, lineIndex: number): string => {
     let remaining = raw;
     let visible = "";
     while (remaining.length > 0) {
@@ -1659,9 +1667,24 @@ function scanBody(content: string): ScannedBodyLine[] {
       }
       const startComment = remaining.indexOf("<!--");
       if (startComment < 0) return visible + remaining;
-      visible += remaining.slice(0, startComment);
-      remaining = remaining.slice(startComment + 4);
-      inHtmlComment = true;
+      const before = remaining.slice(0, startComment);
+      const after = remaining.slice(startComment + 4);
+      const closeOnLine = after.indexOf("-->");
+      if (closeOnLine >= 0) {
+        visible += before;
+        remaining = after.slice(closeOnLine + 3);
+        continue;
+      }
+      if (lineIndex < lastCommentCloseLine) {
+        visible += before;
+        inHtmlComment = true;
+        return visible;
+      }
+      if (!/\S/.test(visible + before) && /^\s{0,3}<!--/.test(raw)) {
+        inHtmlComment = true;
+        return "";
+      }
+      return visible + remaining;
     }
     return visible;
   };
@@ -1674,9 +1697,19 @@ function scanBody(content: string): ScannedBodyLine[] {
           normativeLabel = { state: "none" };
         }
         fence = undefined;
+        scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
+        continue;
       }
-      scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
-      continue;
+      if (
+        fence.preservesList
+        && /\S/.test(raw)
+        && columnWidth(/^[ \t]*/.exec(raw)?.[0] ?? "") < fence.containerColumn
+      ) {
+        fence = undefined;
+      } else {
+        scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
+        continue;
+      }
     }
     if (!inHtmlComment) {
       const openedFence = parseOpeningFence(
@@ -1690,8 +1723,8 @@ function scanBody(content: string): ScannedBodyLine[] {
         continue;
       }
     }
-    const text = visibleText(raw);
-    if (inHtmlComment) {
+    const text = visibleText(raw, index);
+    if (inHtmlComment && !/\S/.test(text)) {
       scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
       continue;
     }

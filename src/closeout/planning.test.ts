@@ -3920,6 +3920,8 @@ describe("planning vocabulary", () => {
       "PASS, 12\u200B/\u200B16",
       "PASS, 12&#x200b;/&#x200b;16",
       "PASS, 12<!--score-->/<!--maximum-->16",
+      "PASS, 12<!--unclosed",
+      "PASS, 12/16<!--unclosed",
       "PASS, 75\\%",
       "PASS, 12\\/16",
       "PASS, \u0668\u0660\u066A",
@@ -3937,6 +3939,25 @@ describe("planning vocabulary", () => {
       expect(boundResult.counts.review_projection_unbound).toBe(0);
       expect(boundResult.status).toBe("fail");
     }
+
+    const unclosedStoryOnly = auditPlanningArtifacts([
+      source("planning/done/STORY-UNCLOSED-A.md", "---\nartifact_type: story\nstory_id: STORY-UNCLOSED-A\ntop_level: true\nstatus: done\nstory_review_status: \"PASS, 12<!--unclosed\"\n---\n"),
+      source("planning/done/REVIEW-UNCLOSED-A.md", "---\nartifact_type: review\nreview_id: REVIEW-UNCLOSED-A\nstory_id: STORY-UNCLOSED-A\nstatus: done\nverdict: PASS\n---\n"),
+    ]);
+    const unclosedReviewOnly = auditPlanningArtifacts([
+      source("planning/done/STORY-UNCLOSED-B.md", "---\nartifact_type: story\nstory_id: STORY-UNCLOSED-B\ntop_level: true\nstatus: done\nstory_review_status: PASS\n---\n"),
+      source("planning/done/REVIEW-UNCLOSED-B.md", "---\nartifact_type: review\nreview_id: REVIEW-UNCLOSED-B\nstory_id: STORY-UNCLOSED-B\nstatus: done\nverdict: \"PASS, 12<!--unclosed\"\n---\n"),
+    ]);
+    for (const boundOneSide of [unclosedStoryOnly, unclosedReviewOnly]) {
+      expect(boundOneSide.counts.acceptance_gate_unknown).toBeGreaterThan(0);
+      expect(boundOneSide.status).toBe("fail");
+    }
+
+    const multiLineCommentPrefix = auditDoneSlice(
+      "SLICE-MULTILINE-COMMENT",
+      "QA RESULT: PASS, 12/16<!-- start\nnote\n-->\n",
+    );
+    expect(multiLineCommentPrefix.counts.acceptance_gate_unknown).toBe(1);
 
     for (const value of ["PASS, 16/16", "PASS, 000016/016", "PASS, 9007199254740993/9007199254740993"]) {
       expect(auditDoneSlice("SLICE-ALLOWED", `QA RESULT: ${value}\n`).counts.acceptance_gate_unknown).toBe(0);
@@ -3999,6 +4020,10 @@ describe("planning vocabulary", () => {
       "SLICE-COMMENT-IN-FENCE",
       `MUST:\n- Keep scope bounded.\n  ${tick}text\n  <!--\n  ${tick}\n\nHoldout pending.\n`,
     );
+    const unclosedListFence = auditDoneSlice(
+      "SLICE-UNCLOSED-LIST-FENCE",
+      `MUST:\n- Keep scope bounded.\n  ${tick}text\n  sample\n  Holdout pending.\n\nHoldout pending.\n`,
+    );
     const scopeResumes = auditDoneSlice(
       "SLICE-RESUMES",
       `MUST:\n- Keep scope bounded.\n  ${tick}text\n  sample\n  ${tick}\n\nHoldout pending.\n`,
@@ -4014,11 +4039,15 @@ describe("planning vocabulary", () => {
       oneSpaceOpenTwoSpaceClose,
       overIndentedOpener,
       htmlCommentInsideFence,
+      unclosedListFence,
       scopeResumes,
     ]) {
       expect(leaky.counts.completed_parent_unexecuted_acceptance).toBe(1);
       expect(leaky.counts.accepted_artifact_pending_prose).toBe(1);
     }
+    expect(unclosedListFence.findings.find((item) => item.code === "accepted_artifact_pending_prose")?.related).toEqual([
+      "planning/done/SLICE-UNCLOSED-LIST-FENCE.md#line-13",
+    ]);
     expect(overIndentedCloser.findings).toEqual([]);
     expect(falseClose.findings).toEqual([]);
     expect(commentAfterClose.findings).toEqual([]);
