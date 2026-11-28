@@ -1,0 +1,51 @@
+{
+  "done_sha256": "37f25a3ff414c7add59373b12ee54996f83abdf8a2d9f2f5e7250823d2b53409",
+  "entries": [
+    {
+      "evidence_sha256": "597647e45484a5d7660bd5dd3aea22d66d1528d8099e7536e79b6da7546abe87",
+      "proof": "1",
+      "recorded_utc": "2026-11-28T20:16:08Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "7414be50febee9c4848384e671d701118007956506f448d1ab0deca427c2e2bd",
+      "proof": "2",
+      "recorded_utc": "2026-11-28T20:16:08Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "cd2f5b90aa5122b33f0ebdafa09408fc9e098cf60c1a898a62c9bac01bf9b516",
+      "proof": "3",
+      "recorded_utc": "2026-11-28T20:16:08Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "a940e2aeb45ebc0fcad9f4ce59430cc7a105f12dbb8a69c5012e0dcf6696d209",
+      "proof": "4",
+      "recorded_utc": "2026-11-28T20:16:08Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "b06f8fd7ab75a076067c0087d20c680935ca2cd6bd99bbfee68ad5c12ed86fe1",
+      "proof": "5",
+      "recorded_utc": "2026-11-28T20:16:08Z",
+      "run_id": "stepfun-qa-20261128"
+    },
+    {
+      "evidence_sha256": "06b35845227cdd9afe0f0cee14c0b7a6ac0a667c8017d154289157a73673163f",
+      "proof": "6",
+      "recorded_utc": "2026-11-28T20:16:08Z",
+      "run_id": "gh-ci-46182592174"
+    },
+    {
+      "evidence_sha256": "24702c9e8c3954c5ac042ff44b9267b167185540307699a4ba8dd7b548ab170e",
+      "proof": "7",
+      "recorded_utc": "2026-11-28T20:16:08Z",
+      "run_id": "selfjudge-751-20261128"
+    }
+  ],
+  "head": "907758d9910539ae3fe23dc28186e15a7fba85cd",
+  "manifest_sha256": "db3970bd9da484ce552791b2ae5b9748a1999ffa60253fe127c8d4f092ed39cd",
+  "schema_version": "charter.reopen/1",
+  "slice": "mg-planning-vocabulary"
+}

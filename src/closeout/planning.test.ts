@@ -7,6 +7,8 @@ import { describe, expect, it } from "vitest";
 
 import { auditPlanningArtifacts, auditPlanningRepository, type PlanningSource } from "./planning.js";
 import { applyHermeticHookPolicy } from "../test-support/fixture-repo.js";
+import { createFixtureRepository, fixtureCommit } from "../test-support/fixture-repo.js";
+import { type CliIO, runCli } from "../cli.js";
 
 function source(path: string, content: string): PlanningSource {
   return { path, content };
@@ -3713,5 +3715,97 @@ status: archived
     ]);
     expect(result.counts.planning_relationship_conflict ?? 0).toBe(0);
     expect(result.counts.planning_input_unparsed ?? 0).toBe(0);
+  });
+});
+
+describe("planning vocabulary", () => {
+  type PlanningFinding = { code: string; detail: string };
+
+  const auditRepo = async (populate: (repository: string) => void): Promise<PlanningFinding[]> => {
+    const base = mkdtempSync(join(tmpdir(), "mister-clean-vocab-"));
+    try {
+      const repository = join(base, "repo");
+      createFixtureRepository(repository);
+      populate(repository);
+      const stdout: string[] = [];
+      const io: CliIO = { stdout: (line) => stdout.push(line), stderr: () => {} };
+      await runCli(["audit", "planning", repository, "--json"], io);
+      return (JSON.parse(stdout.join("\n")) as { findings: PlanningFinding[] }).findings;
+    } finally {
+      rmSync(base, { recursive: true, force: true });
+    }
+  };
+
+  const writeArtifact = (repository: string, lane: string, file: string, content: string): void => {
+    const dir = join(repository, "planning", lane);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, file), content);
+  };
+
+  const maintenanceManifest = (status: string): string =>
+    `---\nartifact_type: maintenance_manifest\nmaint_id: MAINT-X\ntitle: Maintenance manifest\nstatus: ${status}\ncreated: 2026-01-01\n---\n\n## MAINT-ALLOWED:\n- planning/maintenance/MAINT-X.md\n`;
+
+  it("planning vocabulary: a key is state-like only when its last word is a state word", async () => {
+    const epic = (extraField: string) =>
+      `---\nartifact_type: epic\nepic_id: EPIC-1\nstatus: active\n${extraField}\n---\n# Epic 1\n`;
+    const countFindings = await auditRepo((repo) => writeArtifact(repo, "active", "EPIC-1.md", epic("phase_count: 5")));
+    expect(countFindings.filter((f) => f.code === "planning_relationship_conflict")).toEqual([]);
+
+    const stateFindings = await auditRepo((repo) => writeArtifact(repo, "active", "EPIC-1.md", epic("phase_state: active")));
+    const conflicts = stateFindings.filter((f) => f.code === "planning_relationship_conflict");
+    expect(conflicts.length).toBeGreaterThanOrEqual(1);
+    expect(conflicts.some((f) => f.detail.includes("phase_state"))).toBe(true);
+  });
+
+  it("planning vocabulary: remediation_status fails closed among unsupported state-like aliases", async () => {
+    const findings = await auditRepo((repo) =>
+      writeArtifact(
+        repo,
+        "done",
+        "SLICE-1.md",
+        "---\nartifact_type: slice\nslice_id: SLICE-1\ntop_level: true\nstatus: done\nremediation_status: REMEDIATION_APPLIED\n---\n# Slice 1\n",
+      ),
+    );
+    const conflicts = findings.filter((f) => f.code === "planning_relationship_conflict");
+    expect(conflicts.length).toBeGreaterThanOrEqual(1);
+    expect(conflicts.some((f) => f.detail.includes("remediation_status"))).toBe(true);
+  });
+
+  it("planning vocabulary: RETIRED is an archived lifecycle", async () => {
+    const assertRetiredMatchesSuperseded = (retired: PlanningFinding[], superseded: PlanningFinding[]) => {
+      expect(retired).toEqual(superseded);
+      for (const code of ["lifecycle_state_unknown", "maintenance_lifecycle_stale", "archive_classification_conflict"]) {
+        expect(retired.some((f) => f.code === code)).toBe(false);
+        expect(superseded.some((f) => f.code === code)).toBe(false);
+      }
+    };
+
+    const manifestFindings = (status: string) =>
+      auditRepo((repo) => writeArtifact(repo, "maintenance", "MAINT-X.md", maintenanceManifest(status)));
+    assertRetiredMatchesSuperseded(await manifestFindings("RETIRED"), await manifestFindings("SUPERSEDED"));
+
+    const maintenanceFindings = (status: string) =>
+      auditRepo((repo) => {
+        writeFileSync(join(repo, "implementation.txt"), "landed\n");
+        const implementationCommit = fixtureCommit(repo, "implementation");
+        writeArtifact(
+          repo,
+          "maintenance",
+          "MAINT-X.md",
+          `---\nartifact_type: maintenance\nid: MAINT-X\nstatus: ${status}\n---\n\nRESOLUTION: landed at ${implementationCommit}. Independently verified.\n`,
+        );
+        fixtureCommit(repo, "maintenance record");
+      });
+    assertRetiredMatchesSuperseded(await maintenanceFindings("RETIRED"), await maintenanceFindings("SUPERSEDED"));
+  });
+
+  it("planning vocabulary: a misspelt lifecycle is still unknown", async () => {
+    const findings = await auditRepo((repo) =>
+      writeArtifact(repo, "maintenance", "MAINT-X.md", maintenanceManifest("RETIRD")),
+    );
+    expect(findings).toContainEqual(expect.objectContaining({
+      code: "lifecycle_state_unknown",
+      detail: 'declared lifecycle "RETIRD" is outside the recognized vocabulary',
+    }));
   });
 });

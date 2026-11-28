@@ -11183,7 +11183,7 @@ var PREEXECUTION = /* @__PURE__ */ new Set([
   "unclaimed",
   "unstarted"
 ]);
-var ARCHIVED = /* @__PURE__ */ new Set(["archive", "archived", "historical", "history", "superseded"]);
+var ARCHIVED = /* @__PURE__ */ new Set(["archive", "archived", "historical", "history", "retired", "superseded"]);
 var FAILED = /* @__PURE__ */ new Set(["deny", "denied", "fail", "failed", "reject", "rejected", "revise"]);
 var PARTIAL = /* @__PURE__ */ new Set([
   "conditional",
@@ -11882,8 +11882,7 @@ function unsupportedStateAliasError(metadata, label, type) {
   ]);
   const unsupported = Object.keys(metadata).filter((key) => {
     const token = keyToken(key);
-    const words = normalize(key).split(" ");
-    return words.some((word) => STATE_HEADER_WORDS.has(word)) && !supported.has(token);
+    return stateLikeHeader(key) && !supported.has(token);
   });
   return unsupported.length > 0 ? `${label} contains unsupported state-like aliases: ${unsupported.map((key) => JSON.stringify(key)).join(", ")}` : void 0;
 }

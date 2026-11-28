@@ -216,7 +216,7 @@ const PREEXECUTION = new Set([
   "abandoned", "backlog", "draft", "not started", "notstarted", "pending", "planned", "ready",
   "released", "to do", "todo", "unclaimed", "unstarted",
 ]);
-const ARCHIVED = new Set(["archive", "archived", "historical", "history", "superseded"]);
+const ARCHIVED = new Set(["archive", "archived", "historical", "history", "retired", "superseded"]);
 const FAILED = new Set(["deny", "denied", "fail", "failed", "reject", "rejected", "revise"]);
 const PARTIAL = new Set([
   "conditional", "conditional pass", "conditionally passed", "partial", "partially complete", "partially satisfied",
@@ -853,8 +853,7 @@ function unsupportedStateAliasError(metadata: JsonObject, label: string, type: s
   ]);
   const unsupported = Object.keys(metadata).filter((key) => {
     const token = keyToken(key);
-    const words = normalize(key).split(" ");
-    return words.some((word) => STATE_HEADER_WORDS.has(word)) && !supported.has(token);
+    return stateLikeHeader(key) && !supported.has(token);
   });
   return unsupported.length > 0
     ? `${label} contains unsupported state-like aliases: ${unsupported.map((key) => JSON.stringify(key)).join(", ")}`
