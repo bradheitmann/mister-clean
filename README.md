@@ -276,7 +276,9 @@ aliases are presence-aware: each declared singular alias must contain one
 nonempty scalar and equivalent aliases must agree. Inference or a default is
 allowed only when the corresponding alias is absent. Duplicate JSON keys,
 unsupported state-like aliases, malformed relationship scopes, and compound
-lifecycle prose fail closed. Only the artifact's own typed ID and generic `id`
+lifecycle prose fail closed. A metadata key counts as state-like only when its
+last word is a state word, matching table headers; `retired` is recognized as an
+archived lifecycle alongside `superseded`. Only the artifact's own typed ID and generic `id`
 establish its identity, never a parent field. Singular, plural, snake-case, and
 camel-case child/parent reference aliases are reconciled entry-by-entry;
 parent-reference lifecycle must match the resolved parent.
