@@ -1,0 +1,7 @@
+{
+  "base_commit": "540205a61ea2614850e2f14cad2f8248c7d3f038",
+  "brief_sha256": "a7942730955e491a7172b05ddf27436dca86f83978cd7a304db1bb543b3a0b79",
+  "done_sha256": "37f25a3ff414c7add59373b12ee54996f83abdf8a2d9f2f5e7250823d2b53409",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-planning-vocabulary"
+}
