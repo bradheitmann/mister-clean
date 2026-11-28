@@ -1,0 +1,7 @@
+{
+  "base_commit": "249bae52fe65c35fa0d158a472ef7b1cb97d72f9",
+  "brief_sha256": "b82a48b6d4cc00cdb95a360822bd2d225899a90aa0aabf33bd7cfe81c532621c",
+  "done_sha256": "da0c2df1222530f87fd35026aca412f9a97a8610fed02a660351b9de500acaf3",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-plangraph-plan"
+}
