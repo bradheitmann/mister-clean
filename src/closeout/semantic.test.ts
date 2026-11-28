@@ -13,6 +13,8 @@ import {
   semanticWorkingTreeSha256,
 } from "./semantic.js";
 import { applyHermeticHookPolicy } from "../test-support/fixture-repo.js";
+import { createFixtureRepository, fixtureCommit } from "../test-support/fixture-repo.js";
+import { PLANNING_CONFIG_PATH, PLANNING_CONFIG_SCHEMA } from "./repository.js";
 
 function repository(contract: string): string {
   const root = mkdtempSync(join(tmpdir(), "mister-clean-semantic-"));
@@ -1376,3 +1378,49 @@ process.exit(ok ? 0 : 1);
       }
     },
   );
+
+describe("planning scope", () => {
+  it("planning scope: semantic analysis skips excluded planning paths", () => {
+    const buildRepo = (withExclude: boolean): string => {
+      const root = mkdtempSync(join(tmpdir(), "mister-clean-semantic-scope-"));
+      createFixtureRepository(root);
+      mkdirSync(join(root, "planning", "backlog"), { recursive: true });
+      mkdirSync(join(root, "planning", "_templates"), { recursive: true });
+      writeFileSync(
+        join(root, "planning", "backlog", "X.md"),
+        "---\nartifact_type: story\nstory_id: STORY-X\nstatus: backlog\ntop_level: true\n---\nC-48 remains PROPOSED.\n",
+        "utf8",
+      );
+      writeFileSync(
+        join(root, "planning", "_templates", "Y.md"),
+        "---\nartifact_type: story\nstory_id: STORY-Y\nstatus: done\ntop_level: true\n---\nC-48 is RATIFIED and effective.\n",
+        "utf8",
+      );
+      if (withExclude) {
+        mkdirSync(join(root, ".mister-clean"), { recursive: true });
+        writeFileSync(
+          join(root, PLANNING_CONFIG_PATH),
+          `${JSON.stringify({ schema: PLANNING_CONFIG_SCHEMA, exclude: ["planning/_templates"] }, null, 2)}\n`,
+          "utf8",
+        );
+      }
+      fixtureCommit(root, "semantic scope fixture");
+      return root;
+    };
+
+    const excludedRepo = buildRepo(true);
+    const controlRepo = buildRepo(false);
+    try {
+      const excludedCandidates = discoverSemanticProbeCandidates(excludedRepo);
+      expect(excludedCandidates.some((candidate) =>
+        candidate.kind === "authoritative_projection" && candidate.path === "authority-projection/C-48")).toBe(false);
+
+      const controlCandidates = discoverSemanticProbeCandidates(controlRepo);
+      expect(controlCandidates.some((candidate) =>
+        candidate.kind === "authoritative_projection" && candidate.path === "authority-projection/C-48")).toBe(true);
+    } finally {
+      rmSync(excludedRepo, { force: true, recursive: true });
+      rmSync(controlRepo, { force: true, recursive: true });
+    }
+  });
+});

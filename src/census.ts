@@ -124,6 +124,55 @@ function overlappingRoots(roots: readonly string[]): boolean {
   )));
 }
 
+export function validateCensusRootSet(
+  roots: unknown,
+  pathPrefix: string,
+  options: { readonly requireSorted?: boolean } = {},
+): { readonly errors: readonly string[]; readonly roots: readonly string[] | undefined } {
+  if (!Array.isArray(roots)) {
+    return {
+      errors: [`${pathPrefix}: required nonempty array of repository-relative roots`],
+      roots: undefined,
+    };
+  }
+  if (roots.length === 0) {
+    return {
+      errors: [`${pathPrefix}: at least one measured root is required`],
+      roots: undefined,
+    };
+  }
+  const errors: string[] = [];
+  for (const [index, rawRoot] of roots.entries()) {
+    const label = `${pathPrefix}[${index}]`;
+    if (typeof rawRoot !== "string") {
+      errors.push(`${label}: expected a nonempty portable repository-relative path without control characters`);
+      continue;
+    }
+    try {
+      validateRelativePath(rawRoot, label);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (errors.length > 0) {
+    return { errors, roots: undefined };
+  }
+  const validRoots = roots as readonly string[];
+  const uniqueCount = new Set(validRoots).size;
+  if (options.requireSorted) {
+    const sorted = [...validRoots].sort(compareCodePoints);
+    if (uniqueCount !== validRoots.length || validRoots.some((root, index) => root !== sorted[index])) {
+      errors.push(`${pathPrefix}: must be unique and sorted`);
+    }
+  } else if (uniqueCount !== validRoots.length) {
+    errors.push(`${pathPrefix}: must be unique`);
+  }
+  if (overlappingRoots(validRoots)) {
+    errors.push(`${pathPrefix}: measured roots must not overlap`);
+  }
+  return { errors, roots: errors.length === 0 ? validRoots : undefined };
+}
+
 async function capturePass(
   repositoryRoot: string,
   roots: readonly string[],
@@ -258,44 +307,93 @@ export function validateFileCensus(census: FileCensus): readonly string[] {
   if (!census.scope || census.scope.recursive !== true || census.scope.direct_files !== "included"
     || census.scope.entry_kind !== "regular_file" || census.scope.symlinks !== "reject"
     || census.scope.special_files !== "reject") errors.push("scope: canonical regular-file recursion policy is required");
-  const roots = census.scope?.roots ?? [];
-  const exclusions = census.scope?.exclusions ?? [];
-  if (roots.length === 0) errors.push("scope.roots: at least one measured root is required");
-  for (const [index, root] of roots.entries()) {
-    try { validateRelativePath(root, `scope.roots[${index}]`); } catch (error) { errors.push(error instanceof Error ? error.message : String(error)); }
+  const rootSet = validateCensusRootSet(census.scope?.roots, "scope.roots", { requireSorted: true });
+  errors.push(...rootSet.errors);
+  const roots = Array.isArray(census.scope?.roots)
+    ? census.scope.roots.filter((value): value is string => typeof value === "string")
+    : [];
+  if (census.scope && !Array.isArray(census.scope.exclusions)) {
+    errors.push("scope.exclusions: expected array");
   }
-  for (const [index, exclusion] of exclusions.entries()) {
+  const rawExclusions = Array.isArray(census.scope?.exclusions) ? census.scope.exclusions : [];
+  for (const [index, exclusion] of rawExclusions.entries()) {
+    if (typeof exclusion !== "string") {
+      errors.push(`scope.exclusions[${index}]: expected a nonempty portable repository-relative path without control characters`);
+      continue;
+    }
     try { validateRelativePath(exclusion, `scope.exclusions[${index}]`); } catch (error) { errors.push(error instanceof Error ? error.message : String(error)); }
   }
-  if (new Set(roots).size !== roots.length || roots.some((root, index) => root !== [...roots].sort(compareCodePoints)[index])) errors.push("scope.roots: must be unique and sorted");
-  if (overlappingRoots(roots)) errors.push("scope.roots: measured roots must not overlap");
+  const exclusions = rawExclusions.filter((value): value is string => typeof value === "string");
   if (new Set(exclusions).size !== exclusions.length || exclusions.some((item, index) => item !== [...exclusions].sort(compareCodePoints)[index])) errors.push("scope.exclusions: must be unique and sorted");
   for (const [index, exclusion] of exclusions.entries()) {
     if (!roots.some((root) => withinPortableRoot(root, exclusion))) {
       errors.push(`scope.exclusions[${index}]: outside every measured root`);
     }
   }
-  const paths = census.entries.map((entry) => entry.path);
-  for (const [index, entry] of census.entries.entries()) {
-    try { validateRelativePath(entry.path, `entries[${index}].path`); } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error));
-    }
-    if (!Number.isSafeInteger(entry.byte_length) || entry.byte_length < 0) errors.push(`entries[${index}].byte_length: expected nonnegative safe integer`);
-    if (!/^[0-9a-f]{64}$/u.test(entry.sha256)) errors.push(`entries[${index}].sha256: expected lowercase SHA-256`);
-    if (!roots.some((root) => withinPortableRoot(root, entry.path))) errors.push(`entries[${index}].path: outside every measured root`);
-    if (excluded(entry.path, new Set(exclusions))) errors.push(`entries[${index}].path: excluded by census scope`);
+  if (!Array.isArray(census.entries)) {
+    errors.push("entries: expected array");
+    return errors;
   }
+  const validEntries: FileCensusEntry[] = [];
+  const exclusionSet = new Set(exclusions);
+  let entriesStructurallyValid = true;
+  for (const [index, rawEntry] of (census.entries as readonly unknown[]).entries()) {
+    if (typeof rawEntry !== "object" || rawEntry === null || Array.isArray(rawEntry)) {
+      errors.push(`entries[${index}]: expected entry object`);
+      entriesStructurallyValid = false;
+      continue;
+    }
+    const entry = rawEntry as Record<string, unknown>;
+    let entryValid = true;
+    if (typeof entry.path !== "string") {
+      errors.push(`entries[${index}].path: expected a nonempty portable repository-relative path without control characters`);
+      entryValid = false;
+    } else {
+      try { validateRelativePath(entry.path, `entries[${index}].path`); } catch (error) {
+        errors.push(error instanceof Error ? error.message : String(error));
+        entryValid = false;
+      }
+      if (!roots.some((root) => withinPortableRoot(root, entry.path as string))) errors.push(`entries[${index}].path: outside every measured root`);
+      if (excluded(entry.path, exclusionSet)) errors.push(`entries[${index}].path: excluded by census scope`);
+    }
+    if (typeof entry.byte_length !== "number" || !Number.isSafeInteger(entry.byte_length) || entry.byte_length < 0) {
+      errors.push(`entries[${index}].byte_length: expected nonnegative safe integer`);
+      entryValid = false;
+    }
+    if (typeof entry.sha256 !== "string" || !/^[0-9a-f]{64}$/u.test(entry.sha256)) {
+      errors.push(`entries[${index}].sha256: expected lowercase SHA-256`);
+      entryValid = false;
+    }
+    if (entryValid) {
+      validEntries.push({
+        path: entry.path as string,
+        byte_length: entry.byte_length as number,
+        sha256: entry.sha256 as string,
+      });
+    } else {
+      entriesStructurallyValid = false;
+    }
+  }
+  if (!entriesStructurallyValid) return errors;
+  const paths = validEntries.map((entry) => entry.path);
   if (new Set(paths).size !== paths.length) errors.push("entries: paths must be unique");
   if (paths.some((path, index) => path !== [...paths].sort(compareCodePoints)[index])) errors.push("entries: paths must use raw code-point order");
-  if (census.summary.file_count !== census.entries.length) errors.push("summary.file_count disagrees with entries");
-  if (census.summary.direct_file_count + census.summary.nested_file_count !== census.summary.file_count) errors.push("summary direct+nested must equal file_count");
-  const direct = census.entries.filter((entry) => roots.some((root) => entry.path === root
+  const summary = typeof census.summary === "object" && census.summary !== null && !Array.isArray(census.summary)
+    ? census.summary
+    : undefined;
+  if (!summary) {
+    errors.push("summary: expected object");
+    return errors;
+  }
+  if (summary.file_count !== validEntries.length) errors.push("summary.file_count disagrees with entries");
+  if (summary.direct_file_count + summary.nested_file_count !== summary.file_count) errors.push("summary direct+nested must equal file_count");
+  const direct = validEntries.filter((entry) => roots.some((root) => entry.path === root
     || (entry.path.startsWith(`${root}/`) && !entry.path.slice(root.length + 1).includes("/")))).length;
-  if (census.summary.direct_file_count !== direct) errors.push("summary.direct_file_count disagrees with scope roots");
-  if (census.summary.nested_file_count !== census.entries.length - direct) errors.push("summary.nested_file_count disagrees with scope roots");
-  const bytes = census.entries.reduce((total, entry) => total + entry.byte_length, 0);
-  if (census.summary.total_bytes !== bytes) errors.push("summary.total_bytes disagrees with entries");
-  if (census.summary.aggregate_sha256 !== aggregate(census.entries)) errors.push("summary.aggregate_sha256 disagrees with entries");
+  if (summary.direct_file_count !== direct) errors.push("summary.direct_file_count disagrees with scope roots");
+  if (summary.nested_file_count !== validEntries.length - direct) errors.push("summary.nested_file_count disagrees with scope roots");
+  const bytes = validEntries.reduce((total, entry) => total + entry.byte_length, 0);
+  if (summary.total_bytes !== bytes) errors.push("summary.total_bytes disagrees with entries");
+  if (summary.aggregate_sha256 !== aggregate(validEntries)) errors.push("summary.aggregate_sha256 disagrees with entries");
   return errors;
 }
 

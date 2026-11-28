@@ -1,9 +1,12 @@
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  closeSync,
   existsSync,
   lstatSync,
+  openSync,
   readFileSync,
+  readSync,
   realpathSync,
   readdirSync,
   statSync,
@@ -529,13 +532,242 @@ export function localRepositoryIdentity(canonicalPath: string): string {
   return `local-path-sha256:${createHash("sha256").update(canonicalPath, "utf8").digest("hex")}`;
 }
 
-function childEntries(directory: string) {
+const CACHEDIR_TAG_SIGNATURE = Buffer.from("Signature: 8a477f597d28d172789f06886806bc55", "ascii");
+export const CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH = CACHEDIR_TAG_SIGNATURE.byteLength;
+
+export interface PlanningDirectoryEntry {
+  readonly kind: "directory" | "file" | "other" | "symlink";
+  readonly name: string;
+}
+
+export interface PlanningDiscoveryPort {
+  readonly listDirectory: (directory: string) => Promise<readonly PlanningDirectoryEntry[]>;
+  readonly readPrefix: (path: string, maxBytes: number) => Promise<Uint8Array>;
+}
+
+export function hasValidCacheDirTagBytes(bytes: Uint8Array): boolean {
+  if (bytes.byteLength < CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH) return false;
+  for (let index = 0; index < CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH; index += 1) {
+    if (bytes[index] !== CACHEDIR_TAG_SIGNATURE[index]) return false;
+  }
+  return true;
+}
+
+function safeReadPrefixSync(path: string, maxBytes: number): Uint8Array {
+  const limit = Math.max(0, Math.floor(maxBytes));
+  if (limit === 0) return new Uint8Array(0);
+  try {
+    const descriptor = openSync(path, "r");
+    try {
+      const buffer = Buffer.alloc(limit);
+      const bytesRead = readSync(descriptor, buffer, 0, limit, 0);
+      return new Uint8Array(buffer.subarray(0, bytesRead));
+    } finally {
+      closeSync(descriptor);
+    }
+  } catch {
+    return new Uint8Array(0);
+  }
+}
+
+export function isCacheDirectory(directory: string): boolean {
+  const tagPath = join(directory, "CACHEDIR.TAG");
+  try {
+    if (!lstatSync(tagPath).isFile()) return false;
+  } catch {
+    return false;
+  }
+  return hasValidCacheDirTagBytes(safeReadPrefixSync(tagPath, CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH));
+}
+
+function directoryListingError(directory: string, error: unknown): Error {
+  if (error instanceof Error && error.message.includes(directory)) return error;
+  const detail = error instanceof Error ? error.message : String(error);
+  const wrapped = new Error(`Failed to list planning directory ${directory}: ${detail}`) as NodeJS.ErrnoException;
+  if (typeof error === "object" && error !== null && "code" in error && typeof (error as { code?: unknown }).code === "string") {
+    wrapped.code = (error as { code: string }).code;
+  }
+  return wrapped;
+}
+
+function listDirectorySyncStrict(directory: string): PlanningDirectoryEntry[] {
   try {
     return readdirSync(directory, { withFileTypes: true })
-      .sort((left, right) => left.name.localeCompare(right.name));
-  } catch {
-    return [];
+      .sort((left, right) => compareCodePoints(left.name, right.name))
+      .map((entry) => ({
+        kind: entry.isSymbolicLink()
+          ? "symlink"
+          : entry.isDirectory()
+            ? "directory"
+            : entry.isFile()
+              ? "file"
+              : "other",
+        name: entry.name,
+      }));
+  } catch (error) {
+    throw directoryListingError(directory, error);
   }
+}
+
+function walkPlanningRoot(
+  repository: string,
+  rootText: string,
+  config: PlanningConfig | null,
+): { readonly entries: RecursiveEntry[]; readonly exclusions: string[] } {
+  const repoRoot = resolve(repository);
+  const normalizedRoot = rootText.split(sep).join("/");
+  const configExcludes = (config?.exclude ?? [])
+    .map((prefix) => prefix.split(sep).join("/"))
+    .filter((normalized) => normalized === normalizedRoot || normalized.startsWith(`${normalizedRoot}/`));
+  const exclusions = new Set<string>(configExcludes);
+  const rootPath = resolve(repoRoot, rootText);
+  if (!existsSync(rootPath)) {
+    return { entries: [], exclusions: [...exclusions].sort(compareCodePoints) };
+  }
+  const rootStat = lstatSync(rootPath);
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
+    return {
+      entries: [{
+        kind: rootStat.isFile() ? "file" : rootStat.isSymbolicLink() ? "symlink" : "other",
+        path: rootPath,
+      }],
+      exclusions: [...exclusions].sort(compareCodePoints),
+    };
+  }
+  const entries: RecursiveEntry[] = [];
+  const visit = (directory: string, listed: readonly PlanningDirectoryEntry[]): void => {
+    for (const entry of listed) {
+      const path = join(directory, entry.name);
+      const rel = relative(repoRoot, path).split(sep).join("/");
+      if (isPlanningPathExcluded(rel, configExcludes)) continue;
+      if (entry.kind === "directory") {
+        const childListed = listDirectorySyncStrict(path);
+        if (childListed.some((child) => child.name === ".git")) continue;
+        if (childListed.some((child) => child.name === "CACHEDIR.TAG" && child.kind === "file")
+          && hasValidCacheDirTagBytes(safeReadPrefixSync(join(path, "CACHEDIR.TAG"), CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH))) {
+          exclusions.add(rel);
+          continue;
+        }
+        visit(path, childListed);
+      } else {
+        entries.push({ kind: entry.kind, path });
+      }
+    }
+  };
+  visit(rootPath, listDirectorySyncStrict(rootPath));
+  return {
+    entries: entries.sort((left, right) => left.path.localeCompare(right.path)),
+    exclusions: [...exclusions].sort(compareCodePoints),
+  };
+}
+
+export function planningRootExclusions(
+  repository: string,
+  rootText: string,
+  config: PlanningConfig | null = loadPlanningConfig(repository),
+): string[] {
+  return walkPlanningRoot(repository, rootText, config).exclusions;
+}
+
+export function planningRootEntries(
+  repository: string,
+  rootText: string,
+  config: PlanningConfig | null = loadPlanningConfig(repository),
+): RecursiveEntry[] {
+  return walkPlanningRoot(repository, rootText, config).entries;
+}
+
+type PlanningDiscoveryRequest =
+  | { readonly kind: "listDirectory"; readonly directory: string }
+  | { readonly kind: "readPrefix"; readonly path: string; readonly maxBytes: number };
+
+function* runPlanningDiscovery(
+  repoRoot: string,
+  exclude: readonly string[],
+): Generator<PlanningDiscoveryRequest, string[], unknown> {
+  const candidates = new Set<string>();
+  const fileExcludes = [...exclude, PLANNING_CONFIG_PATH];
+  const rootEntries = (yield { kind: "listDirectory", directory: repoRoot }) as readonly PlanningDirectoryEntry[];
+  const queue: Array<{
+    readonly directory: string;
+    readonly entries: readonly PlanningDirectoryEntry[];
+    readonly inAcceptedRoot: boolean;
+  }> = [
+    { directory: repoRoot, entries: rootEntries, inAcceptedRoot: false },
+  ];
+  while (queue.length > 0) {
+    const { directory, entries, inAcceptedRoot } = queue.shift()!;
+    const relativePath = relative(repoRoot, directory);
+    const visible = entries.filter((entry) => !PLANNING_IGNORED_NAMES.has(entry.name));
+    if (!inAcceptedRoot) {
+      for (const entry of visible) {
+        if (entry.kind === "file"
+          && isCanonicalPlanningFileName(entry.name)
+          && !isPlanningPathExcluded(join(relativePath, entry.name), fileExcludes)) {
+          candidates.add(join(directory, entry.name));
+        }
+      }
+    }
+    const eligibleDirectories: Array<{
+      readonly name: string;
+      readonly path: string;
+      readonly entries: readonly PlanningDirectoryEntry[];
+    }> = [];
+    for (const entry of visible) {
+      if (entry.kind !== "directory") continue;
+      const childPath = join(directory, entry.name);
+      const childRel = relative(repoRoot, childPath);
+      if (childRel !== "" && (isHarnessDefinitionPath(childRel) || isPlanningPathExcluded(childRel, exclude))) {
+        continue;
+      }
+      const childListed = (yield { kind: "listDirectory", directory: childPath }) as readonly PlanningDirectoryEntry[];
+      if (childListed.some((childEntry) => childEntry.name === ".git")) continue;
+      if (childListed.some((childEntry) => childEntry.name === "CACHEDIR.TAG" && childEntry.kind === "file")) {
+        const prefix = (yield {
+          kind: "readPrefix",
+          path: join(childPath, "CACHEDIR.TAG"),
+          maxBytes: CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH,
+        }) as Uint8Array;
+        if (hasValidCacheDirTagBytes(prefix)) continue;
+      }
+      eligibleDirectories.push({ name: entry.name, path: childPath, entries: childListed });
+    }
+    if (inAcceptedRoot) {
+      for (const child of eligibleDirectories) {
+        queue.push({ directory: child.path, entries: child.entries, inAcceptedRoot: true });
+      }
+      continue;
+    }
+    const laneCount = eligibleDirectories
+      .filter((child) => PLANNING_LANE_NAMES.has(child.name.toLocaleLowerCase("und"))).length;
+    if (laneCount >= 2 && relativePath !== "") {
+      candidates.add(directory);
+      for (const child of eligibleDirectories) {
+        queue.push({ directory: child.path, entries: child.entries, inAcceptedRoot: true });
+      }
+      continue;
+    }
+    for (const child of eligibleDirectories) {
+      const accepted = PLANNING_DIRECTORY_NAMES.has(child.name.toLocaleLowerCase("und"));
+      if (accepted) candidates.add(child.path);
+      queue.push({ directory: child.path, entries: child.entries, inAcceptedRoot: accepted });
+    }
+  }
+  return finalizePlanningRoots(repoRoot, candidates);
+}
+
+function finalizePlanningRoots(repository: string, candidates: ReadonlySet<string>): string[] {
+  const ordered = [...candidates].sort((left, right) => {
+    const depth = left.split(sep).length - right.split(sep).length;
+    return depth || compareCodePoints(left, right);
+  });
+  const minimal: string[] = [];
+  for (const candidate of ordered) {
+    if (!minimal.some((root) => candidate === root || candidate.startsWith(`${root}${sep}`))) {
+      minimal.push(candidate);
+    }
+  }
+  return minimal.map((root) => relative(repository, root).split(sep).join("/")).sort();
 }
 
 /**
@@ -550,56 +782,42 @@ export function discoverPlanningRoots(
   config: PlanningConfig | null = loadPlanningConfig(repository),
 ): string[] {
   if (config?.roots !== undefined) return [...config.roots];
-  const exclude = config?.exclude ?? [];
-  const candidates = new Set<string>();
-
-  function visit(directory: string): void {
-    const relativePath = relative(repository, directory);
-    if (relativePath !== "" && isHarnessDefinitionPath(relativePath)) return;
-    if (relativePath !== "" && isPlanningPathExcluded(relativePath, exclude)) return;
-    if (isNestedCheckout(repository, directory)) return;
-    const name = directory.split(sep).at(-1)?.toLocaleLowerCase() ?? "";
-    if (directory !== repository && PLANNING_DIRECTORY_NAMES.has(name)) {
-      candidates.add(directory);
-      return;
+  const repoRoot = resolve(repository);
+  const runner = runPlanningDiscovery(repoRoot, config?.exclude ?? []);
+  let step = runner.next();
+  while (!step.done) {
+    const request = step.value;
+    if (request.kind === "listDirectory") {
+      step = runner.next(listDirectorySyncStrict(request.directory));
+    } else {
+      step = runner.next(safeReadPrefixSync(request.path, request.maxBytes));
     }
-    const entries = childEntries(directory)
-      .filter((entry) => !PLANNING_IGNORED_NAMES.has(entry.name));
-    for (const entry of entries) {
-      // Only a regular file can become an exact canonical-file root. A symbolic
-      // link (for example a gitignored `.claude/commands/plan.md` pointing at a
-      // skill file) is not a census-bindable planning input: the census rejects
-      // symbolic-link roots and `prepare` would abort on it while `audit
-      // planning` merely reported it. Skipping it keeps both entry points in
-      // agreement (LE-003).
-      if (entry.isFile() && isCanonicalPlanningFileName(entry.name)
-        && !isPlanningPathExcluded(join(relativePath, entry.name), [...exclude, PLANNING_CONFIG_PATH])) {
-        candidates.add(join(directory, entry.name));
+  }
+  return step.value;
+}
+
+export async function discoverPlanningRootsAsync(
+  repository: string,
+  port: PlanningDiscoveryPort,
+  config: PlanningConfig | null = loadPlanningConfig(repository),
+): Promise<string[]> {
+  if (config?.roots !== undefined) return [...config.roots];
+  const repoRoot = resolve(repository);
+  const runner = runPlanningDiscovery(repoRoot, config?.exclude ?? []);
+  let step = runner.next();
+  while (!step.done) {
+    const request = step.value;
+    if (request.kind === "listDirectory") {
+      try {
+        step = runner.next(await port.listDirectory(request.directory));
+      } catch (error) {
+        throw directoryListingError(request.directory, error);
       }
-    }
-    const names = entries
-      .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
-      .map((entry) => entry.name);
-    const laneCount = names.filter((child) => PLANNING_LANE_NAMES.has(child.toLocaleLowerCase())).length;
-    if (laneCount >= 2 && relativePath !== "") {
-      candidates.add(directory);
-      return;
-    }
-    for (const child of names) visit(join(directory, child));
-  }
-
-  visit(repository);
-  const ordered = [...candidates].sort((left, right) => {
-    const depth = left.split(sep).length - right.split(sep).length;
-    return depth || compareCodePoints(left, right);
-  });
-  const minimal: string[] = [];
-  for (const candidate of ordered) {
-    if (!minimal.some((root) => candidate === root || candidate.startsWith(`${root}${sep}`))) {
-      minimal.push(candidate);
+    } else {
+      step = runner.next(await port.readPrefix(request.path, request.maxBytes).catch(() => new Uint8Array(0)));
     }
   }
-  return minimal.map((root) => relative(repository, root).split(sep).join("/")).sort();
+  return step.value;
 }
 
 export function parseWorktrees(repository: string): WorktreeRecord[] {

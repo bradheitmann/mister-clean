@@ -6,7 +6,7 @@
  */
 import { createHash } from "node:crypto";
 import { execFile } from "node:child_process";
-import { access, copyFile, lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm } from "node:fs/promises";
+import { access, copyFile, lstat, mkdir, mkdtemp, open, readFile, readdir, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
@@ -19,12 +19,19 @@ import type { FileRuntimeAttestationBinding } from "../runtime-binding.js";
 
 export type JsonObject = Record<string, unknown>;
 
+export interface FileDirectoryEntry {
+  readonly kind: "file" | "directory" | "symlink" | "other";
+  readonly name: string;
+}
+
 export interface FilePort {
   readBytes(path: string): Promise<Uint8Array>;
+  readPrefix(path: string, maxBytes: number): Promise<Uint8Array>;
   readText(path: string): Promise<string>;
   exists(path: string): Promise<boolean>;
   isFile(path: string): Promise<boolean>;
   realpath(path: string): Promise<string>;
+  listDirectory(directory: string): Promise<readonly FileDirectoryEntry[]>;
   /** Repository mode preserves hygiene ignores; exact_package enumerates a shipped package without omissions. */
   walk(root: string, options?: { readonly mode?: "repository" | "exact_package" }): Promise<readonly FileObservation[]>;
 }
@@ -257,10 +264,37 @@ export function requireExactObject(
 
 export const nodeFilePort: FilePort = {
   async readBytes(path) { return new Uint8Array(await readFile(path)); },
+  async readPrefix(path, maxBytes) {
+    const limit = Math.max(0, Math.floor(maxBytes));
+    if (limit === 0) return new Uint8Array(0);
+    const handle = await open(path, "r");
+    try {
+      const buffer = Buffer.alloc(limit);
+      const { bytesRead } = await handle.read(buffer, 0, limit, 0);
+      return new Uint8Array(buffer.subarray(0, bytesRead));
+    } finally {
+      await handle.close();
+    }
+  },
   async readText(path) { return new TextDecoder("utf-8", { fatal: true }).decode(await readFile(path)); },
   async exists(path) { try { await access(path); return true; } catch { return false; } },
   async isFile(path) { try { return (await lstat(path)).isFile(); } catch { return false; } },
   async realpath(path) { return realpath(path); },
+  async listDirectory(directory) {
+    const entries = await readdir(directory, { withFileTypes: true });
+    return entries
+      .map((entry): FileDirectoryEntry => ({
+        kind: entry.isSymbolicLink()
+          ? "symlink"
+          : entry.isDirectory()
+            ? "directory"
+            : entry.isFile()
+              ? "file"
+              : "other",
+        name: entry.name,
+      }))
+      .sort((left, right) => compareCodePoints(left.name, right.name));
+  },
   async walk(root, options = {}) {
     const rootPath = resolve(root);
     const rows: FileObservation[] = [];

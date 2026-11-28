@@ -5,11 +5,12 @@
  * effects sit behind narrow ports so the same rules can be exercised with
  * deterministic adapters while the default adapter remains Node/Bun portable.
  */
-import { basename, dirname, isAbsolute, resolve } from "node:path";
+import { dirname, isAbsolute, resolve } from "node:path";
 
 import {
   captureFileCensus,
   compareFileCensuses,
+  validateCensusRootSet,
   validateFileCensus,
   type FileCensus,
 } from "../census.js";
@@ -20,13 +21,10 @@ import {
   validateReport,
 } from "./records.js";
 import {
-  isCanonicalPlanningFileName,
-  isHarnessDefinitionPath,
-  isPlanningPathExcluded,
+  discoverPlanningRootsAsync,
   loadPlanningConfig,
-  PLANNING_CONFIG_PATH,
-  PLANNING_LANE_NAMES,
   PlanningConfigInvalidError,
+  planningRootExclusions,
 } from "./repository.js";
 import {
   auditPlanningArtifacts,
@@ -78,6 +76,7 @@ export {
   type BundlePorts,
   type BundleValidationOptions,
   type BundleValidationResult,
+  type FileDirectoryEntry,
   type FileObservation,
   type FilePort,
   type GitPort,
@@ -114,10 +113,38 @@ function selectedMisterCleanEvaluator(report: JsonObject, manifest: JsonObject):
   const selectedMisterClean = receipts.filter((receipt) => receipt.role === "mister_clean" && selected.has(String(receipt.id)));
   return selectedMisterClean.length === 1 ? selectedMisterClean[0]?.mister_clean_evaluator : undefined;
 }
-const PLANNING_NAMES = new Set([
-  "planning", "plans", "roadmap", "project-management", "work-items",
-  "work_items", "tasks", "stories", "epics", "slices", "issues",
-]);
+async function validateLiveRootSet(
+  files: FilePort,
+  repo: string,
+  roots: readonly string[],
+  path: string,
+  errors: string[],
+): Promise<boolean> {
+  const repoReal = await files.realpath(repo);
+  let allValid = true;
+  for (const [index, rawRoot] of roots.entries()) {
+    const rpath = `${path}[${index}]`;
+    const target = await contained(files, repo, rawRoot);
+    if (!target) {
+      errors.push(`${rpath}: root escapes repository`);
+      allValid = false;
+      continue;
+    }
+    const lexical = resolve(repoReal, ...rawRoot.split("/"));
+    if (!(await files.exists(lexical))) {
+      errors.push(`${rpath}: root does not exist inside repository`);
+      allValid = false;
+      continue;
+    }
+    const canonical = await files.realpath(lexical);
+    if (canonical !== lexical) {
+      errors.push(`${rpath}: root resolves through a symbolic link (symlink)`);
+      allValid = false;
+    }
+  }
+  return allValid;
+}
+
 const PLANNING_KINDS = new Set(["repo_files", "external_snapshot", "none"]);
 
 /**
@@ -127,36 +154,7 @@ const PLANNING_KINDS = new Set(["repo_files", "external_snapshot", "none"]);
  * identically; an invalid config throws `planning_config_invalid`.
  */
 export async function discoverBundlePlanningRoots(repo: string, files: FilePort): Promise<Set<string>> {
-  const config = loadPlanningConfig(repo);
-  if (config?.roots !== undefined) return new Set(config.roots);
-  const exclude = [...(config?.exclude ?? []), PLANNING_CONFIG_PATH];
-  // The walk itself refuses to descend into a nested checkout (bundle-runtime's
-  // nodeFilePort uses the same shared helper), so the rows here are already this
-  // repository's own files.
-  const rows = (await files.walk(repo)).filter((row) =>
-    !isHarnessDefinitionPath(row.relative) && !isPlanningPathExcluded(row.relative, exclude));
-  const directories = rows.filter((row) => row.kind === "directory");
-  const childrenByDirectory = new Map<string, Set<string>>();
-  for (const row of directories) {
-    const parent = dirname(row.relative);
-    const children = childrenByDirectory.get(parent) ?? new Set<string>();
-    children.add(basename(row.relative).toLocaleLowerCase("und"));
-    childrenByDirectory.set(parent, children);
-  }
-  const candidates = new Set<string>();
-  for (const row of rows) {
-    if (row.kind !== "directory" && isCanonicalPlanningFileName(row.relative)) {
-      candidates.add(row.relative);
-    }
-  }
-  for (const row of directories) {
-    const parts = row.relative.split("/");
-    if (PLANNING_NAMES.has(parts.at(-1)?.toLocaleLowerCase("und") ?? "")) candidates.add(row.relative);
-    const children = childrenByDirectory.get(row.relative) ?? new Set<string>();
-    if ([...children].filter((name) => PLANNING_LANE_NAMES.has(name)).length >= 2) candidates.add(row.relative);
-  }
-  const minimal = [...candidates].sort((a, b) => a.split("/").length - b.split("/").length || compareCodePoints(a, b));
-  return new Set(minimal.filter((candidate, index) => !minimal.slice(0, index).some((parent) => candidate === parent || candidate.startsWith(`${parent}/`))));
+  return new Set(await discoverPlanningRootsAsync(repo, files));
 }
 
 async function validateCriteria(
@@ -211,28 +209,28 @@ async function validatePlanning(
   if (clean && planning.unknown !== false) errors.push(`${path}.unknown: CLEAN requires false`);
   const systems = array(planning.systems);
   if (systems.length === 0) { errors.push(`${path}.systems: required nonempty array`); return; }
-  let discovered = new Set<string>();
-  if (repo) {
-    try {
-      discovered = await discoverBundlePlanningRoots(repo, files);
-    } catch (error) {
-      if (!(error instanceof PlanningConfigInvalidError)) throw error;
-      errors.push(`${path}: ${error.message}`);
-      return;
-    }
-  }
   const declared = new Set<string>();
   const none = systems.filter((item) => object(item)?.kind === "none");
   if (none.length && systems.length !== 1) errors.push(`${path}.systems: kind=none is only valid as the sole discovered planning system`);
-  if (repo && none.length && discovered.size) errors.push(`${path}.systems: kind=none contradicts live planning candidates ${JSON.stringify([...discovered].sort())}`);
   const systemIds = new Set<string>();
   const globalArtifacts = new Set<string>();
-  const planningSourcePaths = new Set<string>();
-  const planningSources: PlanningSource[] = [];
+  const parsedSystems: Array<{
+    readonly spath: string;
+    readonly kind: string;
+    readonly corpusRoots: readonly string[] | undefined;
+    readonly artifacts: readonly unknown[];
+    readonly fileCensus: FileCensus | undefined;
+    readonly censusRoots: readonly string[] | undefined;
+    readonly rootsDisagree: boolean;
+  }> = [];
+  let rootPreflightFailed = false;
   for (const [index, raw] of systems.entries()) {
     const spath = `${path}.systems[${index}]`;
     const system = requireObject(raw, ["id", "kind", "sources", "schema_sources", "validators", "corpus"], spath, errors);
-    if (!system) continue;
+    if (!system) {
+      rootPreflightFailed = true;
+      continue;
+    }
     if (!text(system.id)) errors.push(`${spath}.id: required`);
     else if (systemIds.has(system.id)) errors.push(`${spath}.id: duplicate ${JSON.stringify(system.id)}`);
     else systemIds.add(system.id);
@@ -243,30 +241,62 @@ async function validatePlanning(
       }
     }
     const corpus = requireObject(system.corpus, ["roots", "include_globs", "total", "classified", "unclassified", "artifacts"], `${spath}.corpus`, errors);
-    if (!corpus) continue;
-    if (!Array.isArray(corpus.roots) || !array(corpus.roots).every(text)) errors.push(`${spath}.corpus.roots: required string array`);
+    if (!corpus) {
+      rootPreflightFailed = true;
+      continue;
+    }
+    let corpusRoots: readonly string[] | undefined;
+    if (system.kind === "repo_files") {
+      const corpusRootSet = validateCensusRootSet(corpus.roots, `${spath}.corpus.roots`, { requireSorted: true });
+      corpusRoots = corpusRootSet.roots;
+      if (corpusRootSet.errors.length > 0) {
+        errors.push(...corpusRootSet.errors);
+        rootPreflightFailed = true;
+      }
+    } else if (!Array.isArray(corpus.roots) || !array(corpus.roots).every(text)) {
+      errors.push(`${spath}.corpus.roots: required string array`);
+    }
     if (!Array.isArray(corpus.include_globs) || !array(corpus.include_globs).every(text)) errors.push(`${spath}.corpus.include_globs: required string array`);
     if (!Array.isArray(corpus.artifacts)) errors.push(`${spath}.corpus.artifacts: required array`);
     const roots = array(corpus.roots).filter(text);
     const includeGlobs = array(corpus.include_globs).filter(text);
     const artifacts = array(corpus.artifacts);
+    const hasCensus = corpus.census !== undefined;
     const rawFileCensus = object(corpus.census);
     let fileCensus: FileCensus | undefined;
-    if (system.kind === "repo_files" && (repo || clean) && !rawFileCensus) {
+    let censusRoots: readonly string[] | undefined;
+    if (system.kind === "repo_files" && (repo || clean) && !hasCensus) {
       errors.push(`${spath}.corpus.census: canonical file census is required for a live or CLEAN repository-file corpus`);
-    }
-    if (rawFileCensus) {
+      rootPreflightFailed = true;
+    } else if (hasCensus && !rawFileCensus) {
+      errors.push(`${spath}.corpus.census: malformed canonical file census`);
+      rootPreflightFailed = true;
+    } else if (rawFileCensus) {
+      const rawScope = object(rawFileCensus.scope);
       if (rawFileCensus.record_type !== "mister-clean.file-census" || rawFileCensus.schema_version !== "1.0"
-        || !object(rawFileCensus.scope) || !object(rawFileCensus.summary) || !Array.isArray(rawFileCensus.entries)) {
+        || !rawScope || !object(rawFileCensus.summary) || !Array.isArray(rawFileCensus.entries)) {
         errors.push(`${spath}.corpus.census: malformed canonical file census`);
+        if (rawScope) {
+          const rawScopeRootSet = validateCensusRootSet(rawScope.roots, `${spath}.corpus.census.scope.roots`, { requireSorted: true });
+          if (rawScopeRootSet.errors.length > 0) errors.push(...rawScopeRootSet.errors);
+        }
+        rootPreflightFailed = true;
       } else fileCensus = rawFileCensus as unknown as FileCensus;
     }
+    let rootsDisagree = false;
     if (fileCensus) {
-      for (const error of validateFileCensus(fileCensus)) errors.push(`${spath}.corpus.census: ${error}`);
-      if (!stableEqual(fileCensus.scope.roots, roots)) errors.push(`${spath}.corpus.census.scope.roots: must equal corpus.roots`);
+      const censusErrors = validateFileCensus(fileCensus);
+      for (const error of censusErrors) errors.push(`${spath}.corpus.census: ${error}`);
+      if (censusErrors.length > 0) rootPreflightFailed = true;
+      const censusRootSet = validateCensusRootSet(fileCensus.scope.roots, `${spath}.corpus.census.scope.roots`, { requireSorted: true });
+      censusRoots = censusRootSet.roots;
+      if (censusRootSet.errors.length > 0) rootPreflightFailed = true;
+      if (!stableEqual(fileCensus.scope.roots, roots)) {
+        errors.push(`${spath}.corpus.census.scope.roots: must equal corpus.roots`);
+        rootsDisagree = true;
+      }
       if (fileCensus.summary.file_count !== artifacts.length) errors.push(`${spath}.corpus.census.summary.file_count: must equal artifact rows`);
     }
-    if (system.kind === "repo_files" && roots.length === 0) errors.push(`${spath}.corpus.roots: repo_files requires at least one repository root`);
     if (system.kind === "repo_files" && includeGlobs.length === 0) errors.push(`${spath}.corpus.include_globs: repo_files requires at least one discovery glob`);
     if (system.kind === "none" && (roots.length || includeGlobs.length)) errors.push(`${spath}.corpus: kind=none requires empty roots and include_globs`);
     if (system.kind === "repo_files") roots.forEach((root) => declared.add(root.replace(/\/$/, "")));
@@ -294,20 +324,11 @@ async function validatePlanning(
       }
       if (!allowPlaceholders && (typeof artifact.sha256 !== "string" || !HEX64.test(artifact.sha256))) errors.push(`${apath}.sha256: required lowercase SHA-256`);
       if (fileCensus && text(artifact.path)) {
-        const censusEntry = fileCensus.entries.find((entry) => entry.path === artifact.path);
+        const censusEntry = fileCensus.entries.find((entry) => Boolean(object(entry) && text(entry.path) && entry.path === artifact.path));
         if (!censusEntry) errors.push(`${apath}: missing from canonical file census`);
         else {
           if (artifact.sha256 !== censusEntry.sha256) errors.push(`${apath}.sha256: disagrees with canonical file census`);
           if (artifact.byte_length !== censusEntry.byte_length) errors.push(`${apath}.byte_length: disagrees with canonical file census`);
-        }
-      }
-      if (repo && system.kind === "repo_files" && text(artifact.path)) {
-        const target = await contained(files, repo, artifact.path);
-        if (!target || !(await files.isFile(target))) errors.push(`${apath}.path: missing, not a regular file, or outside repository`);
-        else {
-          const liveBytes = await files.readBytes(target);
-          if (typeof artifact.sha256 === "string" && HEX64.test(artifact.sha256) && sha256(liveBytes) !== artifact.sha256) errors.push(`${apath}.sha256: live digest mismatch`);
-          if (fileCensus && artifact.byte_length !== liveBytes.byteLength) errors.push(`${apath}.byte_length: live byte length mismatch`);
         }
       }
     }
@@ -315,12 +336,74 @@ async function validatePlanning(
     if (corpus.classified !== seen.size - unclassified) errors.push(`${spath}.corpus.classified (${String(corpus.classified)}) != classified artifact rows (${seen.size - unclassified})`);
     if (corpus.unclassified !== unclassified) errors.push(`${spath}.corpus.unclassified (${String(corpus.unclassified)}) != unclassified artifact rows (${unclassified})`);
     if (clean && corpus.unclassified !== 0) errors.push(`${spath}.corpus.unclassified: CLEAN requires zero`);
-    if (repo && system.kind === "repo_files" && fileCensus) {
+    parsedSystems.push({
+      spath,
+      kind: String(system.kind),
+      corpusRoots,
+      artifacts,
+      fileCensus,
+      censusRoots,
+      rootsDisagree,
+    });
+  }
+  if (!repo || rootPreflightFailed) return;
+  let liveRootFailed = false;
+  for (const parsed of parsedSystems) {
+    if (parsed.kind !== "repo_files") continue;
+    if (parsed.corpusRoots && (!parsed.censusRoots || !stableEqual(parsed.corpusRoots, parsed.censusRoots))) {
+      const ok = await validateLiveRootSet(files, repo, parsed.corpusRoots, `${parsed.spath}.corpus.roots`, errors);
+      if (!ok) liveRootFailed = true;
+    }
+    if (parsed.censusRoots) {
+      const ok = await validateLiveRootSet(files, repo, parsed.censusRoots, `${parsed.spath}.corpus.census.scope.roots`, errors);
+      if (!ok) liveRootFailed = true;
+    }
+  }
+  if (liveRootFailed) return;
+  let discovered: Set<string>;
+  try {
+    discovered = await discoverBundlePlanningRoots(repo, files);
+  } catch (error) {
+    if (!(error instanceof PlanningConfigInvalidError)) throw error;
+    errors.push(`${path}: ${error.message}`);
+    return;
+  }
+  if (none.length && discovered.size) errors.push(`${path}.systems: kind=none contradicts live planning candidates ${JSON.stringify([...discovered].sort())}`);
+  const planningConfig = loadPlanningConfig(repo);
+  const planningSourcePaths = new Set<string>();
+  const planningSources: PlanningSource[] = [];
+  for (const parsed of parsedSystems) {
+    if (parsed.kind !== "repo_files" || parsed.rootsDisagree) continue;
+    const { spath, artifacts, fileCensus, censusRoots } = parsed;
+    for (const [artifactIndex, rawArtifact] of artifacts.entries()) {
+      const artifact = object(rawArtifact);
+      if (!artifact || !text(artifact.path)) continue;
+      const apath = `${spath}.corpus.artifacts[${artifactIndex}]`;
+      const target = await contained(files, repo, artifact.path);
+      if (!target || !(await files.isFile(target))) errors.push(`${apath}.path: missing, not a regular file, or outside repository`);
+      else {
+        const liveBytes = await files.readBytes(target);
+        if (typeof artifact.sha256 === "string" && HEX64.test(artifact.sha256) && sha256(liveBytes) !== artifact.sha256) errors.push(`${apath}.sha256: live digest mismatch`);
+        if (fileCensus && artifact.byte_length !== liveBytes.byteLength) errors.push(`${apath}.byte_length: live byte length mismatch`);
+      }
+    }
+    if (fileCensus && censusRoots) {
       try {
+        const expectedExclusions = [...new Set(
+          censusRoots.flatMap((rootText) => planningRootExclusions(repo, rootText, planningConfig)),
+        )].sort(compareCodePoints);
+        const recordedExclusions = Array.isArray(fileCensus.scope.exclusions)
+          ? [...fileCensus.scope.exclusions]
+          : [];
+        if (!stableEqual(recordedExclusions, expectedExclusions)) {
+          errors.push(
+            `${spath}.corpus.census.scope.exclusions: recorded exclusions ${JSON.stringify(recordedExclusions)} do not match expected repository exclusions ${JSON.stringify(expectedExclusions)}; run \`prepare\` to write a fresh bundle`,
+          );
+        }
         const liveCensus = await captureFileCensus({
           repository_root: repo,
-          roots: fileCensus.scope.roots,
-          exclusions: fileCensus.scope.exclusions,
+          roots: censusRoots,
+          exclusions: expectedExclusions,
         });
         const comparison = compareFileCensuses(fileCensus, liveCensus);
         if (comparison.status !== "absent") {
@@ -370,8 +453,6 @@ async function validatePlanning(
             errors.push(`${spath}.corpus: planning entry ${artifact.path} contains binary NUL bytes`);
             continue;
           }
-          // A document that declares a non-procedure planning class (reference, schema, template, guidance)
-          // describes work; it does not record executed steps, so the procedure check does not apply to it.
           const declaredType = declaredPlanningType(content);
           const procedure = declaredType === undefined || !isNonArtifactPlanningClass(declaredType);
           const earlyDone = /\b(implementation|dev|code)\b/i.test(content) && /\b(done|complete|completed|merged)\b/i.test(content);
@@ -391,16 +472,14 @@ async function validatePlanning(
       }
     }
   }
-  if (clean && repo) {
+  if (clean) {
     const audit = auditPlanningArtifacts(planningSources, declared.size);
     for (const finding of audit.findings) {
       errors.push(`${path}.corpus: ${finding.code} at ${finding.path} (${finding.subject}): ${finding.detail}; related=${JSON.stringify(finding.related)}`);
     }
   }
-  if (repo) {
-    const uncovered = [...discovered].filter((candidate) => ![...declared].some((root) => candidate === root || candidate.startsWith(`${root}/`))).sort();
-    if (uncovered.length) errors.push(`${path}.systems: independently discovered planning roots are not fully covered: ${JSON.stringify(uncovered)}`);
-  }
+  const uncovered = [...discovered].filter((candidate) => ![...declared].some((root) => candidate === root || candidate.startsWith(`${root}/`))).sort();
+  if (uncovered.length) errors.push(`${path}.systems: independently discovered planning roots are not fully covered: ${JSON.stringify(uncovered)}`);
 }
 
 async function validateChangeInventory(

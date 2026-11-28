@@ -223,8 +223,13 @@ With no file, the heuristic runs unchanged. When `roots` is present (an array,
 possibly empty), exactly those repository-relative paths are the planning roots
 and the heuristic is off; `[]` declares that the repository has no planning
 roots. `exclude` (optional) lists repository-relative path prefixes that
-discovery and the unprojected-planning probe never walk into, in both modes; a
-declared root inside an exclude is an error. An exclude entry is either a
+discovery, the unprojected-planning probe, the planning audit walk, `prepare`'s
+planning census, semantic planning analysis, and bundle validation never walk
+into, in both modes (including prefixes inside a discovered or declared
+planning root); a declared root inside an exclude is an error. Any directory
+containing a valid `CACHEDIR.TAG` file whose first 43 bytes are
+`Signature: 8a477f597d28d172789f06886806bc55` is likewise skipped by planning
+discovery and excluded inside a planning root. An exclude entry is either a
 string, as above, or an object `{ "path": "reports", "kind": "archive" }` with
 `kind` `evidence` or `archive`. Both forms bound planning discovery
 identically. Only the object form also prunes repository-native gate

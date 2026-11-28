@@ -153,3 +153,37 @@ describe("repository planning config (.mister-clean/planning.json)", () => {
     });
   });
 });
+
+describe("planning scope", () => {
+  it("planning scope: an exclude inside a planning root is never walked", async () => {
+    const validTask = "---\nartifact_type: task\ntask_id: TASK-1\nstatus: backlog\ntop_level: true\n---\n# Task 1\n";
+    const unparsedTemplate = "# Template\n\nUnstructured template prose.\n";
+    const auditFixture = async (label: string, config?: Record<string, unknown>) => {
+      const repository = repo(label);
+      put(repository, "planning/backlog/A.md", validTask);
+      put(repository, "planning/_templates/T.md", unparsedTemplate);
+      if (config) writeConfig(repository, config);
+      const output = capture();
+      const exitCode = await runCli(["audit", "planning", repository, "--json"], output.io);
+      const raw = output.stdout.join("\n");
+      const parsed = JSON.parse(raw) as { findings: ReadonlyArray<{ code: string; path: string }> };
+      return { exitCode, raw, findings: parsed.findings };
+    };
+
+    const control = await auditFixture("scope-exclude-control");
+    expect(control.exitCode).not.toBe(0);
+    expect(control.findings.some((finding) =>
+      finding.code === "planning_input_unparsed" && finding.path === "planning/_templates/T.md")).toBe(true);
+
+    for (const [mode, config] of [
+      ["heuristic", { schema: PLANNING_CONFIG_SCHEMA, exclude: ["planning/_templates"] }],
+      ["declared", { schema: PLANNING_CONFIG_SCHEMA, roots: ["planning"], exclude: ["planning/_templates"] }],
+    ] as const) {
+      const result = await auditFixture(`scope-exclude-${mode}`, config);
+      expect(result.exitCode).toBe(0);
+      expect(result.findings.some((finding) => finding.code === "planning_input_unparsed")).toBe(false);
+      expect(result.findings.some((finding) => finding.path.startsWith("planning/_templates"))).toBe(false);
+      expect(result.raw).not.toContain("planning/_templates");
+    }
+  });
+});
