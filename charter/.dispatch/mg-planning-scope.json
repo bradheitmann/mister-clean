@@ -1,0 +1,7 @@
+{
+  "base_commit": "fc2bb6feee590fff557a162dae661b4136adbcae",
+  "brief_sha256": "191c015d5ed5533bbb9a81d6bd72ca1e2ab1059f52318f7382d8c2c140d29387",
+  "done_sha256": "b80f645f06ccc68d821d326fd039e01fd9e6a39ac892f6e3039a482cda9798d5",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-planning-scope"
+}
