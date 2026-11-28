@@ -1,0 +1,8 @@
+{
+  "base_commit": "c88f2c736b7313d6bde8c0771e032faa76d28145",
+  "brief_sha256": "bf6e7b3f114ae1c6025152a2cd7d3dc3fa42e1ae4718deafa6b7cd0098bfbac7",
+  "done_sha256": "f35742cc5190b2626dea70c138bcd24c274fef76f3993e64bc61f19133d35eb7",
+  "owner": "llm-serve-pm",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-planning-scope-2"
+}
