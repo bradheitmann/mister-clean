@@ -1,0 +1,8 @@
+{
+  "base_commit": "c88f2c736b7313d6bde8c0771e032faa76d28145",
+  "brief_sha256": "25fadfba6ae347fff0fbad1a733eb7cd55919a6c9b650cfa4d704732d97ec2e8",
+  "done_sha256": "13e4d388b6c2d129b51f6c4b16d4ee5c807900f7f126c551f790df90eef7394b",
+  "owner": "llm-serve-pm",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-planning-normative-prose-2"
+}
