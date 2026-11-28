@@ -10640,13 +10640,8 @@ function listDirectorySyncStrict(directory) {
 function walkPlanningRoot(repository, rootText, config) {
   const repoRoot = resolve3(repository);
   const normalizedRoot = rootText.split(sep3).join("/");
-  const exclusions = /* @__PURE__ */ new Set();
-  for (const prefix of config?.exclude ?? []) {
-    const normalized = prefix.split(sep3).join("/");
-    if (normalized === normalizedRoot || normalized.startsWith(`${normalizedRoot}/`)) {
-      exclusions.add(normalized);
-    }
-  }
+  const configExcludes = (config?.exclude ?? []).map((prefix) => prefix.split(sep3).join("/")).filter((normalized) => normalized === normalizedRoot || normalized.startsWith(`${normalizedRoot}/`));
+  const exclusions = new Set(configExcludes);
   const rootPath = resolve3(repoRoot, rootText);
   if (!existsSync2(rootPath)) {
     return { entries: [], exclusions: [...exclusions].sort(compareCodePoints3) };
@@ -10666,7 +10661,7 @@ function walkPlanningRoot(repository, rootText, config) {
     for (const entry of listed) {
       const path = join2(directory, entry.name);
       const rel = relative3(repoRoot, path).split(sep3).join("/");
-      if (isPlanningPathExcluded(rel, [...exclusions])) continue;
+      if (isPlanningPathExcluded(rel, configExcludes)) continue;
       if (entry.kind === "directory") {
         const childListed = listDirectorySyncStrict(path);
         if (childListed.some((child) => child.name === ".git")) continue;
@@ -10675,12 +10670,8 @@ function walkPlanningRoot(repository, rootText, config) {
           continue;
         }
         visit(path, childListed);
-      } else if (entry.kind === "symlink") {
-        entries2.push({ kind: "symlink", path });
-      } else if (entry.kind === "file") {
-        entries2.push({ kind: "file", path });
       } else {
-        entries2.push({ kind: "other", path });
+        entries2.push({ kind: entry.kind, path });
       }
     }
   };
@@ -10789,13 +10780,7 @@ async function discoverPlanningRootsAsync(repository, port, config = loadPlannin
         throw directoryListingError(request.directory, error);
       }
     } else {
-      let prefix;
-      try {
-        prefix = await port.readPrefix(request.path, request.maxBytes);
-      } catch {
-        prefix = new Uint8Array(0);
-      }
-      step = runner.next(prefix);
+      step = runner.next(await port.readPrefix(request.path, request.maxBytes).catch(() => new Uint8Array(0)));
     }
   }
   return step.value;
@@ -27343,25 +27328,13 @@ async function validateLiveRootSet(files, repo, roots, path, errors) {
     if (canonical4 !== lexical) {
       errors.push(`${rpath}: root resolves through a symbolic link (symlink)`);
       allValid = false;
-      continue;
     }
   }
   return allValid;
 }
 var PLANNING_KINDS = /* @__PURE__ */ new Set(["repo_files", "external_snapshot", "none"]);
 async function discoverBundlePlanningRoots(repo, files) {
-  const repoRoot = resolve20(repo);
-  const config = loadPlanningConfig(repoRoot);
-  if (config?.roots !== void 0) return new Set(config.roots);
-  const roots = await discoverPlanningRootsAsync(
-    repoRoot,
-    {
-      listDirectory: (directory) => files.listDirectory(directory),
-      readPrefix: (path, maxBytes) => files.readPrefix(path, maxBytes)
-    },
-    config
-  );
-  return new Set(roots);
+  return new Set(await discoverPlanningRootsAsync(repo, files));
 }
 async function validateCriteria(bundle, report, base, files, clean, allowPlaceholders, clock, errors) {
   const path = "$.criteria_discovery";
@@ -27566,8 +27539,7 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
           censusRoots.flatMap((rootText) => planningRootExclusions(repo, rootText, planningConfig))
         )].sort(compareCodePoints4);
         const recordedExclusions = Array.isArray(fileCensus.scope.exclusions) ? [...fileCensus.scope.exclusions] : [];
-        const exclusionsMatch = recordedExclusions.length === expectedExclusions.length && recordedExclusions.every((value, index) => value === expectedExclusions[index]);
-        if (!exclusionsMatch) {
+        if (!stableEqual2(recordedExclusions, expectedExclusions)) {
           errors.push(
             `${spath}.corpus.census.scope.exclusions: recorded exclusions ${JSON.stringify(recordedExclusions)} do not match expected repository exclusions ${JSON.stringify(expectedExclusions)}; run \`prepare\` to write a fresh bundle`
           );

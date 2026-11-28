@@ -150,27 +150,30 @@ describe("planning root discovery with nested checkouts", () => {
 describe("planning scope", () => {
   const validTagPrefix = "Signature: 8a477f597d28d172789f06886806bc55";
   const validTask = "---\nartifact_type: task\ntask_id: TASK-1\nstatus: backlog\ntop_level: true\n---\n# Task 1\n";
-
-  it("planning scope: a directory with a valid CACHEDIR.TAG is not planning", async () => {
-    const repository = join(scratch("cachedir-tag"), "repo");
+  const makeRepo = (label: string): string => {
+    const repository = join(scratch(label), "repo");
     createFixtureRepository(repository);
-    put(repository, "planning/backlog/A.md", validTask);
-    put(repository, "target/CACHEDIR.TAG", `${validTagPrefix}\n${"x".repeat(1_048_576)}`);
-    put(repository, "target/tmp/fixture-1/plans/p.json", "{}\n");
-    put(repository, "planning/cache/CACHEDIR.TAG", `${validTagPrefix}\n`);
-    put(repository, "planning/cache/junk.md", "# Junk\n\nUnparsed cache file.\n");
-
+    return repository;
+  };
+  const instrumentPort = (repository: string) => {
+    const listed: string[] = [];
     const prefixes: Array<readonly [string, number, number]> = [];
-    let fullTagReads = 0;
-    let walkCalls = 0;
-    const instrumentedPort: FilePort = {
+    const counts = { walkCalls: 0, fullTagReads: 0 };
+    const walkWrappingPort: FilePort = {
       ...nodeFilePort,
       walk: (...args) => {
-        walkCalls += 1;
+        counts.walkCalls += 1;
         return nodeFilePort.walk(...args);
       },
+    };
+    const listWrappingPort: FilePort = {
+      ...walkWrappingPort,
+      listDirectory: (directory) => {
+        listed.push(relative(repository, directory));
+        return nodeFilePort.listDirectory(directory);
+      },
       readBytes: (path) => {
-        if (path.endsWith("/CACHEDIR.TAG")) fullTagReads += 1;
+        if (path.endsWith("/CACHEDIR.TAG")) counts.fullTagReads += 1;
         return nodeFilePort.readBytes(path);
       },
       async readPrefix(path, maxBytes) {
@@ -179,11 +182,22 @@ describe("planning scope", () => {
         return bytes;
       },
     };
+    return { walkWrappingPort, listWrappingPort, listed, prefixes, counts };
+  };
 
+  it("planning scope: a directory with a valid CACHEDIR.TAG is not planning", async () => {
+    const repository = makeRepo("cachedir-tag");
+    put(repository, "planning/backlog/A.md", validTask);
+    put(repository, "target/CACHEDIR.TAG", `${validTagPrefix}\n${"x".repeat(1_048_576)}`);
+    put(repository, "target/tmp/fixture-1/plans/p.json", "{}\n");
+    put(repository, "planning/cache/CACHEDIR.TAG", `${validTagPrefix}\n`);
+    put(repository, "planning/cache/junk.md", "# Junk\n\nUnparsed cache file.\n");
+
+    const { listWrappingPort, prefixes, counts } = instrumentPort(repository);
     expect(discoverPlanningRoots(repository)).toEqual(["planning"]);
-    expect([...await discoverBundlePlanningRoots(repository, instrumentedPort)].sort()).toEqual(["planning"]);
-    expect(walkCalls).toBe(0);
-    expect(fullTagReads).toBe(0);
+    expect([...await discoverBundlePlanningRoots(repository, listWrappingPort)].sort()).toEqual(["planning"]);
+    expect(counts.walkCalls).toBe(0);
+    expect(counts.fullTagReads).toBe(0);
     expect(prefixes).toEqual([["target/CACHEDIR.TAG", CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH, CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH]]);
 
     const audit = auditPlanningRepository(repository);
@@ -192,8 +206,7 @@ describe("planning scope", () => {
     expect(JSON.stringify(audit)).not.toContain("target/");
     expect(JSON.stringify(audit)).not.toContain("planning/cache/");
 
-    const invalidControl = join(scratch("cachedir-invalid"), "repo");
-    createFixtureRepository(invalidControl);
+    const invalidControl = makeRepo("cachedir-invalid");
     put(invalidControl, "planning/backlog/A.md", validTask);
     put(invalidControl, "target/CACHEDIR.TAG", "Signature: 0000\n");
     put(invalidControl, "target/tmp/fixture-1/plans/p.json", "{}\n");
@@ -201,8 +214,7 @@ describe("planning scope", () => {
     expect([...await discoverBundlePlanningRoots(invalidControl, nodeFilePort)].sort())
       .toContain("target/tmp/fixture-1/plans");
 
-    const taggedLane = join(scratch("cachedir-lane"), "repo");
-    createFixtureRepository(taggedLane);
+    const taggedLane = makeRepo("cachedir-lane");
     put(taggedLane, "progress/backlog/CACHEDIR.TAG", `${validTagPrefix}\n`);
     put(taggedLane, "progress/done/A.md", validTask);
     expect(discoverPlanningRoots(taggedLane)).toEqual([]);
@@ -219,8 +231,7 @@ describe("planning scope", () => {
     ] as const;
 
     for (const testCase of cases) {
-      const repository = join(scratch(`unreadable-${testCase.label}`), "repo");
-      createFixtureRepository(repository);
+      const repository = makeRepo(`unreadable-${testCase.label}`);
       put(repository, "planning/backlog/A.md", validTask);
       if (testCase.label === "lane-unreadable") put(repository, "progress/done/a.txt", "other lane\n");
       put(repository, `${testCase.cursor}/plans/a.txt`, "fixture\n");
@@ -235,49 +246,22 @@ describe("planning scope", () => {
         );
       }
 
-      const listed: string[] = [];
-      const prefixes: Array<readonly [string, number, number]> = [];
-      let walkCalls = 0;
-      let fullTagReads = 0;
-      const walkWrappingPort: FilePort = {
-        ...nodeFilePort,
-        walk: (...args) => {
-          walkCalls += 1;
-          return nodeFilePort.walk(...args);
-        },
-      };
-      const listWrappingPort: FilePort = {
-        ...walkWrappingPort,
-        listDirectory: (directory) => {
-          listed.push(relative(repository, directory));
-          return nodeFilePort.listDirectory(directory);
-        },
-        readBytes: (path) => {
-          if (path.endsWith("/CACHEDIR.TAG")) fullTagReads += 1;
-          return nodeFilePort.readBytes(path);
-        },
-        async readPrefix(path, maxBytes) {
-          const bytes = await nodeFilePort.readPrefix(path, maxBytes);
-          prefixes.push([relative(repository, path), maxBytes, bytes.byteLength]);
-          return bytes;
-        },
-      };
-
+      const { walkWrappingPort, listWrappingPort, listed, prefixes, counts } = instrumentPort(repository);
       const target = join(repository, testCase.cursor);
       chmodSync(target, 0);
       try {
         if (testCase.expectThrow) {
           expect(() => discoverPlanningRoots(repository)).toThrow(/EACCES|EPERM|permission/iu);
-          await expect(discoverBundlePlanningRoots(repository, nodeFilePort)).rejects.toThrow(/EACCES|EPERM|permission/iu);
-          await expect(discoverBundlePlanningRoots(repository, walkWrappingPort)).rejects.toThrow(/EACCES|EPERM|permission/iu);
-          await expect(discoverBundlePlanningRoots(repository, listWrappingPort)).rejects.toThrow(/EACCES|EPERM|permission/iu);
+          for (const port of [nodeFilePort, walkWrappingPort, listWrappingPort]) {
+            await expect(discoverBundlePlanningRoots(repository, port)).rejects.toThrow(/EACCES|EPERM|permission/iu);
+          }
         } else {
           expect(discoverPlanningRoots(repository)).toEqual(["planning"]);
-          expect([...await discoverBundlePlanningRoots(repository, nodeFilePort)].sort()).toEqual(["planning"]);
-          expect([...await discoverBundlePlanningRoots(repository, walkWrappingPort)].sort()).toEqual(["planning"]);
-          expect([...await discoverBundlePlanningRoots(repository, listWrappingPort)].sort()).toEqual(["planning"]);
-          expect(walkCalls).toBe(0);
-          expect(fullTagReads).toBe(0);
+          for (const port of [nodeFilePort, walkWrappingPort, listWrappingPort]) {
+            expect([...await discoverBundlePlanningRoots(repository, port)].sort()).toEqual(["planning"]);
+          }
+          expect(counts.walkCalls).toBe(0);
+          expect(counts.fullTagReads).toBe(0);
           expect(listed).not.toContain("generated/unreadable");
           if (testCase.label === "configured") {
             expect(listed).not.toContain("generated");

@@ -616,13 +616,10 @@ function walkPlanningRoot(
 ): { readonly entries: RecursiveEntry[]; readonly exclusions: string[] } {
   const repoRoot = resolve(repository);
   const normalizedRoot = rootText.split(sep).join("/");
-  const exclusions = new Set<string>();
-  for (const prefix of config?.exclude ?? []) {
-    const normalized = prefix.split(sep).join("/");
-    if (normalized === normalizedRoot || normalized.startsWith(`${normalizedRoot}/`)) {
-      exclusions.add(normalized);
-    }
-  }
+  const configExcludes = (config?.exclude ?? [])
+    .map((prefix) => prefix.split(sep).join("/"))
+    .filter((normalized) => normalized === normalizedRoot || normalized.startsWith(`${normalizedRoot}/`));
+  const exclusions = new Set<string>(configExcludes);
   const rootPath = resolve(repoRoot, rootText);
   if (!existsSync(rootPath)) {
     return { entries: [], exclusions: [...exclusions].sort(compareCodePoints) };
@@ -642,7 +639,7 @@ function walkPlanningRoot(
     for (const entry of listed) {
       const path = join(directory, entry.name);
       const rel = relative(repoRoot, path).split(sep).join("/");
-      if (isPlanningPathExcluded(rel, [...exclusions])) continue;
+      if (isPlanningPathExcluded(rel, configExcludes)) continue;
       if (entry.kind === "directory") {
         const childListed = listDirectorySyncStrict(path);
         if (childListed.some((child) => child.name === ".git")) continue;
@@ -652,12 +649,8 @@ function walkPlanningRoot(
           continue;
         }
         visit(path, childListed);
-      } else if (entry.kind === "symlink") {
-        entries.push({ kind: "symlink", path });
-      } else if (entry.kind === "file") {
-        entries.push({ kind: "file", path });
       } else {
-        entries.push({ kind: "other", path });
+        entries.push({ kind: entry.kind, path });
       }
     }
   };
@@ -808,13 +801,7 @@ export async function discoverPlanningRootsAsync(
         throw directoryListingError(request.directory, error);
       }
     } else {
-      let prefix: Uint8Array;
-      try {
-        prefix = await port.readPrefix(request.path, request.maxBytes);
-      } catch {
-        prefix = new Uint8Array(0);
-      }
-      step = runner.next(prefix);
+      step = runner.next(await port.readPrefix(request.path, request.maxBytes).catch(() => new Uint8Array(0)));
     }
   }
   return step.value;

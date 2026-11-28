@@ -140,7 +140,6 @@ async function validateLiveRootSet(
     if (canonical !== lexical) {
       errors.push(`${rpath}: root resolves through a symbolic link (symlink)`);
       allValid = false;
-      continue;
     }
   }
   return allValid;
@@ -155,18 +154,7 @@ const PLANNING_KINDS = new Set(["repo_files", "external_snapshot", "none"]);
  * identically; an invalid config throws `planning_config_invalid`.
  */
 export async function discoverBundlePlanningRoots(repo: string, files: FilePort): Promise<Set<string>> {
-  const repoRoot = resolve(repo);
-  const config = loadPlanningConfig(repoRoot);
-  if (config?.roots !== undefined) return new Set(config.roots);
-  const roots = await discoverPlanningRootsAsync(
-    repoRoot,
-    {
-      listDirectory: (directory) => files.listDirectory(directory),
-      readPrefix: (path, maxBytes) => files.readPrefix(path, maxBytes),
-    },
-    config,
-  );
-  return new Set(roots);
+  return new Set(await discoverPlanningRootsAsync(repo, files));
 }
 
 async function validateCriteria(
@@ -383,9 +371,7 @@ async function validatePlanning(
         const recordedExclusions = Array.isArray(fileCensus.scope.exclusions)
           ? [...fileCensus.scope.exclusions]
           : [];
-        const exclusionsMatch = recordedExclusions.length === expectedExclusions.length
-          && recordedExclusions.every((value, index) => value === expectedExclusions[index]);
-        if (!exclusionsMatch) {
+        if (!stableEqual(recordedExclusions, expectedExclusions)) {
           errors.push(
             `${spath}.corpus.census.scope.exclusions: recorded exclusions ${JSON.stringify(recordedExclusions)} do not match expected repository exclusions ${JSON.stringify(expectedExclusions)}; run \`prepare\` to write a fresh bundle`,
           );

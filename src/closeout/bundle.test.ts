@@ -3493,31 +3493,11 @@ describe("test_validate_bundle.py behavior parity", () => {
 });
 
 describe("planning scope", { timeout: 120_000 }, () => {
-  const scopeRuntime = mintServerAttestationBinding({
-    record_type: "mister-clean.runtime-attestation-binding",
-    schema_version: "1.0",
-    status: "source_development",
-    package_root: "/fixture/mister-clean",
-    package_root_realpath: "/fixture/mister-clean",
-    entrypoint: { path: "./src/cli.ts", realpath: "/fixture/mister-clean/src/cli.ts", sha256: "b".repeat(64) },
-    reason: "planning scope bundle test",
-  });
-  const scopeProcessPort: ActionHygieneProcessPort = {
-    processTable: () => [{
-      pid: process.pid,
-      ppid: 0,
-      start_identity: "bundle-scope-test-process",
-      executable: process.execPath,
-    }],
-    pathTable: () => new Map([[process.pid, { cwd: "/", open_paths: [] }]]),
-  };
-
   it("planning scope: a bundle cannot widen its own planning exclusions", async () => {
     const root = join(tmpdir(), `mister-clean-bundle-scope-${crypto.randomUUID()}`);
     temporaryRoots.push(root);
     const repo = join(root, "repo");
     const evidence = join(root, "evidence");
-    await mkdir(repo, { recursive: true });
     createFixtureRepository(repo);
     await mkdir(join(repo, "planning", "backlog"), { recursive: true });
     await mkdir(join(repo, "planning", "_templates"), { recursive: true });
@@ -3527,11 +3507,7 @@ describe("planning scope", { timeout: 120_000 }, () => {
       "---\nartifact_type: task\ntask_id: TASK-1\nstatus: backlog\ntop_level: true\n---\n# Task 1\n",
       "utf8",
     );
-    await writeFile(
-      join(repo, "planning", "_templates", "T.md"),
-      "# Template\n\nUnstructured template prose.\n",
-      "utf8",
-    );
+    await writeFile(join(repo, "planning", "_templates", "T.md"), "# Template\n\nUnstructured template prose.\n", "utf8");
     await writeFile(
       join(repo, PLANNING_CONFIG_PATH),
       `${JSON.stringify({ schema: PLANNING_CONFIG_SCHEMA, exclude: ["planning/_templates"] }, null, 2)}\n`,
@@ -3539,41 +3515,19 @@ describe("planning scope", { timeout: 120_000 }, () => {
     );
     fixtureCommit(repo, "planning scope exclusion bundle");
 
-    const prepared = await prepareCloseoutBound({
+    const prepared = await prepareCloseout({
       repo,
       evidenceHome: evidence,
       runId: "scope-exclusions",
       requestRef: "REQ-SCOPE-3",
       requestText: "Reject widened census exclusions.",
-      processPort: scopeProcessPort,
-      runtimeAttestation: scopeRuntime,
     });
 
     const unedited = await validateBundleFile(prepared.bundlePath, { repoPath: repo });
     expect(unedited.errors.filter((error) => error.includes("$.planning_discovery"))).toEqual([]);
 
     const copiedBundle = JSON.parse(await readFile(prepared.bundlePath, "utf8")) as {
-      planning_discovery: {
-        systems: Array<{
-          corpus: {
-            total: number;
-            classified: number;
-            unclassified: number;
-            artifacts: Array<{ path: string }>;
-            census: {
-              scope: { exclusions: string[] };
-              summary: {
-                file_count: number;
-                direct_file_count: number;
-                nested_file_count: number;
-                total_bytes: number;
-                aggregate_sha256: string;
-              };
-              entries: Array<{ path: string; byte_length: number; sha256: string }>;
-            };
-          };
-        }>;
-      };
+      planning_discovery: { systems: Array<{ corpus: Record<string, unknown> & { census: { scope: { exclusions: string[] }; summary: Record<string, unknown>; entries: unknown[] } } }> };
     };
     const corpus = copiedBundle.planning_discovery.systems[0]!.corpus;
     corpus.census.scope.exclusions = ["planning/_templates", "planning/backlog"];
