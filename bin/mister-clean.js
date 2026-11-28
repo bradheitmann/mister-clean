@@ -7822,7 +7822,7 @@ function isSourceDevelopmentEntrypoint(root, moduleUrl) {
 }
 
 // src/closeout/bundle.ts
-import { basename as basename12, dirname as dirname11, isAbsolute as isAbsolute18, resolve as resolve20 } from "path";
+import { dirname as dirname11, isAbsolute as isAbsolute18, resolve as resolve20 } from "path";
 
 // src/census.ts
 import { constants } from "fs";
@@ -7879,6 +7879,50 @@ function withinPortableRoot(root, path) {
 }
 function overlappingRoots(roots) {
   return roots.some((root, index) => roots.some((other, otherIndex) => index !== otherIndex && withinPortableRoot(root, other)));
+}
+function validateCensusRootSet(roots, pathPrefix, options = {}) {
+  if (!Array.isArray(roots)) {
+    return {
+      errors: [`${pathPrefix}: required nonempty array of repository-relative roots`],
+      roots: void 0
+    };
+  }
+  if (roots.length === 0) {
+    return {
+      errors: [`${pathPrefix}: at least one measured root is required`],
+      roots: void 0
+    };
+  }
+  const errors = [];
+  for (const [index, rawRoot] of roots.entries()) {
+    const label = `${pathPrefix}[${index}]`;
+    if (typeof rawRoot !== "string") {
+      errors.push(`${label}: expected a nonempty portable repository-relative path without control characters`);
+      continue;
+    }
+    try {
+      validateRelativePath(rawRoot, label);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (errors.length > 0) {
+    return { errors, roots: void 0 };
+  }
+  const validRoots = roots;
+  const uniqueCount = new Set(validRoots).size;
+  if (options.requireSorted) {
+    const sorted = [...validRoots].sort(compareCodePoints2);
+    if (uniqueCount !== validRoots.length || validRoots.some((root, index) => root !== sorted[index])) {
+      errors.push(`${pathPrefix}: must be unique and sorted`);
+    }
+  } else if (uniqueCount !== validRoots.length) {
+    errors.push(`${pathPrefix}: must be unique`);
+  }
+  if (overlappingRoots(validRoots)) {
+    errors.push(`${pathPrefix}: measured roots must not overlap`);
+  }
+  return { errors, roots: errors.length === 0 ? validRoots : void 0 };
 }
 async function capturePass(repositoryRoot, roots, exclusions) {
   const entries2 = [];
@@ -7992,25 +8036,22 @@ function validateFileCensus(census) {
   if (census.record_type !== "mister-clean.file-census" || census.schema_version !== "1.0") errors.push("record identity: expected mister-clean.file-census 1.0");
   if (census.algorithm_id !== FILE_CENSUS_ALGORITHM_ID || census.algorithm_version !== FILE_CENSUS_ALGORITHM_VERSION) errors.push("algorithm identity: unsupported file census algorithm");
   if (!census.scope || census.scope.recursive !== true || census.scope.direct_files !== "included" || census.scope.entry_kind !== "regular_file" || census.scope.symlinks !== "reject" || census.scope.special_files !== "reject") errors.push("scope: canonical regular-file recursion policy is required");
-  const roots = census.scope?.roots ?? [];
-  const exclusions = census.scope?.exclusions ?? [];
-  if (roots.length === 0) errors.push("scope.roots: at least one measured root is required");
-  for (const [index, root] of roots.entries()) {
-    try {
-      validateRelativePath(root, `scope.roots[${index}]`);
-    } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error));
+  const rootSet = validateCensusRootSet(census.scope?.roots, "scope.roots", { requireSorted: true });
+  errors.push(...rootSet.errors);
+  const roots = Array.isArray(census.scope?.roots) ? census.scope.roots.filter((value) => typeof value === "string") : [];
+  const rawExclusions = Array.isArray(census.scope?.exclusions) ? census.scope.exclusions : [];
+  for (const [index, exclusion] of rawExclusions.entries()) {
+    if (typeof exclusion !== "string") {
+      errors.push(`scope.exclusions[${index}]: expected a nonempty portable repository-relative path without control characters`);
+      continue;
     }
-  }
-  for (const [index, exclusion] of exclusions.entries()) {
     try {
       validateRelativePath(exclusion, `scope.exclusions[${index}]`);
     } catch (error) {
       errors.push(error instanceof Error ? error.message : String(error));
     }
   }
-  if (new Set(roots).size !== roots.length || roots.some((root, index) => root !== [...roots].sort(compareCodePoints2)[index])) errors.push("scope.roots: must be unique and sorted");
-  if (overlappingRoots(roots)) errors.push("scope.roots: measured roots must not overlap");
+  const exclusions = rawExclusions.filter((value) => typeof value === "string");
   if (new Set(exclusions).size !== exclusions.length || exclusions.some((item, index) => item !== [...exclusions].sort(compareCodePoints2)[index])) errors.push("scope.exclusions: must be unique and sorted");
   for (const [index, exclusion] of exclusions.entries()) {
     if (!roots.some((root) => withinPortableRoot(root, exclusion))) {
@@ -10171,9 +10212,12 @@ function validateManifest(data, allowPlaceholders = false) {
 import { createHash as createHash4 } from "crypto";
 import { execFileSync as execFileSync2, spawnSync } from "child_process";
 import {
+  closeSync,
   existsSync as existsSync2,
   lstatSync,
+  openSync,
   readFileSync,
+  readSync,
   realpathSync,
   readdirSync,
   statSync,
@@ -10540,42 +10584,170 @@ function localRepositoryIdentity(canonicalPath) {
   }
   return `local-path-sha256:${createHash4("sha256").update(canonicalPath, "utf8").digest("hex")}`;
 }
-function childEntries(directory) {
+var CACHEDIR_TAG_SIGNATURE = Buffer.from("Signature: 8a477f597d28d172789f06886806bc55", "ascii");
+var CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH = CACHEDIR_TAG_SIGNATURE.byteLength;
+function hasValidCacheDirTagBytes(bytes2) {
+  if (bytes2.byteLength < CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH) return false;
+  for (let index = 0; index < CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH; index += 1) {
+    if (bytes2[index] !== CACHEDIR_TAG_SIGNATURE[index]) return false;
+  }
+  return true;
+}
+function safeReadPrefixSync(path, maxBytes) {
+  const limit = Math.max(0, Math.floor(maxBytes));
+  if (limit === 0) return new Uint8Array(0);
   try {
-    return readdirSync(directory, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name));
+    const descriptor = openSync(path, "r");
+    try {
+      const buffer = Buffer.alloc(limit);
+      const bytesRead = readSync(descriptor, buffer, 0, limit, 0);
+      return new Uint8Array(buffer.subarray(0, bytesRead));
+    } finally {
+      closeSync(descriptor);
+    }
   } catch {
-    return [];
+    return new Uint8Array(0);
   }
 }
-function discoverPlanningRoots(repository, config = loadPlanningConfig(repository)) {
-  if (config?.roots !== void 0) return [...config.roots];
-  const exclude = config?.exclude ?? [];
-  const candidates = /* @__PURE__ */ new Set();
-  function visit(directory) {
-    const relativePath = relative3(repository, directory);
-    if (relativePath !== "" && isHarnessDefinitionPath(relativePath)) return;
-    if (relativePath !== "" && isPlanningPathExcluded(relativePath, exclude)) return;
-    if (isNestedCheckout(repository, directory)) return;
-    const name = directory.split(sep3).at(-1)?.toLocaleLowerCase() ?? "";
-    if (directory !== repository && PLANNING_DIRECTORY_NAMES.has(name)) {
-      candidates.add(directory);
-      return;
+function isCacheDirectory(directory) {
+  const tagPath = join2(directory, "CACHEDIR.TAG");
+  try {
+    if (!lstatSync(tagPath).isFile()) return false;
+  } catch {
+    return false;
+  }
+  return hasValidCacheDirTagBytes(safeReadPrefixSync(tagPath, CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH));
+}
+function directoryListingError(directory, error) {
+  if (error instanceof Error && error.message.includes(directory)) return error;
+  const detail = error instanceof Error ? error.message : String(error);
+  const wrapped = new Error(`Failed to list planning directory ${directory}: ${detail}`);
+  if (typeof error === "object" && error !== null && "code" in error && typeof error.code === "string") {
+    wrapped.code = error.code;
+  }
+  return wrapped;
+}
+function listDirectorySyncStrict(directory) {
+  try {
+    return readdirSync(directory, { withFileTypes: true }).sort((left, right) => compareCodePoints3(left.name, right.name)).map((entry) => ({
+      kind: entry.isSymbolicLink() ? "symlink" : entry.isDirectory() ? "directory" : entry.isFile() ? "file" : "other",
+      name: entry.name
+    }));
+  } catch (error) {
+    throw directoryListingError(directory, error);
+  }
+}
+function walkPlanningRoot(repository, rootText, config) {
+  const repoRoot = resolve3(repository);
+  const normalizedRoot = rootText.split(sep3).join("/");
+  const exclusions = /* @__PURE__ */ new Set();
+  for (const prefix of config?.exclude ?? []) {
+    const normalized = prefix.split(sep3).join("/");
+    if (normalized === normalizedRoot || normalized.startsWith(`${normalizedRoot}/`)) {
+      exclusions.add(normalized);
     }
-    const entries2 = childEntries(directory).filter((entry) => !PLANNING_IGNORED_NAMES.has(entry.name));
-    for (const entry of entries2) {
-      if (entry.isFile() && isCanonicalPlanningFileName(entry.name) && !isPlanningPathExcluded(join2(relativePath, entry.name), [...exclude, PLANNING_CONFIG_PATH])) {
+  }
+  const rootPath = resolve3(repoRoot, rootText);
+  if (!existsSync2(rootPath)) {
+    return { entries: [], exclusions: [...exclusions].sort(compareCodePoints3) };
+  }
+  const rootStat = lstatSync(rootPath);
+  if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
+    return {
+      entries: [{
+        kind: rootStat.isFile() ? "file" : rootStat.isSymbolicLink() ? "symlink" : "other",
+        path: rootPath
+      }],
+      exclusions: [...exclusions].sort(compareCodePoints3)
+    };
+  }
+  const entries2 = [];
+  const visit = (directory, listed) => {
+    for (const entry of listed) {
+      const path = join2(directory, entry.name);
+      const rel = relative3(repoRoot, path).split(sep3).join("/");
+      if (isPlanningPathExcluded(rel, [...exclusions])) continue;
+      if (entry.kind === "directory") {
+        const childListed = listDirectorySyncStrict(path);
+        if (childListed.some((child) => child.name === ".git")) continue;
+        if (childListed.some((child) => child.name === "CACHEDIR.TAG" && child.kind === "file") && hasValidCacheDirTagBytes(safeReadPrefixSync(join2(path, "CACHEDIR.TAG"), CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH))) {
+          exclusions.add(rel);
+          continue;
+        }
+        visit(path, childListed);
+      } else if (entry.kind === "symlink") {
+        entries2.push({ kind: "symlink", path });
+      } else if (entry.kind === "file") {
+        entries2.push({ kind: "file", path });
+      } else {
+        entries2.push({ kind: "other", path });
+      }
+    }
+  };
+  visit(rootPath, listDirectorySyncStrict(rootPath));
+  return {
+    entries: entries2.sort((left, right) => left.path.localeCompare(right.path)),
+    exclusions: [...exclusions].sort(compareCodePoints3)
+  };
+}
+function planningRootExclusions(repository, rootText, config = loadPlanningConfig(repository)) {
+  return walkPlanningRoot(repository, rootText, config).exclusions;
+}
+function planningRootEntries(repository, rootText, config = loadPlanningConfig(repository)) {
+  return walkPlanningRoot(repository, rootText, config).entries;
+}
+function* runPlanningDiscovery(repoRoot, exclude) {
+  const candidates = /* @__PURE__ */ new Set();
+  const fileExcludes = [...exclude, PLANNING_CONFIG_PATH];
+  const rootEntries = yield { kind: "listDirectory", directory: repoRoot };
+  const queue = [
+    { directory: repoRoot, entries: rootEntries }
+  ];
+  while (queue.length > 0) {
+    const { directory, entries: entries2 } = queue.shift();
+    const relativePath = relative3(repoRoot, directory);
+    const visible = entries2.filter((entry) => !PLANNING_IGNORED_NAMES.has(entry.name));
+    for (const entry of visible) {
+      if (entry.kind === "file" && isCanonicalPlanningFileName(entry.name) && !isPlanningPathExcluded(join2(relativePath, entry.name), fileExcludes)) {
         candidates.add(join2(directory, entry.name));
       }
     }
-    const names = entries2.filter((entry) => entry.isDirectory() && !entry.isSymbolicLink()).map((entry) => entry.name);
-    const laneCount = names.filter((child) => PLANNING_LANE_NAMES.has(child.toLocaleLowerCase())).length;
+    const eligibleDirectories = [];
+    for (const entry of visible) {
+      if (entry.kind !== "directory") continue;
+      const childPath = join2(directory, entry.name);
+      const childRel = relative3(repoRoot, childPath);
+      if (childRel !== "" && (isHarnessDefinitionPath(childRel) || isPlanningPathExcluded(childRel, exclude))) {
+        continue;
+      }
+      const childListed = yield { kind: "listDirectory", directory: childPath };
+      if (childListed.some((childEntry) => childEntry.name === ".git")) continue;
+      if (childListed.some((childEntry) => childEntry.name === "CACHEDIR.TAG" && childEntry.kind === "file")) {
+        const prefix = yield {
+          kind: "readPrefix",
+          path: join2(childPath, "CACHEDIR.TAG"),
+          maxBytes: CACHEDIR_TAG_SIGNATURE_BYTE_LENGTH
+        };
+        if (hasValidCacheDirTagBytes(prefix)) continue;
+      }
+      eligibleDirectories.push({ name: entry.name, path: childPath, entries: childListed });
+    }
+    const laneCount = eligibleDirectories.filter((child) => PLANNING_LANE_NAMES.has(child.name.toLocaleLowerCase("und"))).length;
     if (laneCount >= 2 && relativePath !== "") {
       candidates.add(directory);
-      return;
+      continue;
     }
-    for (const child of names) visit(join2(directory, child));
+    for (const child of eligibleDirectories) {
+      if (PLANNING_DIRECTORY_NAMES.has(child.name.toLocaleLowerCase("und"))) {
+        candidates.add(child.path);
+      } else {
+        queue.push({ directory: child.path, entries: child.entries });
+      }
+    }
   }
-  visit(repository);
+  return finalizePlanningRoots(repoRoot, candidates);
+}
+function finalizePlanningRoots(repository, candidates) {
   const ordered = [...candidates].sort((left, right) => {
     const depth = left.split(sep3).length - right.split(sep3).length;
     return depth || compareCodePoints3(left, right);
@@ -10587,6 +10759,46 @@ function discoverPlanningRoots(repository, config = loadPlanningConfig(repositor
     }
   }
   return minimal.map((root) => relative3(repository, root).split(sep3).join("/")).sort();
+}
+function discoverPlanningRoots(repository, config = loadPlanningConfig(repository)) {
+  if (config?.roots !== void 0) return [...config.roots];
+  const repoRoot = resolve3(repository);
+  const runner = runPlanningDiscovery(repoRoot, config?.exclude ?? []);
+  let step = runner.next();
+  while (!step.done) {
+    const request = step.value;
+    if (request.kind === "listDirectory") {
+      step = runner.next(listDirectorySyncStrict(request.directory));
+    } else {
+      step = runner.next(safeReadPrefixSync(request.path, request.maxBytes));
+    }
+  }
+  return step.value;
+}
+async function discoverPlanningRootsAsync(repository, port, config = loadPlanningConfig(repository)) {
+  if (config?.roots !== void 0) return [...config.roots];
+  const repoRoot = resolve3(repository);
+  const runner = runPlanningDiscovery(repoRoot, config?.exclude ?? []);
+  let step = runner.next();
+  while (!step.done) {
+    const request = step.value;
+    if (request.kind === "listDirectory") {
+      try {
+        step = runner.next(await port.listDirectory(request.directory));
+      } catch (error) {
+        throw directoryListingError(request.directory, error);
+      }
+    } else {
+      let prefix;
+      try {
+        prefix = await port.readPrefix(request.path, request.maxBytes);
+      } catch {
+        prefix = new Uint8Array(0);
+      }
+      step = runner.next(prefix);
+    }
+  }
+  return step.value;
 }
 function parseWorktrees(repository) {
   const output = git(repository, "worktree", "list", "--porcelain", "-z");
@@ -10610,20 +10822,6 @@ function parseWorktrees(repository) {
   if (current.worktree) records.push(current);
   return records;
 }
-function listEntriesRecursively(root) {
-  const entries2 = [];
-  function visit(directory) {
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      const path = join2(directory, entry.name);
-      if (entry.isDirectory() && !entry.isSymbolicLink() && !isNestedCheckout(root, path)) visit(path);
-      else if (entry.isSymbolicLink()) entries2.push({ kind: "symlink", path });
-      else if (entry.isFile()) entries2.push({ kind: "file", path });
-      else entries2.push({ kind: "other", path });
-    }
-  }
-  visit(root);
-  return entries2.sort((left, right) => left.path.localeCompare(right.path));
-}
 function assertDirectory(path) {
   if (!existsSync2(path) || !statSync(path).isDirectory()) throw new Error(`not a directory: ${path}`);
 }
@@ -10640,14 +10838,14 @@ import { resolve as resolve5 } from "path";
 import { createHash as createHash5 } from "crypto";
 import { spawnSync as spawnSync2 } from "child_process";
 import {
-  closeSync,
+  closeSync as closeSync2,
   constants as constants2,
   fstatSync,
   lstatSync as lstatSync2,
-  openSync,
+  openSync as openSync2,
   readdirSync as readdirSync2,
   readlinkSync,
-  readSync,
+  readSync as readSync2,
   realpathSync as realpathSync2
 } from "fs";
 import { isAbsolute as isAbsolute4, join as join3, relative as relative4, resolve as resolve4, sep as sep4 } from "path";
@@ -10917,7 +11115,7 @@ function hashRegularFile(hash, absolute, path, before, captureBytes) {
   const noFollow = typeof constants2.O_NOFOLLOW === "number" ? constants2.O_NOFOLLOW : 0;
   let descriptor;
   try {
-    descriptor = openSync(absolute, constants2.O_RDONLY | noFollow);
+    descriptor = openSync2(absolute, constants2.O_RDONLY | noFollow);
   } catch (error) {
     throw new Error(`unstable regular file ${JSON.stringify(path)}: ${errorMessage(error)}`);
   }
@@ -10930,7 +11128,7 @@ function hashRegularFile(hash, absolute, path, before, captureBytes) {
     let remaining = before.size;
     while (remaining > 0n) {
       const requested = Number(remaining > BigInt(buffer.length) ? BigInt(buffer.length) : remaining);
-      const count = readSync(descriptor, buffer, 0, requested, null);
+      const count = readSync2(descriptor, buffer, 0, requested, null);
       if (count === 0) throw new Error(`unstable regular file ended during read: ${JSON.stringify(path)}`);
       const chunk = buffer.subarray(0, count);
       hash.update(chunk);
@@ -10942,7 +11140,7 @@ function hashRegularFile(hash, absolute, path, before, captureBytes) {
       throw new Error(`unstable regular file changed during read: ${JSON.stringify(path)}`);
     }
   } finally {
-    closeSync(descriptor);
+    closeSync2(descriptor);
   }
   const after = tryLstat(absolute);
   if (!after || !after.isFile() || !stableStat(before, after)) {
@@ -14087,7 +14285,8 @@ var PLANNING_CANDIDATE_IGNORED_SEGMENTS = /* @__PURE__ */ new Set(["examples", "
 var ACTIVE_IMPLEMENTATION_STATUS = /^status\s*:\s*[^\n]*(?:implementation\s+)?(?:active|in[ -]progress|pending|underway)\b/imu;
 var IMPLEMENTATION_SEQUENCE_HEADING = /^#{1,6}\s+(?:\d+(?:\.\d+)*\.?\s+)?(?:implementation|migration|remediation|rollout)\s+(?:plan|roadmap|sequence)\b/imu;
 var MAX_PLANNING_CANDIDATE_BYTES = 2 * 1024 * 1024;
-function planningCandidatePaths(root, planningRoots, exclude) {
+function planningCandidatePaths(root, planningRoots, config) {
+  const exclude = config?.exclude ?? [];
   const candidates = [];
   const roots = planningRoots.map((path) => path.split("/").join(sep5));
   const insidePlanningRoot = (path) => roots.some((candidate) => path === candidate || path.startsWith(`${candidate}${sep5}`));
@@ -14103,15 +14302,15 @@ function planningCandidatePaths(root, planningRoots, exclude) {
   for (const entry of readdirSync3(root, { withFileTypes: true })) {
     const path = resolve6(root, entry.name);
     if (entry.isFile()) append(path);
-    else if (entry.isDirectory() && !entry.isSymbolicLink() && !isNestedCheckout(root, path) && !isPlanningPathExcluded(entry.name, exclude) && PLANNING_CANDIDATE_DIRECTORIES.has(entry.name.toLocaleLowerCase("und"))) {
-      for (const nested of listEntriesRecursively(path)) if (nested.kind === "file") append(nested.path);
+    else if (entry.isDirectory() && !entry.isSymbolicLink() && !isNestedCheckout(root, path) && !isCacheDirectory(path) && !isPlanningPathExcluded(entry.name, exclude) && PLANNING_CANDIDATE_DIRECTORIES.has(entry.name.toLocaleLowerCase("und"))) {
+      for (const nested of planningRootEntries(root, entry.name, config)) if (nested.kind === "file") append(nested.path);
     }
   }
   return [...new Set(candidates)].sort();
 }
-function discoverUnprojectedPlanningCandidates(root, planningRoots, planningSources, exclude) {
+function discoverUnprojectedPlanningCandidates(root, planningRoots, planningSources, config) {
   const candidates = [];
-  for (const path of planningCandidatePaths(root, planningRoots, exclude)) {
+  for (const path of planningCandidatePaths(root, planningRoots, config)) {
     try {
       const stat3 = lstatSync3(path);
       if (!stat3.isFile() || stat3.size > MAX_PLANNING_CANDIDATE_BYTES) continue;
@@ -14135,7 +14334,6 @@ function auditPlanningRepository(repository, deadline) {
   const root = resolve6(repository);
   assertDirectory(root);
   const config = loadPlanningConfig(root);
-  const exclude = config?.exclude ?? [];
   const clock = deadline?.now ?? (() => Date.now());
   const started = clock();
   const deadlineMs = deadline?.deadline_ms;
@@ -14150,17 +14348,7 @@ function auditPlanningRepository(repository, deadline) {
     pending_count: Math.max(0, pending)
   });
   const planningRoots = discoverPlanningRoots(root, config);
-  const planned = planningRoots.map((rootText) => {
-    const rootPath = resolve6(root, rootText);
-    const rootStat = lstatSync3(rootPath);
-    if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
-      return [{
-        kind: rootStat.isFile() ? "file" : rootStat.isSymbolicLink() ? "symlink" : "other",
-        path: rootPath
-      }];
-    }
-    return [...listEntriesRecursively(rootPath)];
-  });
+  const planned = planningRoots.map((rootText) => planningRootEntries(root, rootText, config));
   const entries2 = planned.flat();
   const sources = [];
   const covered = [];
@@ -14196,7 +14384,7 @@ function auditPlanningRepository(repository, deadline) {
     snapshot = "unbound";
   }
   const base = auditPlanningArtifacts2(sources, planningRoots.length, { repository: root, snapshot });
-  const probes = discoverUnprojectedPlanningCandidates(root, planningRoots, sources, exclude);
+  const probes = discoverUnprojectedPlanningCandidates(root, planningRoots, sources, config);
   return {
     ...finalizePlanningAudit([...base.findings, ...probes.findings], snapshot, {
       artifactCount: base.artifactCount,
@@ -15054,8 +15242,14 @@ function discoverSemanticProbeCandidates(repository, boundRepositoryPaths) {
       }
     }
   };
-  const planningRoots = discoverPlanningRoots(root);
-  const planningPaths = repositoryPaths.filter((path) => TEXT_EXTENSIONS2.has(extname4(path).toLocaleLowerCase("und")) && planningRoots.some((planningRoot) => path === planningRoot || path.startsWith(`${planningRoot}/`)));
+  const planningConfig = loadPlanningConfig(root);
+  const planningRoots = discoverPlanningRoots(root, planningConfig);
+  const planningPathSet = new Set(
+    planningRoots.flatMap(
+      (planningRoot) => planningRootEntries(root, planningRoot, planningConfig).filter((entry) => entry.kind === "file").map((entry) => relative6(root, entry.path).split(sep6).join("/"))
+    )
+  );
+  const planningPaths = repositoryPaths.filter((path) => TEXT_EXTENSIONS2.has(extname4(path).toLocaleLowerCase("und")) && planningPathSet.has(path));
   for (const path of planningPaths) {
     const absolute = resolve7(root, path);
     if (!repositoryPathSet.has(path)) continue;
@@ -17047,11 +17241,11 @@ async function verifyAcceptedReleaseBoundary(input) {
 import { createHash as createHash11 } from "crypto";
 import { execFileSync as execFileSync3 } from "child_process";
 import {
-  closeSync as closeSync2,
+  closeSync as closeSync3,
   existsSync as existsSync4,
   lstatSync as lstatSync5,
   mkdtempSync,
-  openSync as openSync2,
+  openSync as openSync3,
   readFileSync as readFileSync4,
   readlinkSync as readlinkSync3,
   readdirSync as readdirSync4,
@@ -17109,7 +17303,7 @@ function gitBytes2(repository, args, input, allowed = [0]) {
     if (inputDirectory !== void 0 && input !== void 0) {
       const inputPath = join4(inputDirectory, "stdin");
       writeFileSync2(inputPath, input, { mode: 384, flag: "wx" });
-      inputDescriptor = openSync2(inputPath, "r");
+      inputDescriptor = openSync3(inputPath, "r");
     }
     return execFileSync3("git", ["--no-optional-locks", "-C", repository, ...args], {
       encoding: "buffer",
@@ -17127,7 +17321,7 @@ function gitBytes2(repository, args, input, allowed = [0]) {
     if (allowed.includes(code)) return Buffer.from(error.stdout ?? []);
     throw error;
   } finally {
-    if (inputDescriptor !== void 0) closeSync2(inputDescriptor);
+    if (inputDescriptor !== void 0) closeSync3(inputDescriptor);
     if (inputDirectory !== void 0) rmSync(inputDirectory, { recursive: true, force: true });
   }
 }
@@ -17536,8 +17730,8 @@ function captureRelevantProcessCensus(worktreePaths, options = {}) {
     const candidatePids = new Set(ancestry);
     for (const [pid, observed] of paths) {
       const cwd = observed.cwd === null ? null : observedPath(observed.cwd);
-      const open2 = relevantOpenPaths(observed.open_paths, scopeRoots);
-      if (cwd !== null && scopeRoots.some((root) => within(root, cwd)) || open2.length > 0) candidatePids.add(pid);
+      const open3 = relevantOpenPaths(observed.open_paths, scopeRoots);
+      if (cwd !== null && scopeRoots.some((root) => within(root, cwd)) || open3.length > 0) candidatePids.add(pid);
     }
     const errors = [];
     const rows = [];
@@ -17546,7 +17740,7 @@ function captureRelevantProcessCensus(worktreePaths, options = {}) {
       const after = secondByPid.get(pid);
       const observed = paths.get(pid);
       const cwd = observed?.cwd === null || observed?.cwd === void 0 ? void 0 : observedPath(observed.cwd);
-      const open2 = relevantOpenPaths(observed?.open_paths ?? [], scopeRoots);
+      const open3 = relevantOpenPaths(observed?.open_paths ?? [], scopeRoots);
       if (!after) continue;
       if (!before || canonical2(before) !== canonical2(after)) {
         errors.push(`process ${pid} changed identity during census`);
@@ -17557,7 +17751,7 @@ function captureRelevantProcessCensus(worktreePaths, options = {}) {
         continue;
       }
       rows.push({
-        identity: { ...after, cwd: cwd ?? null, relevant_open_paths: open2 },
+        identity: { ...after, cwd: cwd ?? null, relevant_open_paths: open3 },
         classification: ancestry.has(pid) ? "current_invocation_ancestry" : "unestablished"
       });
     }
@@ -17856,12 +18050,12 @@ import { createHash as createHash13 } from "crypto";
 import { spawn, spawnSync as spawnSync4 } from "child_process";
 import { createReadStream } from "fs";
 import {
-  closeSync as closeSync3,
+  closeSync as closeSync4,
   constants as constants3,
   lstatSync as lstatSync7,
-  openSync as openSync3,
+  openSync as openSync4,
   readFileSync as readFileSync6,
-  readSync as readSync2,
+  readSync as readSync3,
   realpathSync as realpathSync5
 } from "fs";
 import {
@@ -18932,16 +19126,16 @@ function trackedFile(repository, path) {
 }
 function digestFileSync(path) {
   const hash = createHash13("sha256");
-  const descriptor = openSync3(path, constants3.O_RDONLY);
+  const descriptor = openSync4(path, constants3.O_RDONLY);
   try {
     const buffer = Buffer.allocUnsafe(1024 * 1024);
     for (; ; ) {
-      const count = readSync2(descriptor, buffer, 0, buffer.length, null);
+      const count = readSync3(descriptor, buffer, 0, buffer.length, null);
       if (count === 0) break;
       hash.update(buffer.subarray(0, count));
     }
   } finally {
-    closeSync3(descriptor);
+    closeSync4(descriptor);
   }
   return hash.digest("hex");
 }
@@ -18959,12 +19153,12 @@ var TEST_SOURCE = /(?:^|\/)[^/]+\.(?:spec|test)\.[cm]?[jt]sx?$/iu;
 var LONG_GATE_COMMAND = /^\s*(?:execFileSync|spawnSync)\s*\(\s*["'](?:bun|pnpm|npm|yarn|cargo|go)["']/u;
 var LONG_GATE_ARGUMENT = /["'](?:build|check|ci(?::check)?|test|verify)["']|--all-targets|["']\.\/\.\.\.["']/iu;
 function balancedCall(content, marker) {
-  const open2 = content.indexOf("(", marker);
-  if (open2 < 0) return void 0;
+  const open3 = content.indexOf("(", marker);
+  if (open3 < 0) return void 0;
   let depth = 0;
   let quote = "";
   let escaped = false;
-  for (let index = open2; index < content.length; index += 1) {
+  for (let index = open3; index < content.length; index += 1) {
     const character = content[index] ?? "";
     if (quote) {
       if (escaped) escaped = false;
@@ -20144,7 +20338,7 @@ function deriveActionObservationSets(actionId2, snapshots) {
   const closingSet = new Set(closing);
   const appeared = difference(observed, beforeSet);
   const resolved = difference(appeared, closingSet);
-  const open2 = intersection(appeared, closingSet);
+  const open3 = intersection(appeared, closingSet);
   return {
     action_id: actionId2,
     before_observation_ids: before,
@@ -20152,7 +20346,7 @@ function deriveActionObservationSets(actionId2, snapshots) {
     closing_observation_ids: closing,
     appeared_observation_ids: appeared,
     resolved_before_boundary_observation_ids: resolved,
-    open_at_boundary_observation_ids: open2
+    open_at_boundary_observation_ids: open3
   };
 }
 function originProjection(origin) {
@@ -20255,14 +20449,14 @@ function validateActionObservationSets(action, path) {
   const closingSet = new Set(action.closing_observation_ids);
   const appeared = difference(action.observed_observation_ids, beforeSet);
   const resolved = difference(appeared, closingSet);
-  const open2 = intersection(appeared, closingSet);
+  const open3 = intersection(appeared, closingSet);
   if (!arraysEqual(action.appeared_observation_ids, appeared)) {
     errors.push(`${path}.appeared_observation_ids: must equal observed minus before`);
   }
   if (!arraysEqual(action.resolved_before_boundary_observation_ids, resolved)) {
     errors.push(`${path}.resolved_before_boundary_observation_ids: must equal appeared minus closing`);
   }
-  if (!arraysEqual(action.open_at_boundary_observation_ids, open2)) {
+  if (!arraysEqual(action.open_at_boundary_observation_ids, open3)) {
     errors.push(`${path}.open_at_boundary_observation_ids: must equal appeared intersect closing`);
   }
   return errors;
@@ -20745,7 +20939,7 @@ function schema15LegacyNumericFieldErrors(value, path = "$") {
 // src/closeout/bundle-runtime.ts
 import { createHash as createHash15 } from "crypto";
 import { execFile } from "child_process";
-import { access, copyFile, lstat as lstat5, mkdir as mkdir2, mkdtemp as mkdtemp2, readFile as readFile2, readdir as readdir4, realpath as realpath5, rm as rm2 } from "fs/promises";
+import { access, copyFile, lstat as lstat5, mkdir as mkdir2, mkdtemp as mkdtemp2, open as open2, readFile as readFile2, readdir as readdir4, realpath as realpath5, rm as rm2 } from "fs/promises";
 import { tmpdir as tmpdir3 } from "os";
 import { basename as basename9, dirname as dirname8, isAbsolute as isAbsolute11, join as join7, relative as relative10, resolve as resolve13, sep as sep10 } from "path";
 import { promisify } from "util";
@@ -20913,6 +21107,18 @@ var nodeFilePort = {
   async readBytes(path) {
     return new Uint8Array(await readFile2(path));
   },
+  async readPrefix(path, maxBytes) {
+    const limit = Math.max(0, Math.floor(maxBytes));
+    if (limit === 0) return new Uint8Array(0);
+    const handle = await open2(path, "r");
+    try {
+      const buffer = Buffer.alloc(limit);
+      const { bytesRead } = await handle.read(buffer, 0, limit, 0);
+      return new Uint8Array(buffer.subarray(0, bytesRead));
+    } finally {
+      await handle.close();
+    }
+  },
   async readText(path) {
     return new TextDecoder("utf-8", { fatal: true }).decode(await readFile2(path));
   },
@@ -20933,6 +21139,13 @@ var nodeFilePort = {
   },
   async realpath(path) {
     return realpath5(path);
+  },
+  async listDirectory(directory) {
+    const entries2 = await readdir4(directory, { withFileTypes: true });
+    return entries2.map((entry) => ({
+      kind: entry.isSymbolicLink() ? "symlink" : entry.isDirectory() ? "directory" : entry.isFile() ? "file" : "other",
+      name: entry.name
+    })).sort((left, right) => compareCodePoints4(left.name, right.name));
   },
   async walk(root, options = {}) {
     const rootPath = resolve13(root);
@@ -27109,47 +27322,46 @@ function selectedMisterCleanEvaluator(report, manifest2) {
   const selectedMisterClean = receipts.filter((receipt) => receipt.role === "mister_clean" && selected.has(String(receipt.id)));
   return selectedMisterClean.length === 1 ? selectedMisterClean[0]?.mister_clean_evaluator : void 0;
 }
-var PLANNING_NAMES = /* @__PURE__ */ new Set([
-  "planning",
-  "plans",
-  "roadmap",
-  "project-management",
-  "work-items",
-  "work_items",
-  "tasks",
-  "stories",
-  "epics",
-  "slices",
-  "issues"
-]);
-var PLANNING_KINDS = /* @__PURE__ */ new Set(["repo_files", "external_snapshot", "none"]);
-async function discoverBundlePlanningRoots(repo, files) {
-  const config = loadPlanningConfig(repo);
-  if (config?.roots !== void 0) return new Set(config.roots);
-  const exclude = [...config?.exclude ?? [], PLANNING_CONFIG_PATH];
-  const rows = (await files.walk(repo)).filter((row) => !isHarnessDefinitionPath(row.relative) && !isPlanningPathExcluded(row.relative, exclude));
-  const directories = rows.filter((row) => row.kind === "directory");
-  const childrenByDirectory = /* @__PURE__ */ new Map();
-  for (const row of directories) {
-    const parent = dirname11(row.relative);
-    const children = childrenByDirectory.get(parent) ?? /* @__PURE__ */ new Set();
-    children.add(basename12(row.relative).toLocaleLowerCase("und"));
-    childrenByDirectory.set(parent, children);
-  }
-  const candidates = /* @__PURE__ */ new Set();
-  for (const row of rows) {
-    if (row.kind !== "directory" && isCanonicalPlanningFileName(row.relative)) {
-      candidates.add(row.relative);
+async function validateLiveRootSet(files, repo, roots, path, errors) {
+  const repoReal = await files.realpath(repo);
+  let allValid = true;
+  for (const [index, rawRoot] of roots.entries()) {
+    const rpath = `${path}[${index}]`;
+    const target = await contained(files, repo, rawRoot);
+    if (!target) {
+      errors.push(`${rpath}: root escapes repository`);
+      allValid = false;
+      continue;
+    }
+    const lexical = resolve20(repoReal, ...rawRoot.split("/"));
+    if (!await files.exists(lexical)) {
+      errors.push(`${rpath}: root does not exist inside repository`);
+      allValid = false;
+      continue;
+    }
+    const canonical4 = await files.realpath(lexical);
+    if (canonical4 !== lexical) {
+      errors.push(`${rpath}: root resolves through a symbolic link (symlink)`);
+      allValid = false;
+      continue;
     }
   }
-  for (const row of directories) {
-    const parts = row.relative.split("/");
-    if (PLANNING_NAMES.has(parts.at(-1)?.toLocaleLowerCase("und") ?? "")) candidates.add(row.relative);
-    const children = childrenByDirectory.get(row.relative) ?? /* @__PURE__ */ new Set();
-    if ([...children].filter((name) => PLANNING_LANE_NAMES.has(name)).length >= 2) candidates.add(row.relative);
-  }
-  const minimal = [...candidates].sort((a, b) => a.split("/").length - b.split("/").length || compareCodePoints4(a, b));
-  return new Set(minimal.filter((candidate, index) => !minimal.slice(0, index).some((parent) => candidate === parent || candidate.startsWith(`${parent}/`))));
+  return allValid;
+}
+var PLANNING_KINDS = /* @__PURE__ */ new Set(["repo_files", "external_snapshot", "none"]);
+async function discoverBundlePlanningRoots(repo, files) {
+  const repoRoot = resolve20(repo);
+  const config = loadPlanningConfig(repoRoot);
+  if (config?.roots !== void 0) return new Set(config.roots);
+  const roots = await discoverPlanningRootsAsync(
+    repoRoot,
+    {
+      listDirectory: (directory) => files.listDirectory(directory),
+      readPrefix: (path, maxBytes) => files.readPrefix(path, maxBytes)
+    },
+    config
+  );
+  return new Set(roots);
 }
 async function validateCriteria(bundle, report, base, files, clean, allowPlaceholders, clock, errors) {
   const path = "$.criteria_discovery";
@@ -27203,24 +27415,13 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
     errors.push(`${path}.systems: required nonempty array`);
     return;
   }
-  let discovered = /* @__PURE__ */ new Set();
-  if (repo) {
-    try {
-      discovered = await discoverBundlePlanningRoots(repo, files);
-    } catch (error) {
-      if (!(error instanceof PlanningConfigInvalidError)) throw error;
-      errors.push(`${path}: ${error.message}`);
-      return;
-    }
-  }
   const declared = /* @__PURE__ */ new Set();
   const none = systems.filter((item) => object5(item)?.kind === "none");
   if (none.length && systems.length !== 1) errors.push(`${path}.systems: kind=none is only valid as the sole discovered planning system`);
-  if (repo && none.length && discovered.size) errors.push(`${path}.systems: kind=none contradicts live planning candidates ${JSON.stringify([...discovered].sort())}`);
   const systemIds = /* @__PURE__ */ new Set();
   const globalArtifacts = /* @__PURE__ */ new Set();
-  const planningSourcePaths = /* @__PURE__ */ new Set();
-  const planningSources = [];
+  const parsedSystems = [];
+  let rootPreflightFailed = false;
   for (const [index, raw] of systems.entries()) {
     const spath = `${path}.systems[${index}]`;
     const system = requireObject(raw, ["id", "kind", "sources", "schema_sources", "validators", "corpus"], spath, errors);
@@ -27236,7 +27437,17 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
     }
     const corpus = requireObject(system.corpus, ["roots", "include_globs", "total", "classified", "unclassified", "artifacts"], `${spath}.corpus`, errors);
     if (!corpus) continue;
-    if (!Array.isArray(corpus.roots) || !array2(corpus.roots).every(text)) errors.push(`${spath}.corpus.roots: required string array`);
+    let corpusRoots;
+    if (system.kind === "repo_files") {
+      const corpusRootSet = validateCensusRootSet(corpus.roots, `${spath}.corpus.roots`, { requireSorted: true });
+      corpusRoots = corpusRootSet.roots;
+      if (corpusRootSet.errors.length > 0) {
+        errors.push(...corpusRootSet.errors);
+        rootPreflightFailed = true;
+      }
+    } else if (!Array.isArray(corpus.roots) || !array2(corpus.roots).every(text)) {
+      errors.push(`${spath}.corpus.roots: required string array`);
+    }
     if (!Array.isArray(corpus.include_globs) || !array2(corpus.include_globs).every(text)) errors.push(`${spath}.corpus.include_globs: required string array`);
     if (!Array.isArray(corpus.artifacts)) errors.push(`${spath}.corpus.artifacts: required array`);
     const roots = array2(corpus.roots).filter(text);
@@ -27244,6 +27455,7 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
     const artifacts = array2(corpus.artifacts);
     const rawFileCensus = object5(corpus.census);
     let fileCensus;
+    let censusRoots;
     if (system.kind === "repo_files" && (repo || clean) && !rawFileCensus) {
       errors.push(`${spath}.corpus.census: canonical file census is required for a live or CLEAN repository-file corpus`);
     }
@@ -27254,10 +27466,12 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
     }
     if (fileCensus) {
       for (const error of validateFileCensus(fileCensus)) errors.push(`${spath}.corpus.census: ${error}`);
+      const censusRootSet = validateCensusRootSet(fileCensus.scope.roots, `${spath}.corpus.census.scope.roots`, { requireSorted: true });
+      censusRoots = censusRootSet.roots;
+      if (censusRootSet.errors.length > 0) rootPreflightFailed = true;
       if (!stableEqual2(fileCensus.scope.roots, roots)) errors.push(`${spath}.corpus.census.scope.roots: must equal corpus.roots`);
       if (fileCensus.summary.file_count !== artifacts.length) errors.push(`${spath}.corpus.census.summary.file_count: must equal artifact rows`);
     }
-    if (system.kind === "repo_files" && roots.length === 0) errors.push(`${spath}.corpus.roots: repo_files requires at least one repository root`);
     if (system.kind === "repo_files" && includeGlobs.length === 0) errors.push(`${spath}.corpus.include_globs: repo_files requires at least one discovery glob`);
     if (system.kind === "none" && (roots.length || includeGlobs.length)) errors.push(`${spath}.corpus: kind=none requires empty roots and include_globs`);
     if (system.kind === "repo_files") roots.forEach((root) => declared.add(root.replace(/\/$/, "")));
@@ -27291,26 +27505,77 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
           if (artifact.byte_length !== censusEntry.byte_length) errors.push(`${apath}.byte_length: disagrees with canonical file census`);
         }
       }
-      if (repo && system.kind === "repo_files" && text(artifact.path)) {
-        const target = await contained(files, repo, artifact.path);
-        if (!target || !await files.isFile(target)) errors.push(`${apath}.path: missing, not a regular file, or outside repository`);
-        else {
-          const liveBytes = await files.readBytes(target);
-          if (typeof artifact.sha256 === "string" && HEX643.test(artifact.sha256) && sha2569(liveBytes) !== artifact.sha256) errors.push(`${apath}.sha256: live digest mismatch`);
-          if (fileCensus && artifact.byte_length !== liveBytes.byteLength) errors.push(`${apath}.byte_length: live byte length mismatch`);
-        }
-      }
     }
     if (corpus.total !== seen.size) errors.push(`${spath}.corpus.total (${String(corpus.total)}) != unique artifacts (${seen.size})`);
     if (corpus.classified !== seen.size - unclassified) errors.push(`${spath}.corpus.classified (${String(corpus.classified)}) != classified artifact rows (${seen.size - unclassified})`);
     if (corpus.unclassified !== unclassified) errors.push(`${spath}.corpus.unclassified (${String(corpus.unclassified)}) != unclassified artifact rows (${unclassified})`);
     if (clean && corpus.unclassified !== 0) errors.push(`${spath}.corpus.unclassified: CLEAN requires zero`);
-    if (repo && system.kind === "repo_files" && fileCensus) {
+    parsedSystems.push({
+      spath,
+      kind: String(system.kind),
+      corpusRoots,
+      artifacts,
+      fileCensus,
+      censusRoots
+    });
+  }
+  if (!repo || rootPreflightFailed) return;
+  let liveRootFailed = false;
+  for (const parsed of parsedSystems) {
+    if (parsed.kind !== "repo_files") continue;
+    if (parsed.corpusRoots && (!parsed.censusRoots || !stableEqual2(parsed.corpusRoots, parsed.censusRoots))) {
+      const ok = await validateLiveRootSet(files, repo, parsed.corpusRoots, `${parsed.spath}.corpus.roots`, errors);
+      if (!ok) liveRootFailed = true;
+    }
+    if (parsed.censusRoots) {
+      const ok = await validateLiveRootSet(files, repo, parsed.censusRoots, `${parsed.spath}.corpus.census.scope.roots`, errors);
+      if (!ok) liveRootFailed = true;
+    }
+  }
+  if (liveRootFailed) return;
+  let discovered;
+  try {
+    discovered = await discoverBundlePlanningRoots(repo, files);
+  } catch (error) {
+    if (!(error instanceof PlanningConfigInvalidError)) throw error;
+    errors.push(`${path}: ${error.message}`);
+    return;
+  }
+  if (none.length && discovered.size) errors.push(`${path}.systems: kind=none contradicts live planning candidates ${JSON.stringify([...discovered].sort())}`);
+  const planningConfig = loadPlanningConfig(repo);
+  const planningSourcePaths = /* @__PURE__ */ new Set();
+  const planningSources = [];
+  for (const parsed of parsedSystems) {
+    if (parsed.kind !== "repo_files") continue;
+    const { spath, artifacts, fileCensus, censusRoots } = parsed;
+    for (const [artifactIndex, rawArtifact] of artifacts.entries()) {
+      const artifact = object5(rawArtifact);
+      if (!artifact || !text(artifact.path)) continue;
+      const apath = `${spath}.corpus.artifacts[${artifactIndex}]`;
+      const target = await contained(files, repo, artifact.path);
+      if (!target || !await files.isFile(target)) errors.push(`${apath}.path: missing, not a regular file, or outside repository`);
+      else {
+        const liveBytes = await files.readBytes(target);
+        if (typeof artifact.sha256 === "string" && HEX643.test(artifact.sha256) && sha2569(liveBytes) !== artifact.sha256) errors.push(`${apath}.sha256: live digest mismatch`);
+        if (fileCensus && artifact.byte_length !== liveBytes.byteLength) errors.push(`${apath}.byte_length: live byte length mismatch`);
+      }
+    }
+    if (fileCensus && censusRoots) {
       try {
+        const expectedExclusions = [...new Set(
+          censusRoots.flatMap((rootText) => planningRootExclusions(repo, rootText, planningConfig))
+        )].sort(compareCodePoints4);
+        const recordedExclusions = Array.isArray(fileCensus.scope.exclusions) ? [...fileCensus.scope.exclusions] : [];
+        const exclusionsMatch = recordedExclusions.length === expectedExclusions.length && recordedExclusions.every((value, index) => value === expectedExclusions[index]);
+        if (!exclusionsMatch) {
+          errors.push(
+            `${spath}.corpus.census.scope.exclusions: recorded exclusions ${JSON.stringify(recordedExclusions)} do not match expected repository exclusions ${JSON.stringify(expectedExclusions)}; run \`prepare\` to write a fresh bundle`
+          );
+        }
         const liveCensus = await captureFileCensus({
           repository_root: repo,
-          roots: fileCensus.scope.roots,
-          exclusions: fileCensus.scope.exclusions
+          roots: censusRoots,
+          exclusions: expectedExclusions
         });
         const comparison = compareFileCensuses(fileCensus, liveCensus);
         if (comparison.status !== "absent") {
@@ -27371,16 +27636,14 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
       }
     }
   }
-  if (clean && repo) {
+  if (clean) {
     const audit = auditPlanningArtifacts2(planningSources, declared.size);
     for (const finding4 of audit.findings) {
       errors.push(`${path}.corpus: ${finding4.code} at ${finding4.path} (${finding4.subject}): ${finding4.detail}; related=${JSON.stringify(finding4.related)}`);
     }
   }
-  if (repo) {
-    const uncovered = [...discovered].filter((candidate) => ![...declared].some((root) => candidate === root || candidate.startsWith(`${root}/`))).sort();
-    if (uncovered.length) errors.push(`${path}.systems: independently discovered planning roots are not fully covered: ${JSON.stringify(uncovered)}`);
-  }
+  const uncovered = [...discovered].filter((candidate) => ![...declared].some((root) => candidate === root || candidate.startsWith(`${root}/`))).sort();
+  if (uncovered.length) errors.push(`${path}.systems: independently discovered planning roots are not fully covered: ${JSON.stringify(uncovered)}`);
 }
 async function validateChangeInventory(bundle, report, manifest2, repo, git2, base, files, clean, allowPlaceholders, clock, errors) {
   const path = "$.change_inventory";
@@ -27948,7 +28211,8 @@ async function collectPrepareEvidence(options, mode) {
       request_sha256: requestSha256,
       criteria_ids: criteriaIds2
     });
-    const planningRoots = discoverPlanningRoots(repository);
+    const loadedPlanningConfig = loadPlanningConfig(repository);
+    const planningRoots = discoverPlanningRoots(repository, loadedPlanningConfig);
     const planningAudit = {
       ...auditPlanningRepository(repository),
       object: baselineRepositoryObject.sha256,
@@ -28186,6 +28450,7 @@ async function collectPrepareEvidence(options, mode) {
       requestSource: requestSource2,
       sourceKind,
       criteriaIds: criteriaIds2,
+      loadedPlanningConfig,
       planningRoots,
       planningAudit,
       unclassifiedPlanningPaths,
@@ -28228,6 +28493,7 @@ async function collectPrepareTopology(context) {
     targetRef,
     targetCommit,
     upstream,
+    loadedPlanningConfig,
     planningRoots,
     planningAudit,
     unclassifiedPlanningPaths
@@ -28237,9 +28503,11 @@ async function collectPrepareTopology(context) {
   let planningSystems;
   if (planningRoots.length) {
     planningSystems = await Promise.all(planningRoots.map(async (rootText, index) => {
+      const exclusions = planningRootExclusions(repository, rootText, loadedPlanningConfig);
       const census = await captureFileCensus({
         repository_root: repository,
         roots: [rootText],
+        exclusions,
         output_path: join13(bundleDirectory, `planning-census-${index + 1}.json`)
       });
       const artifacts = census.entries.map((entry) => ({
@@ -29484,10 +29752,10 @@ import { dirname as dirname14, join as join16, posix as pathPosix2 } from "path"
 // src/closeout/action-lifecycle-runtime.ts
 import { createHash as createHash22, randomUUID as randomUUID5 } from "crypto";
 import {
-  closeSync as closeSync4,
+  closeSync as closeSync5,
   copyFileSync,
   mkdirSync as mkdirSync3,
-  openSync as openSync4,
+  openSync as openSync5,
   readFileSync as readFileSync14,
   realpathSync as realpathSync8,
   renameSync as renameSync2,
@@ -29636,11 +29904,11 @@ function lifecyclePath(context, id) {
 }
 function writeExclusive(path, value) {
   mkdirSync3(dirname13(path), { recursive: true, mode: 448 });
-  const descriptor = openSync4(path, "wx", 384);
+  const descriptor = openSync5(path, "wx", 384);
   try {
     writeFileSync5(descriptor, jsonBytes(value), "utf8");
   } finally {
-    closeSync4(descriptor);
+    closeSync5(descriptor);
   }
 }
 function replaceJson(path, value) {
@@ -30862,12 +31130,12 @@ var nodeCloseoutEngine = {
 // src/mister-clean-invocation-journal.ts
 import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync5, readFileSync as readFileSync17 } from "fs";
 import { createHash as createHash25, randomUUID as randomUUID7 } from "crypto";
-import { basename as basename14, dirname as dirname16, isAbsolute as isAbsolute22 } from "path";
+import { basename as basename13, dirname as dirname16, isAbsolute as isAbsolute22 } from "path";
 
 // src/sealed-segments.ts
 import { chmodSync as chmodSync2, existsSync as existsSync12, readFileSync as readFileSync16, renameSync as renameSync4, statSync as statSync5, writeFileSync as writeFileSync7 } from "fs";
 import { createHash as createHash24 } from "crypto";
-import { basename as basename13, dirname as dirname15, join as join17 } from "path";
+import { basename as basename12, dirname as dirname15, join as join17 } from "path";
 var SEGMENT_MANIFEST_RECORD_TYPE = "mister-clean.segment-manifest";
 var SEGMENT_MANIFEST_SCHEMA_VERSION = "1";
 var SealedSegmentTamperedError = class extends Error {
@@ -30889,7 +31157,7 @@ var SegmentStoreInvalidError = class extends Error {
 };
 function segmentLayout(livePath) {
   const directory = dirname15(livePath);
-  const name = basename13(livePath);
+  const name = basename12(livePath);
   const base = name.endsWith(".jsonl") ? name.slice(0, -".jsonl".length) : name;
   const ordinal = (value) => String(value).padStart(6, "0");
   return {
@@ -30928,11 +31196,11 @@ function parseManifest2(layout) {
   try {
     parsed = JSON.parse(utf83.decode(readSegmentFile(layout.manifestPath)));
   } catch {
-    throw new SegmentStoreInvalidError(`segment manifest ${basename13(layout.manifestPath)} is not valid JSON`);
+    throw new SegmentStoreInvalidError(`segment manifest ${basename12(layout.manifestPath)} is not valid JSON`);
   }
   const record4 = parsed;
   if (!record4 || record4.record_type !== SEGMENT_MANIFEST_RECORD_TYPE || record4.schema_version !== SEGMENT_MANIFEST_SCHEMA_VERSION || !Array.isArray(record4.segments)) {
-    throw new SegmentStoreInvalidError(`segment manifest ${basename13(layout.manifestPath)} is not a ${SEGMENT_MANIFEST_RECORD_TYPE}/${SEGMENT_MANIFEST_SCHEMA_VERSION}`);
+    throw new SegmentStoreInvalidError(`segment manifest ${basename12(layout.manifestPath)} is not a ${SEGMENT_MANIFEST_RECORD_TYPE}/${SEGMENT_MANIFEST_SCHEMA_VERSION}`);
   }
   for (const [index, segment] of record4.segments.entries()) {
     if (segment.file !== layout.sealedFile(index + 1) || !/^[0-9a-f]{64}$/u.test(String(segment.sha256))) {
@@ -31139,7 +31407,7 @@ var AppendOnlyLocalMisterCleanInvocationJournal = class {
   #assertExistingIntegrity() {
     openSegments(this.#segments, summarizeJournalSegment);
     const live = existsSync13(this.#path) ? readFileSync17(this.#path, "utf8") : "";
-    for (const { line, at } of journalSegmentLines(live, basename14(this.#path), true)) parseJournalLine(line, at);
+    for (const { line, at } of journalSegmentLines(live, basename13(this.#path), true)) parseJournalLine(line, at);
   }
 };
 function invocationJournalPathFromEnvironment(environment) {

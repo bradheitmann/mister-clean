@@ -10,7 +10,9 @@ import {
   assertDirectory,
   discoverPlanningRoots,
   git,
+  loadPlanningConfig,
   planningLaneLifecycle,
+  planningRootEntries,
 } from "./repository.js";
 
 export type SemanticProbeKind =
@@ -1190,10 +1192,18 @@ export function discoverSemanticProbeCandidates(
       }
     }
   };
-  const planningRoots = discoverPlanningRoots(root);
+  const planningConfig = loadPlanningConfig(root);
+  const planningRoots = discoverPlanningRoots(root, planningConfig);
+  const planningPathSet = new Set(
+    planningRoots.flatMap((planningRoot) =>
+      planningRootEntries(root, planningRoot, planningConfig)
+        .filter((entry) => entry.kind === "file")
+        .map((entry) => relative(root, entry.path).split(sep).join("/")),
+    ),
+  );
   const planningPaths = repositoryPaths.filter((path) => (
     TEXT_EXTENSIONS.has(extname(path).toLocaleLowerCase("und"))
-    && planningRoots.some((planningRoot) => path === planningRoot || path.startsWith(`${planningRoot}/`))
+    && planningPathSet.has(path)
   ));
   for (const path of planningPaths) {
       const absolute = resolve(root, path);

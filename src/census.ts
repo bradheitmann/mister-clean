@@ -124,6 +124,55 @@ function overlappingRoots(roots: readonly string[]): boolean {
   )));
 }
 
+export function validateCensusRootSet(
+  roots: unknown,
+  pathPrefix: string,
+  options: { readonly requireSorted?: boolean } = {},
+): { readonly errors: readonly string[]; readonly roots: readonly string[] | undefined } {
+  if (!Array.isArray(roots)) {
+    return {
+      errors: [`${pathPrefix}: required nonempty array of repository-relative roots`],
+      roots: undefined,
+    };
+  }
+  if (roots.length === 0) {
+    return {
+      errors: [`${pathPrefix}: at least one measured root is required`],
+      roots: undefined,
+    };
+  }
+  const errors: string[] = [];
+  for (const [index, rawRoot] of roots.entries()) {
+    const label = `${pathPrefix}[${index}]`;
+    if (typeof rawRoot !== "string") {
+      errors.push(`${label}: expected a nonempty portable repository-relative path without control characters`);
+      continue;
+    }
+    try {
+      validateRelativePath(rawRoot, label);
+    } catch (error) {
+      errors.push(error instanceof Error ? error.message : String(error));
+    }
+  }
+  if (errors.length > 0) {
+    return { errors, roots: undefined };
+  }
+  const validRoots = roots as readonly string[];
+  const uniqueCount = new Set(validRoots).size;
+  if (options.requireSorted) {
+    const sorted = [...validRoots].sort(compareCodePoints);
+    if (uniqueCount !== validRoots.length || validRoots.some((root, index) => root !== sorted[index])) {
+      errors.push(`${pathPrefix}: must be unique and sorted`);
+    }
+  } else if (uniqueCount !== validRoots.length) {
+    errors.push(`${pathPrefix}: must be unique`);
+  }
+  if (overlappingRoots(validRoots)) {
+    errors.push(`${pathPrefix}: measured roots must not overlap`);
+  }
+  return { errors, roots: errors.length === 0 ? validRoots : undefined };
+}
+
 async function capturePass(
   repositoryRoot: string,
   roots: readonly string[],
@@ -258,17 +307,20 @@ export function validateFileCensus(census: FileCensus): readonly string[] {
   if (!census.scope || census.scope.recursive !== true || census.scope.direct_files !== "included"
     || census.scope.entry_kind !== "regular_file" || census.scope.symlinks !== "reject"
     || census.scope.special_files !== "reject") errors.push("scope: canonical regular-file recursion policy is required");
-  const roots = census.scope?.roots ?? [];
-  const exclusions = census.scope?.exclusions ?? [];
-  if (roots.length === 0) errors.push("scope.roots: at least one measured root is required");
-  for (const [index, root] of roots.entries()) {
-    try { validateRelativePath(root, `scope.roots[${index}]`); } catch (error) { errors.push(error instanceof Error ? error.message : String(error)); }
-  }
-  for (const [index, exclusion] of exclusions.entries()) {
+  const rootSet = validateCensusRootSet(census.scope?.roots, "scope.roots", { requireSorted: true });
+  errors.push(...rootSet.errors);
+  const roots = Array.isArray(census.scope?.roots)
+    ? census.scope.roots.filter((value): value is string => typeof value === "string")
+    : [];
+  const rawExclusions = Array.isArray(census.scope?.exclusions) ? census.scope.exclusions : [];
+  for (const [index, exclusion] of rawExclusions.entries()) {
+    if (typeof exclusion !== "string") {
+      errors.push(`scope.exclusions[${index}]: expected a nonempty portable repository-relative path without control characters`);
+      continue;
+    }
     try { validateRelativePath(exclusion, `scope.exclusions[${index}]`); } catch (error) { errors.push(error instanceof Error ? error.message : String(error)); }
   }
-  if (new Set(roots).size !== roots.length || roots.some((root, index) => root !== [...roots].sort(compareCodePoints)[index])) errors.push("scope.roots: must be unique and sorted");
-  if (overlappingRoots(roots)) errors.push("scope.roots: measured roots must not overlap");
+  const exclusions = rawExclusions.filter((value): value is string => typeof value === "string");
   if (new Set(exclusions).size !== exclusions.length || exclusions.some((item, index) => item !== [...exclusions].sort(compareCodePoints)[index])) errors.push("scope.exclusions: must be unique and sorted");
   for (const [index, exclusion] of exclusions.entries()) {
     if (!roots.some((root) => withinPortableRoot(root, exclusion))) {

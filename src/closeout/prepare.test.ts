@@ -26,6 +26,7 @@ import {
 } from "./execution-lease.js";
 import { mintServerAttestationBinding } from "../runtime-binding.js";
 import { createFixtureRepository, fixtureCommit } from "../test-support/fixture-repo.js";
+import { PLANNING_CONFIG_PATH, PLANNING_CONFIG_SCHEMA } from "./repository.js";
 
 const roots: string[] = [];
 const SOURCE_RUNTIME = mintServerAttestationBinding({
@@ -864,5 +865,63 @@ describe("prepareCloseout retirement", { timeout: 120_000 }, () => {
       requestRef: "request-1",
       publicSafetyDenylistPath: denylist,
     })).rejects.toThrow(/sha256|refusing to stage|does not match/u);
+  });
+});
+
+describe("planning scope", { timeout: 120_000 }, () => {
+  it("planning scope: the planning census omits configured excludes", async () => {
+    const { evidence, repo } = fixture("planning-scope-census");
+    mkdirSync(join(repo, "planning", "backlog"), { recursive: true });
+    mkdirSync(join(repo, "planning", "_templates"), { recursive: true });
+    mkdirSync(join(repo, ".mister-clean"), { recursive: true });
+    writeFileSync(
+      join(repo, "planning", "backlog", "A.md"),
+      "---\nartifact_type: task\ntask_id: TASK-1\nstatus: backlog\ntop_level: true\n---\n# Task 1\n",
+      "utf8",
+    );
+    writeFileSync(
+      join(repo, "planning", "_templates", "T.md"),
+      "# Template\n\nUnstructured template prose.\n",
+      "utf8",
+    );
+    writeFileSync(
+      join(repo, PLANNING_CONFIG_PATH),
+      `${JSON.stringify({ schema: PLANNING_CONFIG_SCHEMA, exclude: ["planning/_templates"] }, null, 2)}\n`,
+      "utf8",
+    );
+    commit(repo, "planning scope excludes");
+
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "planning-scope-census",
+      requestRef: "request-planning-scope",
+      requestText: "Confirm configured planning excludes stay out of the planning census.",
+    });
+
+    const bundle = json(prepared.bundlePath) as {
+      planning_discovery: {
+        systems: Array<{
+          corpus: {
+            roots: string[];
+            artifacts: Array<{ path: string }>;
+            census: {
+              scope: { exclusions: string[] };
+              entries: Array<{ path: string }>;
+            };
+          };
+        }>;
+      };
+    };
+    const planningSystem = bundle.planning_discovery.systems.find((system) =>
+      system.corpus.roots.includes("planning"));
+    expect(planningSystem).toBeDefined();
+    expect(planningSystem?.corpus.census.scope.exclusions).toEqual(["planning/_templates"]);
+    expect(planningSystem?.corpus.census.entries.map((entry) => entry.path)).toEqual(["planning/backlog/A.md"]);
+    expect(planningSystem?.corpus.census.entries.some((entry) => entry.path.startsWith("planning/_templates"))).toBe(false);
+    expect(planningSystem?.corpus.artifacts.some((artifact) => artifact.path.startsWith("planning/_templates"))).toBe(false);
+
+    const validation = await validateBundleFile(prepared.bundlePath, { repoPath: repo });
+    expect(validation.errors.filter((error) => error.includes("$.planning_discovery"))).toEqual([]);
   });
 });

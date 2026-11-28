@@ -62,6 +62,10 @@ import {
   type OpenGuardValidationFixture,
   type TestRecord,
 } from "./guard-authority.test-fixture.js";
+import { relative } from "node:path";
+import { createFixtureRepository, fixtureCommit } from "../test-support/fixture-repo.js";
+import { PLANNING_CONFIG_PATH, PLANNING_CONFIG_SCHEMA } from "./repository.js";
+import type { FilePort } from "./bundle.js";
 
 const execute = promisify(execFile);
 // This fixture mints regression 1.5 bundles exactly as 7.0-7.5 write them: the frozen registry 5, without language_policy.
@@ -3485,5 +3489,226 @@ describe("test_validate_bundle.py behavior parity", () => {
     await putJson(join(value.proof, "change-exclusion.json"), exclusion);
     ((((value.bundle.change_inventory as RecordValue).changes as RecordValue[])[0]!.exclusion) as RecordValue).sha256 = digest(await readFile(join(value.proof, "change-exclusion.json")));
     expect((await checked(value)).errors.some((error) => error.includes("requires an executed action mapping"))).toBe(true);
+  });
+});
+
+describe("planning scope", { timeout: 120_000 }, () => {
+  const scopeRuntime = mintServerAttestationBinding({
+    record_type: "mister-clean.runtime-attestation-binding",
+    schema_version: "1.0",
+    status: "source_development",
+    package_root: "/fixture/mister-clean",
+    package_root_realpath: "/fixture/mister-clean",
+    entrypoint: { path: "./src/cli.ts", realpath: "/fixture/mister-clean/src/cli.ts", sha256: "b".repeat(64) },
+    reason: "planning scope bundle test",
+  });
+  const scopeProcessPort: ActionHygieneProcessPort = {
+    processTable: () => [{
+      pid: process.pid,
+      ppid: 0,
+      start_identity: "bundle-scope-test-process",
+      executable: process.execPath,
+    }],
+    pathTable: () => new Map([[process.pid, { cwd: "/", open_paths: [] }]]),
+  };
+
+  it("planning scope: a bundle cannot widen its own planning exclusions", async () => {
+    const root = join(tmpdir(), `mister-clean-bundle-scope-${crypto.randomUUID()}`);
+    temporaryRoots.push(root);
+    const repo = join(root, "repo");
+    const evidence = join(root, "evidence");
+    await mkdir(repo, { recursive: true });
+    createFixtureRepository(repo);
+    await mkdir(join(repo, "planning", "backlog"), { recursive: true });
+    await mkdir(join(repo, "planning", "_templates"), { recursive: true });
+    await mkdir(join(repo, ".mister-clean"), { recursive: true });
+    await writeFile(
+      join(repo, "planning", "backlog", "A.md"),
+      "---\nartifact_type: task\ntask_id: TASK-1\nstatus: backlog\ntop_level: true\n---\n# Task 1\n",
+      "utf8",
+    );
+    await writeFile(
+      join(repo, "planning", "_templates", "T.md"),
+      "# Template\n\nUnstructured template prose.\n",
+      "utf8",
+    );
+    await writeFile(
+      join(repo, PLANNING_CONFIG_PATH),
+      `${JSON.stringify({ schema: PLANNING_CONFIG_SCHEMA, exclude: ["planning/_templates"] }, null, 2)}\n`,
+      "utf8",
+    );
+    fixtureCommit(repo, "planning scope exclusion bundle");
+
+    const prepared = await prepareCloseoutBound({
+      repo,
+      evidenceHome: evidence,
+      runId: "scope-exclusions",
+      requestRef: "REQ-SCOPE-3",
+      requestText: "Reject widened census exclusions.",
+      processPort: scopeProcessPort,
+      runtimeAttestation: scopeRuntime,
+    });
+
+    const unedited = await validateBundleFile(prepared.bundlePath, { repoPath: repo });
+    expect(unedited.errors.filter((error) => error.includes("$.planning_discovery"))).toEqual([]);
+
+    const copiedBundle = JSON.parse(await readFile(prepared.bundlePath, "utf8")) as {
+      planning_discovery: {
+        systems: Array<{
+          corpus: {
+            total: number;
+            classified: number;
+            unclassified: number;
+            artifacts: Array<{ path: string }>;
+            census: {
+              scope: { exclusions: string[] };
+              summary: {
+                file_count: number;
+                direct_file_count: number;
+                nested_file_count: number;
+                total_bytes: number;
+                aggregate_sha256: string;
+              };
+              entries: Array<{ path: string; byte_length: number; sha256: string }>;
+            };
+          };
+        }>;
+      };
+    };
+    const corpus = copiedBundle.planning_discovery.systems[0]!.corpus;
+    corpus.census.scope.exclusions = ["planning/_templates", "planning/backlog"];
+    corpus.census.entries = [];
+    corpus.census.summary = {
+      file_count: 0,
+      direct_file_count: 0,
+      nested_file_count: 0,
+      total_bytes: 0,
+      aggregate_sha256: createHash("sha256").update("").digest("hex"),
+    };
+    corpus.artifacts = [];
+    corpus.total = 0;
+    corpus.classified = 0;
+    corpus.unclassified = 0;
+
+    const tamperedPath = join(prepared.bundleDirectory, "closure-bundle-widened.json");
+    await writeFile(tamperedPath, `${JSON.stringify(copiedBundle, null, 2)}\n`, "utf8");
+    const tampered = await validateBundleFile(tamperedPath, { repoPath: repo });
+    const planningErrors = tampered.errors.filter((error) => error.includes("$.planning_discovery"));
+    expect(tampered.ok).toBe(false);
+    expect(planningErrors.some((error) =>
+      error.includes("census.scope.exclusions")
+      && error.includes('["planning/_templates","planning/backlog"]')
+      && error.includes('["planning/_templates"]')
+      && error.includes("prepare"))).toBe(true);
+  });
+
+  it("planning scope: invalid census root sets fail preflight with zero live planning I/O", async () => {
+    const root = join(tmpdir(), `mister-clean-bundle-preflight-${crypto.randomUUID()}`);
+    temporaryRoots.push(root);
+    const repo = join(root, "repo");
+    const outside = join(root, "outside");
+    const evidence = join(root, "evidence");
+    await mkdir(join(repo, "workspace", "nested"), { recursive: true });
+    await mkdir(join(repo, "workspace", "tagged"), { recursive: true });
+    await mkdir(outside, { recursive: true });
+    await mkdir(evidence, { recursive: true });
+    await writeFile(join(repo, "workspace", "nested", "note.md"), "fixture\n", "utf8");
+    await writeFile(
+      join(repo, "workspace", "tagged", "CACHEDIR.TAG"),
+      "Signature: 8a477f597d28d172789f06886806bc55\n",
+      "utf8",
+    );
+    await writeFile(join(outside, "secret.md"), "outside\n", "utf8");
+    await symlink(outside, join(repo, "escape"), "dir");
+    await writeFile(join(evidence, "report.json"), "{}\n", "utf8");
+    await writeFile(join(evidence, "manifest.json"), "{}\n", "utf8");
+
+    const census = await captureFileCensus({
+      repository_root: repo,
+      roots: ["workspace"],
+      exclusions: ["workspace/tagged"],
+    });
+    const entry = census.entries[0]!;
+    const invalidRootCases: readonly unknown[] = [
+      ["workspace", "workspace"],
+      ["workspace", "workspace/nested"],
+      "workspace",
+      ["workspace", 23],
+      ["workspace/z", "workspace/a"],
+      ["../outside"],
+      ["escape"],
+    ];
+
+    const runCase = async (roots: unknown) => {
+      const seenIo: string[] = [];
+      const observe = (kind: string, path: string): void => {
+        const rel = relative(repo, path);
+        if (rel === "workspace" || rel.startsWith("workspace/")) {
+          seenIo.push(`${kind} ${rel}`);
+        }
+      };
+      const files: FilePort = {
+        ...nodeFilePort,
+        listDirectory: (path) => { observe("listDirectory", path); return nodeFilePort.listDirectory(path); },
+        readPrefix: (path, maxBytes) => { observe("readPrefix", path); return nodeFilePort.readPrefix(path, maxBytes); },
+        readBytes: (path) => { observe("readBytes", path); return nodeFilePort.readBytes(path); },
+        readText: (path) => { observe("readText", path); return nodeFilePort.readText(path); },
+      };
+      const bundle = {
+        record_type: "mister-clean.closure-bundle",
+        schema_version: "1.0",
+        run_id: "preflight-check",
+        request_ref: "REQ-SCOPE-7",
+        report: { path: "report.json", sha256: "0".repeat(64) },
+        manifest: { path: "manifest.json", sha256: "0".repeat(64) },
+        planning_discovery: {
+          unknown: false,
+          systems: [{
+            id: "repository-planning",
+            kind: "repo_files",
+            sources: ["workspace"],
+            schema_sources: ["fixture"],
+            validators: ["fixture"],
+            corpus: {
+              roots,
+              include_globs: ["**/*.md"],
+              total: 1,
+              classified: 1,
+              unclassified: 0,
+              artifacts: [{
+                path: entry.path,
+                class: "reference",
+                classification_rationale: "fixture",
+                sha256: entry.sha256,
+                byte_length: entry.byte_length,
+              }],
+              census: { ...census, scope: { ...census.scope, roots } },
+            },
+          }],
+        },
+      };
+      const bundlePath = join(evidence, "bundle.json");
+      await writeFile(bundlePath, `${JSON.stringify(bundle, null, 2)}\n`, "utf8");
+      const result = await validateBundleFile(bundlePath, {
+        repoPath: repo,
+        allowPlaceholders: true,
+        verifyLive: false,
+        ports: { ...nodeBundlePorts, files },
+      });
+      return {
+        planningErrors: result.errors.filter((error) => error.includes("$.planning_discovery")),
+        seenIo,
+      };
+    };
+
+    for (const invalidRoots of invalidRootCases) {
+      const observed = await runCase(invalidRoots);
+      expect(observed.planningErrors.length).toBeGreaterThan(0);
+      expect(observed.seenIo).toEqual([]);
+    }
+
+    const validObserved = await runCase(["workspace"]);
+    expect(validObserved.planningErrors).toEqual([]);
+    expect(validObserved.seenIo.length).toBeGreaterThan(0);
   });
 });

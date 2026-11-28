@@ -3,8 +3,9 @@ import { lstatSync, readFileSync, readdirSync } from "node:fs";
 import { basename, relative, resolve, sep } from "node:path";
 import { proveCurrentProjectionCommand } from "../repository-inspection.js";
 import {
-  assertDirectory, discoverPlanningRoots, git, isGitAncestor, isNestedCheckout, isPlanningPathExcluded,
-  listEntriesRecursively, loadPlanningConfig, planningConfigProvenance, type PlanningConfigProvenance,
+  assertDirectory, discoverPlanningRoots, git, isCacheDirectory, isGitAncestor, isNestedCheckout, isPlanningPathExcluded,
+  loadPlanningConfig, planningConfigProvenance, planningRootEntries,
+  type PlanningConfig, type PlanningConfigProvenance,
 } from "../repository.js";
 import { auditPlanningArtifacts as assessPlanningArtifacts, finalizePlanningAudit, isPlanningTextPath,
   type PlanningSource, type PlanningFinding, type PlanningAuditResult, type PlanningRepositoryObservations } from "./policy.js";
@@ -78,7 +79,12 @@ interface PlanningCandidate {
   readonly path: string;
 }
 
-function planningCandidatePaths(root: string, planningRoots: readonly string[], exclude: readonly string[]): string[] {
+function planningCandidatePaths(
+  root: string,
+  planningRoots: readonly string[],
+  config: PlanningConfig | null,
+): string[] {
+  const exclude = config?.exclude ?? [];
   const candidates: string[] = [];
   const roots = planningRoots.map((path) => path.split("/").join(sep));
   const insidePlanningRoot = (path: string): boolean => roots.some((candidate) =>
@@ -98,9 +104,10 @@ function planningCandidatePaths(root: string, planningRoots: readonly string[], 
     if (entry.isFile()) append(path);
     else if (entry.isDirectory() && !entry.isSymbolicLink()
       && !isNestedCheckout(root, path)
+      && !isCacheDirectory(path)
       && !isPlanningPathExcluded(entry.name, exclude)
       && PLANNING_CANDIDATE_DIRECTORIES.has(entry.name.toLocaleLowerCase("und"))) {
-      for (const nested of listEntriesRecursively(path)) if (nested.kind === "file") append(nested.path);
+      for (const nested of planningRootEntries(root, entry.name, config)) if (nested.kind === "file") append(nested.path);
     }
   }
   return [...new Set(candidates)].sort();
@@ -110,10 +117,10 @@ function discoverUnprojectedPlanningCandidates(
   root: string,
   planningRoots: readonly string[],
   planningSources: readonly PlanningSource[],
-  exclude: readonly string[],
+  config: PlanningConfig | null,
 ): { readonly candidates: readonly PlanningCandidate[]; readonly findings: readonly PlanningFinding[] } {
   const candidates: PlanningCandidate[] = [];
-  for (const path of planningCandidatePaths(root, planningRoots, exclude)) {
+  for (const path of planningCandidatePaths(root, planningRoots, config)) {
     try {
       const stat = lstatSync(path);
       if (!stat.isFile() || stat.size > MAX_PLANNING_CANDIDATE_BYTES) continue;
@@ -151,7 +158,6 @@ export function auditPlanningRepository(
   const root = resolve(repository);
   assertDirectory(root);
   const config = loadPlanningConfig(root);
-  const exclude = config?.exclude ?? [];
   const clock = deadline?.now ?? (() => Date.now());
   const started = clock();
   const deadlineMs = deadline?.deadline_ms;
@@ -169,17 +175,7 @@ export function auditPlanningRepository(
     pending_count: Math.max(0, pending),
   });
   const planningRoots = discoverPlanningRoots(root, config);
-  const planned = planningRoots.map((rootText) => {
-    const rootPath = resolve(root, rootText);
-    const rootStat = lstatSync(rootPath);
-    if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) {
-      return [{
-        kind: rootStat.isFile() ? "file" : rootStat.isSymbolicLink() ? "symlink" : "other",
-        path: rootPath,
-      } as { readonly kind: "file" | "other" | "symlink"; readonly path: string }];
-    }
-    return [...listEntriesRecursively(rootPath)];
-  });
+  const planned = planningRoots.map((rootText) => planningRootEntries(root, rootText, config));
   const entries = planned.flat();
   const sources: PlanningSource[] = [];
   const covered: string[] = [];
@@ -215,7 +211,7 @@ export function auditPlanningRepository(
     snapshot = "unbound";
   }
   const base = auditPlanningArtifacts(sources, planningRoots.length, { repository: root, snapshot });
-  const probes = discoverUnprojectedPlanningCandidates(root, planningRoots, sources, exclude);
+  const probes = discoverUnprojectedPlanningCandidates(root, planningRoots, sources, config);
   return {
     ...finalizePlanningAudit([...base.findings, ...probes.findings], snapshot, {
       artifactCount: base.artifactCount,

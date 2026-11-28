@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { captureFileCensus, compareFileCensuses, validateFileCensus } from "./census.js";
 import { captureRepositoryObject } from "./closeout/repository-object.js";
 import { createFixtureRepository } from "./test-support/fixture-repo.js";
+import { validateCensusRootSet } from "./census.js";
 
 function fixture(): string {
   return mkdtempSync(join(tmpdir(), "mister-clean-census-"));
@@ -185,5 +186,21 @@ describe("canonical file census", () => {
 
     expect(validateFileCensus(outside).some((error) => error.includes("outside every measured root"))).toBe(true);
     expect(validateFileCensus(excluded).some((error) => error.includes("excluded by census scope"))).toBe(true);
+  });
+});
+
+describe("validateCensusRootSet", () => {
+  it("rejects non-arrays, empty lists, non-strings, escaping segments, duplicates, unsorted lists, and overlaps", () => {
+    expect(validateCensusRootSet("workspace", "roots", { requireSorted: true }).roots).toBeUndefined();
+    expect(validateCensusRootSet([], "roots", { requireSorted: true }).roots).toBeUndefined();
+    expect(validateCensusRootSet(["workspace", 23], "roots", { requireSorted: true }).roots).toBeUndefined();
+    expect(validateCensusRootSet(["../outside"], "roots", { requireSorted: true }).roots).toBeUndefined();
+    expect(validateCensusRootSet(["workspace", "workspace"], "roots", { requireSorted: true }).roots).toBeUndefined();
+    expect(validateCensusRootSet(["workspace/z", "workspace/a"], "roots", { requireSorted: true }).roots).toBeUndefined();
+    expect(validateCensusRootSet(["workspace", "workspace/nested"], "roots", { requireSorted: true }).roots).toBeUndefined();
+    expect(validateCensusRootSet(["alpha", "workspace"], "roots", { requireSorted: true })).toEqual({
+      errors: [],
+      roots: ["alpha", "workspace"],
+    });
   });
 });

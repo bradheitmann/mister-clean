@@ -5,9 +5,11 @@ import {
   discoverPlanningRoots,
   git,
   isGitAncestor,
+  loadPlanningConfig,
   packageRoot,
   parseWorktrees,
   PLANNING_LANE_NAMES,
+  planningRootExclusions,
   readJson,
   repositoryIdentity,
   runGit,
@@ -237,7 +239,8 @@ async function collectPrepareEvidence(
       request_sha256: requestSha256,
       criteria_ids: criteriaIds,
     });
-    const planningRoots = discoverPlanningRoots(repository);
+    const loadedPlanningConfig = loadPlanningConfig(repository);
+    const planningRoots = discoverPlanningRoots(repository, loadedPlanningConfig);
     const planningAudit = {
       ...auditPlanningRepository(repository),
       object: baselineRepositoryObject.sha256,
@@ -490,6 +493,7 @@ async function collectPrepareEvidence(
       requestSource,
       sourceKind,
       criteriaIds,
+      loadedPlanningConfig,
       planningRoots,
       planningAudit,
       unclassifiedPlanningPaths,
@@ -534,6 +538,7 @@ async function collectPrepareTopology(
     targetRef,
     targetCommit,
     upstream,
+    loadedPlanningConfig,
     planningRoots,
     planningAudit,
     unclassifiedPlanningPaths,
@@ -547,9 +552,11 @@ async function collectPrepareTopology(
   let planningSystems: JsonObject[];
   if (planningRoots.length) {
     planningSystems = await Promise.all(planningRoots.map(async (rootText, index) => {
+      const exclusions = planningRootExclusions(repository, rootText, loadedPlanningConfig);
       const census = await captureFileCensus({
         repository_root: repository,
         roots: [rootText],
+        exclusions,
         output_path: join(bundleDirectory, `planning-census-${index + 1}.json`),
       });
       const artifacts = census.entries.map((entry) => ({
