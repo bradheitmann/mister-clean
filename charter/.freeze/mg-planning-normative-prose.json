@@ -1,5 +1,5 @@
 {
-  "commit": "460fb949808baa65f7605d01fb2884acc984e2a7",
+  "commit": "7e9b85a263679aad20a9a42c5e47aeb3c21565b7",
   "entries": [
     {
       "mode": "100644",
@@ -94,9 +94,9 @@
     },
     {
       "mode": "100644",
-      "object": "a2bb12eeebd253fc3e9f9aee0a13e6e920011024",
+      "object": "063b2210cece1186d18873121f774ce1f1f44372",
       "path": "MANIFEST.sha256",
-      "sha256": "fe9b05091c8a3719f46641c5098b7b647acc0f0a0588441246300e16ddae7897",
+      "sha256": "d05e85ab75750a3fd6e07531cc08efca0cb23e49f187ae04cd67363e667eb5b7",
       "type": "blob"
     },
     {
@@ -325,9 +325,9 @@
     },
     {
       "mode": "100644",
-      "object": "caea678d02c95c091fc23b99ff4e31b54214db64",
+      "object": "10664b1b962e169fbc9e2ef0843fde7a28344d67",
       "path": "bin/mister-clean.js",
-      "sha256": "8ac072c6389af245e7efd576567264cfda4a4aa8284e3a3754714af7595db809",
+      "sha256": "aff6195ee1c9b10bdbf7cfcee03cee137fa5b12f85a0d8ecded04a1653aead02",
       "type": "blob"
     },
     {
@@ -2418,9 +2418,9 @@
     },
     {
       "mode": "100644",
-      "object": "224260dbea3f4c4e4b84f0c31ee5011e9bebc1b0",
+      "object": "8e41ffea20aea5dc4c90de83e7ecda57db7e6272",
       "path": "src/closeout/planning-analysis/policy.ts",
-      "sha256": "acbdb2ee15d7458d225d189cf43d3fd765d508bf9925171b484e655499336ccc",
+      "sha256": "ae354de121baf4e098358bc51be84f3a2276808920d896b6ebb34bed8ce9df06",
       "type": "blob"
     },
     {
@@ -2453,9 +2453,9 @@
     },
     {
       "mode": "100644",
-      "object": "08881f6aadc8ea7a513b4f302cf6161c788d81b5",
+      "object": "d37352d76b502fa4e9e21a4c4bc53197c60ca5f1",
       "path": "src/closeout/planning.test.ts",
-      "sha256": "c6db78da6687622aaf99c0bf919c54b737bbb95a683e459be7e6c928a1b99ab4",
+      "sha256": "b226a74fd150a3547b95148c7d953edde94026bb5c57c85f5f07cb639fa5538a",
       "type": "blob"
     },
     {
@@ -3566,11 +3566,11 @@
     }
   ],
   "entry_count": 509,
-  "head": "460fb949808baa65f7605d01fb2884acc984e2a7",
+  "head": "7e9b85a263679aad20a9a42c5e47aeb3c21565b7",
   "kind": "git-commit-tree",
-  "manifest_sha256": "3618f3a25784f088607eb1975bc6fad6f30f8f7034cbdc5e4f81987fef4fa2ae",
+  "manifest_sha256": "d3ce7330f53278e9c9360ca47fa89f124496cd9d6a5924a54237ea154b7965a5",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-planning-normative-prose",
-  "tree": "97c67bd6a6e344d2c3a43f47aa176ba51de25bb9"
+  "tree": "a0b6c746cf780e638f0163f84ac536f3517b870b"
 }
