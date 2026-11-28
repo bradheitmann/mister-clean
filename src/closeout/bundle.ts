@@ -147,6 +147,10 @@ async function validateLiveRootSet(
 
 const PLANNING_KINDS = new Set(["repo_files", "external_snapshot", "none"]);
 
+function safeScalar(value: unknown): string {
+  return typeof value === "object" && value !== null ? "[object]" : String(value);
+}
+
 /**
  * Live planning roots for bundle validation. The repository-level planning
  * config is loaded and validated by the same `loadPlanningConfig` that
@@ -234,7 +238,7 @@ async function validatePlanning(
     if (!text(system.id)) errors.push(`${spath}.id: required`);
     else if (systemIds.has(system.id)) errors.push(`${spath}.id: duplicate ${JSON.stringify(system.id)}`);
     else systemIds.add(system.id);
-    if (!PLANNING_KINDS.has(String(system.kind))) errors.push(`${spath}.kind: expected one of ${JSON.stringify([...PLANNING_KINDS].sort())}`);
+    if (typeof system.kind !== "string" || !PLANNING_KINDS.has(system.kind)) errors.push(`${spath}.kind: expected one of ${JSON.stringify([...PLANNING_KINDS].sort())}`);
     for (const field of ["sources", "schema_sources", "validators"] as const) {
       if (!Array.isArray(system[field]) || array(system[field]).length === 0 || !array(system[field]).every(text)) {
         errors.push(`${spath}.${field}: required nonempty string array`);
@@ -332,13 +336,13 @@ async function validatePlanning(
         }
       }
     }
-    if (corpus.total !== seen.size) errors.push(`${spath}.corpus.total (${String(corpus.total)}) != unique artifacts (${seen.size})`);
-    if (corpus.classified !== seen.size - unclassified) errors.push(`${spath}.corpus.classified (${String(corpus.classified)}) != classified artifact rows (${seen.size - unclassified})`);
-    if (corpus.unclassified !== unclassified) errors.push(`${spath}.corpus.unclassified (${String(corpus.unclassified)}) != unclassified artifact rows (${unclassified})`);
+    if (corpus.total !== seen.size) errors.push(`${spath}.corpus.total (${safeScalar(corpus.total)}) != unique artifacts (${seen.size})`);
+    if (corpus.classified !== seen.size - unclassified) errors.push(`${spath}.corpus.classified (${safeScalar(corpus.classified)}) != classified artifact rows (${seen.size - unclassified})`);
+    if (corpus.unclassified !== unclassified) errors.push(`${spath}.corpus.unclassified (${safeScalar(corpus.unclassified)}) != unclassified artifact rows (${unclassified})`);
     if (clean && corpus.unclassified !== 0) errors.push(`${spath}.corpus.unclassified: CLEAN requires zero`);
     parsedSystems.push({
       spath,
-      kind: String(system.kind),
+      kind: typeof system.kind === "string" ? system.kind : "",
       corpusRoots,
       artifacts,
       fileCensus,
@@ -465,7 +469,7 @@ async function validatePlanning(
               ? { classificationRationale: artifact.classification_rationale }
               : {}),
             content,
-            declaredClass: String(artifact.class),
+            declaredClass: safeScalar(artifact.class),
             path: artifact.path,
           });
         }

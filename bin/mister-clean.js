@@ -8116,14 +8116,40 @@ function validateFileCensus(census) {
     errors.push("summary: expected object");
     return errors;
   }
-  if (summary.file_count !== validEntries.length) errors.push("summary.file_count disagrees with entries");
-  if (summary.direct_file_count + summary.nested_file_count !== summary.file_count) errors.push("summary direct+nested must equal file_count");
+  const summaryInt = (field2) => {
+    const value = summary[field2];
+    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
+    errors.push(`summary.${field2}: expected nonnegative safe integer`);
+    return void 0;
+  };
+  const fileCount = summaryInt("file_count");
+  const directFileCount = summaryInt("direct_file_count");
+  const nestedFileCount = summaryInt("nested_file_count");
+  const totalBytes = summaryInt("total_bytes");
+  const aggregateSha256 = typeof summary.aggregate_sha256 === "string" && /^[0-9a-f]{64}$/u.test(summary.aggregate_sha256) ? summary.aggregate_sha256 : void 0;
+  if (aggregateSha256 === void 0) {
+    errors.push("summary.aggregate_sha256: expected lowercase SHA-256");
+  }
+  if (fileCount !== void 0 && fileCount !== validEntries.length) {
+    errors.push("summary.file_count disagrees with entries");
+  }
+  if (fileCount !== void 0 && directFileCount !== void 0 && nestedFileCount !== void 0 && directFileCount + nestedFileCount !== fileCount) {
+    errors.push("summary direct+nested must equal file_count");
+  }
   const direct = validEntries.filter((entry) => roots.some((root) => entry.path === root || entry.path.startsWith(`${root}/`) && !entry.path.slice(root.length + 1).includes("/"))).length;
-  if (summary.direct_file_count !== direct) errors.push("summary.direct_file_count disagrees with scope roots");
-  if (summary.nested_file_count !== validEntries.length - direct) errors.push("summary.nested_file_count disagrees with scope roots");
+  if (directFileCount !== void 0 && directFileCount !== direct) {
+    errors.push("summary.direct_file_count disagrees with scope roots");
+  }
+  if (nestedFileCount !== void 0 && nestedFileCount !== validEntries.length - direct) {
+    errors.push("summary.nested_file_count disagrees with scope roots");
+  }
   const bytes2 = validEntries.reduce((total, entry) => total + entry.byte_length, 0);
-  if (summary.total_bytes !== bytes2) errors.push("summary.total_bytes disagrees with entries");
-  if (summary.aggregate_sha256 !== aggregate(validEntries)) errors.push("summary.aggregate_sha256 disagrees with entries");
+  if (totalBytes !== void 0 && totalBytes !== bytes2) {
+    errors.push("summary.total_bytes disagrees with entries");
+  }
+  if (aggregateSha256 !== void 0 && aggregateSha256 !== aggregate(validEntries)) {
+    errors.push("summary.aggregate_sha256 disagrees with entries");
+  }
   return errors;
 }
 function compareFileCensuses(before, after) {
@@ -27431,6 +27457,9 @@ async function validateLiveRootSet(files, repo, roots, path, errors) {
   return allValid;
 }
 var PLANNING_KINDS = /* @__PURE__ */ new Set(["repo_files", "external_snapshot", "none"]);
+function safeScalar(value) {
+  return typeof value === "object" && value !== null ? "[object]" : String(value);
+}
 async function discoverBundlePlanningRoots(repo, files) {
   return new Set(await discoverPlanningRootsAsync(repo, files));
 }
@@ -27503,7 +27532,7 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
     if (!text(system.id)) errors.push(`${spath}.id: required`);
     else if (systemIds.has(system.id)) errors.push(`${spath}.id: duplicate ${JSON.stringify(system.id)}`);
     else systemIds.add(system.id);
-    if (!PLANNING_KINDS.has(String(system.kind))) errors.push(`${spath}.kind: expected one of ${JSON.stringify([...PLANNING_KINDS].sort())}`);
+    if (typeof system.kind !== "string" || !PLANNING_KINDS.has(system.kind)) errors.push(`${spath}.kind: expected one of ${JSON.stringify([...PLANNING_KINDS].sort())}`);
     for (const field2 of ["sources", "schema_sources", "validators"]) {
       if (!Array.isArray(system[field2]) || array2(system[field2]).length === 0 || !array2(system[field2]).every(text)) {
         errors.push(`${spath}.${field2}: required nonempty string array`);
@@ -27599,13 +27628,13 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
         }
       }
     }
-    if (corpus.total !== seen.size) errors.push(`${spath}.corpus.total (${String(corpus.total)}) != unique artifacts (${seen.size})`);
-    if (corpus.classified !== seen.size - unclassified) errors.push(`${spath}.corpus.classified (${String(corpus.classified)}) != classified artifact rows (${seen.size - unclassified})`);
-    if (corpus.unclassified !== unclassified) errors.push(`${spath}.corpus.unclassified (${String(corpus.unclassified)}) != unclassified artifact rows (${unclassified})`);
+    if (corpus.total !== seen.size) errors.push(`${spath}.corpus.total (${safeScalar(corpus.total)}) != unique artifacts (${seen.size})`);
+    if (corpus.classified !== seen.size - unclassified) errors.push(`${spath}.corpus.classified (${safeScalar(corpus.classified)}) != classified artifact rows (${seen.size - unclassified})`);
+    if (corpus.unclassified !== unclassified) errors.push(`${spath}.corpus.unclassified (${safeScalar(corpus.unclassified)}) != unclassified artifact rows (${unclassified})`);
     if (clean && corpus.unclassified !== 0) errors.push(`${spath}.corpus.unclassified: CLEAN requires zero`);
     parsedSystems.push({
       spath,
-      kind: String(system.kind),
+      kind: typeof system.kind === "string" ? system.kind : "",
       corpusRoots,
       artifacts,
       fileCensus,
@@ -27722,7 +27751,7 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
           planningSources.push({
             ...text(artifact.classification_rationale) ? { classificationRationale: artifact.classification_rationale } : {},
             content,
-            declaredClass: String(artifact.class),
+            declaredClass: safeScalar(artifact.class),
             path: artifact.path
           });
         }

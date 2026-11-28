@@ -219,5 +219,15 @@ describe("validateCensusRootSet", () => {
     const emptySummary = { ...valid, summary: {} } as unknown as Parameters<typeof validateFileCensus>[0];
     const summaryErrors = validateFileCensus(emptySummary);
     expect(summaryErrors.some((error) => error.includes("summary.file_count"))).toBe(true);
+
+    const poisoned = { toString: null, valueOf: null };
+    for (const field of ["direct_file_count", "nested_file_count", "file_count", "total_bytes", "aggregate_sha256"] as const) {
+      const poisonedCensus = {
+        ...valid,
+        summary: { ...valid.summary, [field]: poisoned },
+      } as unknown as Parameters<typeof validateFileCensus>[0];
+      const fieldErrors = validateFileCensus(poisonedCensus);
+      expect(fieldErrors.some((error) => error.startsWith(`summary.${field}:`))).toBe(true);
+    }
   });
 });

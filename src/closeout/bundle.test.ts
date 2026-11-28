@@ -3625,10 +3625,18 @@ describe("planning scope", { timeout: 120_000 }, () => {
       [makeSystem("repository-planning", ["workspace"], { ...census, entries: null, scope: { ...census.scope, roots: [] } })],
       [makeSystem("repository-planning", ["workspace"], "invalid")],
       [makeSystem("repository-planning", ["workspace"], { ...census, summary: {} })],
+      [makeSystem("repository-planning", ["workspace"], { ...census, summary: { ...census.summary, direct_file_count: { toString: null, valueOf: null } } })],
       [makeSystem("repository-planning", ["workspace"], { ...census, entries: [null] })],
       [makeSystem("repository-planning", ["workspace"], { ...census, entries: [123] })],
       [makeSystem("repository-planning", ["workspace"], { ...census, entries: [[]] })],
       [makeSystem("repository-planning", ["workspace"], { ...census, entries: [{ path: 123 }] })],
+      [{
+        ...makeSystem("repository-planning", ["workspace"], { ...census, summary: {} }),
+        corpus: {
+          ...makeSystem("repository-planning", ["workspace"], { ...census, summary: {} }).corpus,
+          total: { toString: null, valueOf: null },
+        },
+      }],
       [makeSystem("valid-first", ["workspace"]), makeSystem("invalid-second", ["../outside"])],
     ];
 
@@ -3680,6 +3688,16 @@ describe("planning scope", { timeout: 120_000 }, () => {
       expect(observed.planningErrors.length).toBeGreaterThan(0);
       expect(observed.seenIo).toEqual([]);
     }
+
+    const poisonedSummaryObserved = await runCase([
+      makeSystem("repository-planning", ["workspace"], {
+        ...census,
+        summary: { ...census.summary, direct_file_count: { toString: null, valueOf: null } },
+      }),
+    ]);
+    expect(poisonedSummaryObserved.allErrors.some((error) => error.includes("could not be safely inspected"))).toBe(false);
+    expect(poisonedSummaryObserved.planningErrors.some((error) => error.includes("summary.direct_file_count"))).toBe(true);
+    expect(poisonedSummaryObserved.seenIo).toEqual([]);
 
     const disagreeObserved = await runCase([
       makeSystem("repository-planning", ["workspace"], censusA),

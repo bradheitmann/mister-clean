@@ -379,21 +379,50 @@ export function validateFileCensus(census: FileCensus): readonly string[] {
   if (new Set(paths).size !== paths.length) errors.push("entries: paths must be unique");
   if (paths.some((path, index) => path !== [...paths].sort(compareCodePoints)[index])) errors.push("entries: paths must use raw code-point order");
   const summary = typeof census.summary === "object" && census.summary !== null && !Array.isArray(census.summary)
-    ? census.summary
+    ? census.summary as unknown as Record<string, unknown>
     : undefined;
   if (!summary) {
     errors.push("summary: expected object");
     return errors;
   }
-  if (summary.file_count !== validEntries.length) errors.push("summary.file_count disagrees with entries");
-  if (summary.direct_file_count + summary.nested_file_count !== summary.file_count) errors.push("summary direct+nested must equal file_count");
+  const summaryInt = (field: string): number | undefined => {
+    const value = summary[field];
+    if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return value;
+    errors.push(`summary.${field}: expected nonnegative safe integer`);
+    return undefined;
+  };
+  const fileCount = summaryInt("file_count");
+  const directFileCount = summaryInt("direct_file_count");
+  const nestedFileCount = summaryInt("nested_file_count");
+  const totalBytes = summaryInt("total_bytes");
+  const aggregateSha256 = typeof summary.aggregate_sha256 === "string" && /^[0-9a-f]{64}$/u.test(summary.aggregate_sha256)
+    ? summary.aggregate_sha256
+    : undefined;
+  if (aggregateSha256 === undefined) {
+    errors.push("summary.aggregate_sha256: expected lowercase SHA-256");
+  }
+  if (fileCount !== undefined && fileCount !== validEntries.length) {
+    errors.push("summary.file_count disagrees with entries");
+  }
+  if (fileCount !== undefined && directFileCount !== undefined && nestedFileCount !== undefined
+    && directFileCount + nestedFileCount !== fileCount) {
+    errors.push("summary direct+nested must equal file_count");
+  }
   const direct = validEntries.filter((entry) => roots.some((root) => entry.path === root
     || (entry.path.startsWith(`${root}/`) && !entry.path.slice(root.length + 1).includes("/")))).length;
-  if (summary.direct_file_count !== direct) errors.push("summary.direct_file_count disagrees with scope roots");
-  if (summary.nested_file_count !== validEntries.length - direct) errors.push("summary.nested_file_count disagrees with scope roots");
+  if (directFileCount !== undefined && directFileCount !== direct) {
+    errors.push("summary.direct_file_count disagrees with scope roots");
+  }
+  if (nestedFileCount !== undefined && nestedFileCount !== validEntries.length - direct) {
+    errors.push("summary.nested_file_count disagrees with scope roots");
+  }
   const bytes = validEntries.reduce((total, entry) => total + entry.byte_length, 0);
-  if (summary.total_bytes !== bytes) errors.push("summary.total_bytes disagrees with entries");
-  if (summary.aggregate_sha256 !== aggregate(validEntries)) errors.push("summary.aggregate_sha256 disagrees with entries");
+  if (totalBytes !== undefined && totalBytes !== bytes) {
+    errors.push("summary.total_bytes disagrees with entries");
+  }
+  if (aggregateSha256 !== undefined && aggregateSha256 !== aggregate(validEntries)) {
+    errors.push("summary.aggregate_sha256 disagrees with entries");
+  }
   return errors;
 }
 
