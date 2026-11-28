@@ -13,3 +13,7 @@ proven_on = ""          # ISO date when it last ran green on real infrastructure
 qa_attempts_per_slice = 3
 repair_cycles_per_slice = 1
 review_families_required = 2   # author and verifier from different model families
+
+[land_check]
+enforce = false
+branch = "release/7.5.x"
