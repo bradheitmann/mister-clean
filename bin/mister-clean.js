@@ -11530,13 +11530,12 @@ function acceptanceToken(token) {
   return "unknown";
 }
 function canonicalWholeNumber(digits) {
-  const trimmed = digits.replace(/^0+/, "");
-  return trimmed.length === 0 ? "0" : trimmed;
+  return digits.replace(/^0+(?=\d)/, "");
 }
 function hasScoreSignal(value) {
   if (SCORE_UNICODE_FRACTION_SIGNAL.test(value)) return true;
   const normalized = value.normalize("NFKC").replace(/[*_`~]/g, "");
-  return SCORE_SLASH_SIGNAL.test(normalized) || SCORE_RATIO_PROSE_SIGNAL.test(normalized) || SCORE_PERCENT_SIGNAL.test(normalized) || SCORE_UNICODE_FRACTION_SIGNAL.test(normalized);
+  return SCORE_SLASH_SIGNAL.test(normalized) || SCORE_RATIO_PROSE_SIGNAL.test(normalized) || SCORE_PERCENT_SIGNAL.test(normalized);
 }
 function parseAcceptance(value) {
   if (!value) return { kind: "unknown", state: "unknown" };
@@ -11556,8 +11555,9 @@ function parseAcceptance(value) {
   }
   if (hasScoreSignal(trimmed)) return { kind: "refused_score", state: "unknown" };
   const token = normalize(trimmed);
-  if (/^conditional accept\b/.test(token)) return { kind: "legacy_review_prose", state: "passed" };
-  if (/^(?:accept|accepted|approve|approved|pass|passed)\b/.test(token)) return { kind: "legacy_review_prose", state: "passed" };
+  if (/^(?:conditional accept|accept|accepted|approve|approved|pass|passed)\b/.test(token)) {
+    return { kind: "legacy_review_prose", state: "passed" };
+  }
   if (/^(?:reject|rejected|fail|failed)\b/.test(token)) return { kind: "legacy_review_prose", state: "failed" };
   return { kind: "unknown", state: "unknown" };
 }
@@ -12473,17 +12473,12 @@ function columnWidth(text3, startColumn = 0) {
   }
   return column;
 }
-function leadingIndentWidth(text3) {
-  const leading = /^[ \t]*/.exec(text3)?.[0] ?? "";
-  return columnWidth(leading);
-}
 function normativeSectionLabel(text3) {
   return text3.replace(/[*_~`]/g, "").trim().replace(/:+$/, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("und");
 }
 function isNormativeLabelLine(text3) {
   const stripped = text3.trim().replace(/[*_~`]/g, "").trim();
-  if (!stripped.endsWith(":")) return false;
-  return NORMATIVE_SECTION_LABELS.has(normativeSectionLabel(stripped));
+  return stripped.endsWith(":") && NORMATIVE_SECTION_LABELS.has(normativeSectionLabel(stripped));
 }
 function listItemContentColumn(text3) {
   const match = /^([ \t]*(?:[-*+]|\d+[.)]))([ \t]+)(?=\S)/.exec(text3);
@@ -12498,24 +12493,21 @@ function parseOpeningFence(text3, itemColumn) {
   const indent = columnWidth(match[1] ?? "");
   const marker = match[2];
   const character = marker[0] ?? "";
-  const rest = match[3] ?? "";
-  if (character === "`" && rest.includes("`")) return void 0;
-  if (itemColumn !== void 0 && indent >= itemColumn) {
-    return { character, indent, length: marker.length, preservesList: true };
-  }
-  if (indent <= 3) {
-    return { character, indent, length: marker.length, preservesList: false };
-  }
-  return void 0;
+  if (character === "`" && (match[3] ?? "").includes("`")) return void 0;
+  const preservesList = itemColumn !== void 0 && indent >= itemColumn;
+  if (!preservesList && indent > 3) return void 0;
+  return { character, indent, length: marker.length, preservesList };
 }
-function isClosingFence(text3, fence) {
+function closingFenceIndent(text3, fence) {
   const match = /^([ \t]*)(`{3,}|~{3,})[ \t]*$/.exec(text3);
-  if (!match?.[2]) return { closed: false, indent: 0 };
+  if (!match?.[2]) return void 0;
   const indent = columnWidth(match[1] ?? "");
   const maxIndent = fence.preservesList ? fence.indent + 3 : 3;
   const marker = match[2];
-  const closed = indent <= maxIndent && marker[0] === fence.character && marker.length >= fence.length;
-  return { closed, indent };
+  if (indent > maxIndent || marker[0] !== fence.character || marker.length < fence.length) {
+    return void 0;
+  }
+  return indent;
 }
 function scanBody(content) {
   const range = frontmatterRange(content);
@@ -12523,15 +12515,10 @@ function scanBody(content) {
   const start = range ? range.end + 1 : 0;
   const scanned = [];
   const sectionStack = [];
-  let normativeLabelState = "none";
-  let itemContentColumn;
+  let normativeLabel = { state: "none" };
   let fence;
   let inHtmlComment = false;
   const activeHeadingSection = () => sectionStack.at(-1)?.section ?? "current";
-  const resetNormativeLabel = () => {
-    normativeLabelState = "none";
-    itemContentColumn = void 0;
-  };
   const visibleText = (raw) => {
     let remaining = raw;
     let visible = "";
@@ -12554,10 +12541,10 @@ function scanBody(content) {
   for (let index = start; index < lines2.length; index += 1) {
     const text3 = visibleText(lines2[index] ?? "");
     if (fence) {
-      const closing = isClosingFence(text3, fence);
-      if (closing.closed) {
-        if (!fence.preservesList || itemContentColumn !== void 0 && closing.indent < itemContentColumn) {
-          resetNormativeLabel();
+      const closingIndent = closingFenceIndent(text3, fence);
+      if (closingIndent !== void 0) {
+        if (normativeLabel.state === "in_list" && closingIndent < normativeLabel.column) {
+          normativeLabel = { state: "none" };
         }
         fence = void 0;
       }
@@ -12570,25 +12557,24 @@ function scanBody(content) {
     }
     const openedFence = parseOpeningFence(
       text3,
-      normativeLabelState === "in_list" ? itemContentColumn : void 0
+      normativeLabel.state === "in_list" ? normativeLabel.column : void 0
     );
     if (openedFence) {
-      if (!openedFence.preservesList) resetNormativeLabel();
+      if (!openedFence.preservesList) normativeLabel = { state: "none" };
       fence = openedFence;
       scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
       continue;
     }
     const heading = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(text3);
     if (heading) {
-      resetNormativeLabel();
+      normativeLabel = { state: "none" };
       const level = (heading[1] ?? "").length;
-      while (sectionStack.length > 0 && sectionStack[sectionStack.length - 1].level >= level) {
+      while ((sectionStack.at(-1)?.level ?? 0) >= level) {
         sectionStack.pop();
       }
-      const insideHistorical = sectionStack.some((entry) => entry.section === "historical");
       if (HISTORICAL_HEADINGS.test(heading[2] ?? "")) {
         sectionStack.push({ level, section: "historical" });
-      } else if (!insideHistorical && NORMATIVE_SECTION_LABELS.has(normativeSectionLabel(heading[2] ?? ""))) {
+      } else if (activeHeadingSection() !== "historical" && NORMATIVE_SECTION_LABELS.has(normativeSectionLabel(heading[2] ?? ""))) {
         sectionStack.push({ level, section: "normative" });
       }
       scanned.push({ lineNumber: index + 1, section: activeHeadingSection(), text: text3 });
@@ -12596,29 +12582,26 @@ function scanBody(content) {
     }
     const headingSection = activeHeadingSection();
     if (headingSection !== "current") {
-      resetNormativeLabel();
       scanned.push({ lineNumber: index + 1, section: headingSection, text: text3 });
       continue;
     }
     if (isNormativeLabelLine(text3)) {
-      normativeLabelState = "awaiting_item";
-      itemContentColumn = void 0;
+      normativeLabel = { state: "awaiting_item" };
       scanned.push({ lineNumber: index + 1, section: "normative", text: text3 });
       continue;
     }
-    if (normativeLabelState !== "none") {
+    if (normativeLabel.state !== "none") {
       const nextItemColumn = listItemContentColumn(text3);
       if (nextItemColumn !== void 0) {
-        normativeLabelState = "in_list";
-        itemContentColumn = nextItemColumn;
+        normativeLabel = { state: "in_list", column: nextItemColumn };
         scanned.push({ lineNumber: index + 1, section: "normative", text: text3 });
         continue;
       }
-      if (normativeLabelState === "in_list" && itemContentColumn !== void 0 && /\S/.test(text3) && leadingIndentWidth(text3) >= itemContentColumn) {
+      if (normativeLabel.state === "in_list" && /\S/.test(text3) && columnWidth(/^[ \t]*/.exec(text3)?.[0] ?? "") >= normativeLabel.column) {
         scanned.push({ lineNumber: index + 1, section: "normative", text: text3 });
         continue;
       }
-      resetNormativeLabel();
+      normativeLabel = { state: "none" };
     }
     scanned.push({ lineNumber: index + 1, section: "current", text: text3 });
   }
