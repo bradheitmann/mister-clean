@@ -287,7 +287,14 @@ structured records and validates every declared outcome scope; a
 never reinterpreted as prose. Markdown scanning ignores fenced examples and
 HTML comments while still reconciling visible heading and blockquote status
 labels, acceptance labels, pending review language, and unchecked acceptance
-items. Nested canonical work declarations and type-unresolved hierarchy aliases
+items. Normative sections—headings or standalone colon-terminated label blocks
+for `MUST`, `MUST NOT`, `SHOULD`, `SHOULD NOT`, `MAY`, `Constraints`, `Rules`,
+or `Instructions`—do not emit body status, acceptance, or pending-review prose
+findings. Acceptance verdicts followed by a canonical full ASCII `N/M` score
+(`N = M > 0`, with an optional `,` or `;` separator and no trailing text, such
+as `PASS, 16/16`) parse as that verdict, while partial, zero, formatted,
+Unicode, percentage, prose-ratio, or trailing-text scores stay unknown. Nested
+canonical work declarations and type-unresolved hierarchy aliases
 cannot hide behind generic metadata or non-artifact classification. Unsupported,
 binary, and symlinked entries inside a discovered planning root fail the
 standalone audit; a CLEAN bundle must include every live entry and explicitly

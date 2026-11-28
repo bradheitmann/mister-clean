@@ -3714,4 +3714,376 @@ status: archived
     expect(result.counts.planning_relationship_conflict ?? 0).toBe(0);
     expect(result.counts.planning_input_unparsed ?? 0).toBe(0);
   });
+
+  it("normative prose: lines in a normative section carry no state", () => {
+    const labelBlock = auditPlanningArtifacts([
+      source("planning/done/SLICE-LABEL.md", `---
+artifact_type: slice
+slice_id: SLICE-LABEL
+top_level: true
+status: done
+---
+MUST:
+- Never ship with pending holdout evidence.
+- Never claim done while pending fresh QA PASS.
+- Status: Active
+`),
+    ]);
+    const headingBlock = auditPlanningArtifacts([
+      source("planning/done/SLICE-CONSTRAINTS.md", `---
+artifact_type: slice
+slice_id: SLICE-CONSTRAINTS
+top_level: true
+status: done
+---
+## Constraints
+- Never ship with pending holdout evidence.
+- Never claim done while pending fresh QA PASS.
+- Status: Active
+`),
+    ]);
+    const twinStatus = auditPlanningArtifacts([
+      source("planning/done/SLICE-STATUS.md", `---
+artifact_type: slice
+slice_id: SLICE-STATUS
+top_level: true
+status: done
+---
+## Status
+- Never ship with pending holdout evidence.
+- Never claim done while pending fresh QA PASS.
+`),
+    ]);
+
+    expect(labelBlock.counts.completed_parent_unexecuted_acceptance).toBe(0);
+    expect(labelBlock.counts.accepted_artifact_pending_prose).toBe(0);
+    expect(labelBlock.counts.body_projection_conflict).toBe(0);
+    expect(headingBlock.counts.completed_parent_unexecuted_acceptance).toBe(0);
+    expect(headingBlock.counts.accepted_artifact_pending_prose).toBe(0);
+    expect(headingBlock.counts.body_projection_conflict).toBe(0);
+    expect(twinStatus.counts.completed_parent_unexecuted_acceptance).toBe(1);
+    expect(twinStatus.counts.accepted_artifact_pending_prose).toBe(1);
+  });
+
+  it("normative prose: a normative section ends where the documented rule says", () => {
+    const afterBlank = auditPlanningArtifacts([
+      source("planning/done/SLICE-BLANK.md", `---
+artifact_type: slice
+slice_id: SLICE-BLANK
+top_level: true
+status: done
+---
+MUST:
+- Keep scope bounded.
+
+Holdout pending.
+`),
+    ]);
+    const rulesThenStatus = auditPlanningArtifacts([
+      source("planning/done/SLICE-RULES.md", `---
+artifact_type: slice
+slice_id: SLICE-RULES
+top_level: true
+status: done
+---
+## Rules
+- Keep pending review notes out of release status.
+
+## Status
+Pending review.
+`),
+    ]);
+    const nestedInHistorical = auditPlanningArtifacts([
+      source("planning/done/SLICE-HIST.md", `---
+artifact_type: slice
+slice_id: SLICE-HIST
+top_level: true
+status: done
+---
+## Historical
+### Constraints
+- [ ] Old historical checklist item.
+- Pending holdout in historical notes.
+`),
+    ]);
+
+    expect(afterBlank.counts.completed_parent_unexecuted_acceptance).toBe(1);
+    expect(afterBlank.findings.find((item) => item.code === "completed_parent_unexecuted_acceptance")?.related).toContain(
+      "planning/done/SLICE-BLANK.md#line-10",
+    );
+    expect(rulesThenStatus.counts.completed_parent_unexecuted_acceptance).toBe(1);
+    expect(rulesThenStatus.counts.accepted_artifact_pending_prose).toBe(1);
+    expect(rulesThenStatus.findings.find((item) => item.code === "accepted_artifact_pending_prose")?.related).toEqual([
+      "planning/done/SLICE-RULES.md#line-11",
+    ]);
+    expect(nestedInHistorical.findings).toEqual([]);
+  });
+
+  it("normative prose: a verdict with a full score is that verdict", () => {
+    for (const value of ["PASS, 16/16", "PASS; 4/4", "PASS, 000016/016"]) {
+      const bodyResult = auditPlanningArtifacts([
+        source("planning/done/SLICE-SCORE.md", `---
+artifact_type: slice
+slice_id: SLICE-SCORE
+top_level: true
+status: done
+---
+QA RESULT: ${value}
+`),
+      ]);
+      const reviewResult = auditPlanningArtifacts([
+        source("planning/done/STORY-SCORE.md", `---
+artifact_type: story
+story_id: STORY-SCORE
+top_level: true
+status: done
+story_review_status: ${JSON.stringify(value)}
+---
+`),
+        source("planning/done/REVIEW-SCORE.md", `---
+artifact_type: review
+review_id: REVIEW-SCORE
+story_id: STORY-SCORE
+status: done
+verdict: ${JSON.stringify(value)}
+---
+`),
+      ]);
+      expect(bodyResult.counts.acceptance_gate_unknown).toBe(0);
+      expect(bodyResult.counts.completed_parent_unexecuted_acceptance).toBe(0);
+      expect(reviewResult.counts.acceptance_gate_unknown).toBe(0);
+      expect(reviewResult.counts.completed_parent_unexecuted_acceptance).toBe(0);
+      expect(reviewResult.counts.review_projection_unbound).toBe(0);
+    }
+
+    const failScored = auditPlanningArtifacts([
+      source("planning/done/SLICE-FAIL-SCORE.md", `---
+artifact_type: slice
+slice_id: SLICE-FAIL-SCORE
+top_level: true
+status: done
+---
+QA RESULT: FAIL, 16/16
+`),
+    ]);
+    const failPlain = auditPlanningArtifacts([
+      source("planning/done/SLICE-FAIL-PLAIN.md", `---
+artifact_type: slice
+slice_id: SLICE-FAIL-PLAIN
+top_level: true
+status: done
+---
+QA RESULT: FAIL
+`),
+    ]);
+    expect(failScored.findings.map((item) => item.code)).toEqual(failPlain.findings.map((item) => item.code));
+    expect(failScored.counts.acceptance_gate_unknown).toBe(0);
+  });
+
+  it("normative prose: any other score or trailing text stays unknown", () => {
+    for (const value of [
+      "PASS, 12/16",
+      "PASS, 0/0",
+      "PASS, 16/16 pending",
+      "PASS, 9007199254740992/9007199254740993",
+    ]) {
+      const result = auditPlanningArtifacts([
+        source("planning/done/SLICE-PARTIAL.md", `---
+artifact_type: slice
+slice_id: SLICE-PARTIAL
+top_level: true
+status: done
+---
+QA RESULT: ${value}
+`),
+      ]);
+      expect(result.counts.acceptance_gate_unknown).toBe(1);
+    }
+  });
+
+  it("normative prose: formatted and unicode score-shaped inputs never fall back to legacy review pass", () => {
+    const refused = [
+      "PASS (12/16)",
+      "PASS, -12/16",
+      "PASS, 12 / 16",
+      "PASS, **12** / **16**",
+      "PASS, `12` / `16`",
+      "PASS, 12\u204416",
+      "PASS, 12\u221516",
+      "PASS, \uFF11\uFF12/\uFF11\uFF16",
+      "PASS, 12 out of 16",
+      "PASS, 75%",
+      "PASS, \u00BD",
+    ];
+    for (const value of refused) {
+      const bodyResult = auditPlanningArtifacts([
+        source("planning/done/SLICE-REFUSED.md", `---
+artifact_type: slice
+slice_id: SLICE-REFUSED
+top_level: true
+status: done
+---
+QA RESULT: ${value}
+`),
+      ]);
+      const fieldResult = auditPlanningArtifacts([
+        source("planning/done/STORY-REFUSED.md", `---
+artifact_type: story
+story_id: STORY-REFUSED
+top_level: true
+status: done
+story_review_status: ${JSON.stringify(value)}
+---
+`),
+      ]);
+      expect(bodyResult.counts.acceptance_gate_unknown).toBe(1);
+      expect(fieldResult.counts.acceptance_gate_unknown).toBe(1);
+      expect(fieldResult.counts.review_projection_unbound).toBe(0);
+    }
+
+    for (const value of ["PASS, 16/16", "PASS, 000016/016"]) {
+      const bodyAllowed = auditPlanningArtifacts([
+        source("planning/done/SLICE-ALLOWED.md", `---
+artifact_type: slice
+slice_id: SLICE-ALLOWED
+top_level: true
+status: done
+---
+QA RESULT: ${value}
+`),
+      ]);
+      expect(bodyAllowed.counts.acceptance_gate_unknown).toBe(0);
+    }
+
+    const legacyReview = auditPlanningArtifacts([
+      source("planning/done/STORY-LEGACY.md", `---
+artifact_type: story
+story_id: STORY-LEGACY
+top_level: true
+status: done
+story_review_status: PASS with notes
+---
+`),
+      source("planning/done/REVIEW-LEGACY.md", `---
+artifact_type: review
+review_id: REVIEW-LEGACY
+story_id: STORY-LEGACY
+status: done
+verdict: PASS with notes
+---
+`),
+    ]);
+    expect(legacyReview.counts.acceptance_gate_unknown).toBe(0);
+    expect(legacyReview.counts.review_projection_unbound).toBe(0);
+    expect(legacyReview.findings).toEqual([]);
+  });
+
+  it("normative prose: list-item fence ownership requires content-column indentation and strict closing fences", () => {
+    const tick = "```";
+    const bulletValid = auditPlanningArtifacts([
+      source("planning/done/SLICE-BULLET-VALID.md", `---
+artifact_type: slice
+slice_id: SLICE-BULLET-VALID
+top_level: true
+status: done
+---
+MUST:
+- Keep scope bounded.
+  ${tick}text
+  sample
+  ${tick}
+- Holdout pending.
+`),
+    ]);
+    const orderedValid = auditPlanningArtifacts([
+      source("planning/done/SLICE-ORDERED-VALID.md", `---
+artifact_type: slice
+slice_id: SLICE-ORDERED-VALID
+top_level: true
+status: done
+---
+MUST:
+10. Keep scope bounded.
+    ${tick}text
+    sample
+    ${tick}
+11. Holdout pending.
+`),
+    ]);
+    const bulletOneSpace = auditPlanningArtifacts([
+      source("planning/done/SLICE-BULLET-OUTSIDE.md", `---
+artifact_type: slice
+slice_id: SLICE-BULLET-OUTSIDE
+top_level: true
+status: done
+---
+MUST:
+- Keep scope bounded.
+ ${tick}text
+ sample
+ ${tick}
+- Holdout pending.
+`),
+    ]);
+    const orderedOneSpace = auditPlanningArtifacts([
+      source("planning/done/SLICE-ORDERED-OUTSIDE.md", `---
+artifact_type: slice
+slice_id: SLICE-ORDERED-OUTSIDE
+top_level: true
+status: done
+---
+MUST:
+10. Keep scope bounded.
+ ${tick}text
+ sample
+ ${tick}
+11. Holdout pending.
+`),
+    ]);
+    const falseClose = auditPlanningArtifacts([
+      source("planning/done/SLICE-FALSE-CLOSE.md", `---
+artifact_type: slice
+slice_id: SLICE-FALSE-CLOSE
+top_level: true
+status: done
+---
+MUST:
+- Keep scope bounded.
+  ${tick}text
+  ${tick}not-a-close
+  # Status
+  Holdout pending.
+  ${tick}
+- Holdout pending.
+`),
+    ]);
+    const scopeResumes = auditPlanningArtifacts([
+      source("planning/done/SLICE-RESUMES.md", `---
+artifact_type: slice
+slice_id: SLICE-RESUMES
+top_level: true
+status: done
+---
+MUST:
+- Keep scope bounded.
+  ${tick}text
+  sample
+  ${tick}
+
+Holdout pending.
+`),
+    ]);
+
+    expect(bulletValid.counts.completed_parent_unexecuted_acceptance).toBe(0);
+    expect(bulletValid.counts.accepted_artifact_pending_prose).toBe(0);
+    expect(orderedValid.counts.completed_parent_unexecuted_acceptance).toBe(0);
+    expect(orderedValid.counts.accepted_artifact_pending_prose).toBe(0);
+    expect(bulletOneSpace.counts.completed_parent_unexecuted_acceptance).toBe(1);
+    expect(bulletOneSpace.counts.accepted_artifact_pending_prose).toBe(1);
+    expect(orderedOneSpace.counts.completed_parent_unexecuted_acceptance).toBe(1);
+    expect(orderedOneSpace.counts.accepted_artifact_pending_prose).toBe(1);
+    expect(falseClose.findings).toEqual([]);
+    expect(scopeResumes.counts.completed_parent_unexecuted_acceptance).toBe(1);
+    expect(scopeResumes.counts.accepted_artifact_pending_prose).toBe(1);
+  });
 });
