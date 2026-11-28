@@ -3815,23 +3815,40 @@ status: archived
       "PASS, 12 out of 16",
       "PASS, 75%",
       "PASS, \u00BD",
+      "PASS, <strong>12</strong> / <strong>16</strong>",
+      "PASS, <span>12</span>/<span>16</span>",
+      "PASS, 12&#47;16",
+      "PASS, 12&frasl;16",
+      "PASS, &frac12;",
+      "PASS, \u0668\u0660\u066A",
+      "PASS, 80\u2030",
+      "PASS, 75 percent",
     ];
     for (const value of refused) {
       const bodyResult = auditDoneSlice("SLICE-REFUSED", `QA RESULT: ${value}\n`);
       const fieldResult = auditReviewedStory("REFUSED", value);
+      const boundResult = auditReviewedStory("REFUSED", value, true);
       expect(bodyResult.counts.acceptance_gate_unknown).toBe(1);
       expect(fieldResult.counts.acceptance_gate_unknown).toBe(1);
       expect(fieldResult.counts.review_projection_unbound).toBe(0);
+      expect(boundResult.counts.acceptance_gate_unknown).toBeGreaterThan(0);
+      expect(boundResult.counts.review_projection_unbound).toBe(0);
+      expect(boundResult.status).toBe("fail");
     }
 
-    for (const value of ["PASS, 16/16", "PASS, 000016/016"]) {
+    for (const value of ["PASS, 16/16", "PASS, 000016/016", "PASS, 9007199254740993/9007199254740993"]) {
       expect(auditDoneSlice("SLICE-ALLOWED", `QA RESULT: ${value}\n`).counts.acceptance_gate_unknown).toBe(0);
+      const boundAllowed = auditReviewedStory("ALLOWED", value, true);
+      expect(boundAllowed.counts.acceptance_gate_unknown).toBe(0);
+      expect(boundAllowed.findings).toEqual([]);
     }
 
-    const legacyReview = auditReviewedStory("LEGACY", "PASS with notes", true);
-    expect(legacyReview.counts.acceptance_gate_unknown).toBe(0);
-    expect(legacyReview.counts.review_projection_unbound).toBe(0);
-    expect(legacyReview.findings).toEqual([]);
+    for (const prose of ["PASS with notes", "CONDITIONAL ACCEPT \u2014 follow-up recorded"]) {
+      const legacyReview = auditReviewedStory("LEGACY", prose, true);
+      expect(legacyReview.counts.acceptance_gate_unknown).toBe(0);
+      expect(legacyReview.counts.review_projection_unbound).toBe(0);
+      expect(legacyReview.findings).toEqual([]);
+    }
   });
 
   it("normative prose: list-item fence ownership requires content-column indentation and strict closing fences", () => {
@@ -3852,9 +3869,21 @@ status: archived
       "SLICE-ORDERED-OUTSIDE",
       `MUST:\n10. Keep scope bounded.\n ${tick}text\n sample\n ${tick}\n11. Holdout pending.\n`,
     );
+    const oneSpaceOpenTwoSpaceClose = auditDoneSlice(
+      "SLICE-ONE-SPACE-OPEN",
+      `MUST:\n- Keep scope bounded.\n ${tick}text\n sample\n  ${tick}\n- Holdout pending.\n`,
+    );
     const falseClose = auditDoneSlice(
       "SLICE-FALSE-CLOSE",
       `MUST:\n- Keep scope bounded.\n  ${tick}text\n  ${tick}not-a-close\n  # Status\n  Holdout pending.\n  ${tick}\n- Holdout pending.\n`,
+    );
+    const commentAfterClose = auditDoneSlice(
+      "SLICE-COMMENT-CLOSE",
+      `MUST:\n- Keep scope bounded.\n  ${tick}text\n  ${tick} <!-- literal sample -->\n  # Status\n  Holdout pending.\n  ${tick}\n- Holdout pending.\n`,
+    );
+    const htmlCommentInsideFence = auditDoneSlice(
+      "SLICE-COMMENT-IN-FENCE",
+      `MUST:\n- Keep scope bounded.\n  ${tick}text\n  <!--\n  ${tick}\n\nHoldout pending.\n`,
     );
     const scopeResumes = auditDoneSlice(
       "SLICE-RESUMES",
@@ -3865,10 +3894,11 @@ status: archived
       expect(clean.counts.completed_parent_unexecuted_acceptance).toBe(0);
       expect(clean.counts.accepted_artifact_pending_prose).toBe(0);
     }
-    for (const leaky of [bulletOneSpace, orderedOneSpace, scopeResumes]) {
+    for (const leaky of [bulletOneSpace, orderedOneSpace, oneSpaceOpenTwoSpaceClose, htmlCommentInsideFence, scopeResumes]) {
       expect(leaky.counts.completed_parent_unexecuted_acceptance).toBe(1);
       expect(leaky.counts.accepted_artifact_pending_prose).toBe(1);
     }
     expect(falseClose.findings).toEqual([]);
+    expect(commentAfterClose.findings).toEqual([]);
   });
 });

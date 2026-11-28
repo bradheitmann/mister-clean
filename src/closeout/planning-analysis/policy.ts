@@ -276,10 +276,21 @@ const NORMATIVE_SECTION_LABELS = new Set([
   "should not",
 ]);
 const ACCEPTANCE_SCORE_PATTERN = /^([A-Za-z]+(?:[\s_-]+[A-Za-z]+)*)[,;]?\s+(\d+)\/(\d+)$/;
-const SCORE_SLASH_SIGNAL = /(?:\p{Nd}[\s\p{P}+-]*[\/\u2044\u2215]|[\/\u2044\u2215][\s\p{P}+-]*\p{Nd})/u;
+const SCORE_SLASH_SIGNAL = /(?:\p{Nd}[\s\p{P}+-]*[\/\u2044\u2215\uFF0F\u29F8\u00F7]|[\/\u2044\u2215\uFF0F\u29F8\u00F7][\s\p{P}+-]*\p{Nd})/u;
 const SCORE_RATIO_PROSE_SIGNAL = /\p{Nd}+\s+(?:out\s+of|of)\s+\p{Nd}+/iu;
-const SCORE_PERCENT_SIGNAL = /\p{Nd}+\s*%/u;
+const SCORE_PERCENT_SIGNAL = /\p{Nd}+\s*(?:[%\u066A\u2030\u2031\uFE6A\uFF05]|(?:percent|pct)\b)/iu;
 const SCORE_UNICODE_FRACTION_SIGNAL = /\p{No}/u;
+const SCORE_HTML_NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  divide: "\u00F7",
+  frac12: "\u00BD",
+  frac14: "\u00BC",
+  frac34: "\u00BE",
+  frasl: "/",
+  nbsp: " ",
+  percnt: "%",
+  permil: "\u2030",
+  sol: "/",
+};
 const PARENTAGE_TARGET_HEADERS = new Set([
   "artifact", "artifact id", "artifacts", "child", "child id", "children", "epic", "epic id",
   "epics", "feature", "feature id", "features", "id", "ids", "item", "item id", "items",
@@ -438,9 +449,29 @@ function canonicalWholeNumber(digits: string): string {
   return digits.replace(/^0+(?=\d)/, "");
 }
 
+function normalizeScoreProbe(value: string): string {
+  const withoutTags = value.replace(/<\/?[A-Za-z][A-Za-z0-9:-]*(?:\s+[^<>]*)?\/?>/g, "");
+  return withoutTags
+    .replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (entity, hex: string | undefined, dec: string | undefined) => {
+      const codePoint = hex ? Number.parseInt(hex, 16) : Number.parseInt(dec ?? "", 10);
+      if (
+        !Number.isInteger(codePoint)
+        || codePoint < 0x09
+        || codePoint > 0x10ffff
+        || (codePoint >= 0xd800 && codePoint <= 0xdfff)
+      ) {
+        return entity;
+      }
+      return String.fromCodePoint(codePoint);
+    })
+    .replace(/&([a-z0-9]+);/gi, (entity, name: string) => SCORE_HTML_NAMED_ENTITIES[name.toLowerCase()] ?? entity);
+}
+
 function hasScoreSignal(value: string): boolean {
   if (SCORE_UNICODE_FRACTION_SIGNAL.test(value)) return true;
-  const normalized = value.normalize("NFKC").replace(/[*_`~]/g, "");
+  const decoded = normalizeScoreProbe(value);
+  if (SCORE_UNICODE_FRACTION_SIGNAL.test(decoded)) return true;
+  const normalized = decoded.normalize("NFKC").replace(/[*_`~]/g, "");
   return SCORE_SLASH_SIGNAL.test(normalized)
     || SCORE_RATIO_PROSE_SIGNAL.test(normalized)
     || SCORE_PERCENT_SIGNAL.test(normalized);
@@ -1575,9 +1606,9 @@ function scanBody(content: string): ScannedBodyLine[] {
     return visible;
   };
   for (let index = start; index < lines.length; index += 1) {
-    const text = visibleText(lines[index] ?? "");
+    const raw = lines[index] ?? "";
     if (fence) {
-      const closingIndent = closingFenceIndent(text, fence);
+      const closingIndent = closingFenceIndent(raw, fence);
       if (closingIndent !== undefined) {
         if (normativeLabel.state === "in_list" && closingIndent < normativeLabel.column) {
           normativeLabel = { state: "none" };
@@ -1587,17 +1618,20 @@ function scanBody(content: string): ScannedBodyLine[] {
       scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
       continue;
     }
-    if (inHtmlComment) {
-      scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
-      continue;
+    if (!inHtmlComment) {
+      const openedFence = parseOpeningFence(
+        raw,
+        normativeLabel.state === "in_list" ? normativeLabel.column : undefined,
+      );
+      if (openedFence) {
+        if (!openedFence.preservesList) normativeLabel = { state: "none" };
+        fence = openedFence;
+        scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
+        continue;
+      }
     }
-    const openedFence = parseOpeningFence(
-      text,
-      normativeLabel.state === "in_list" ? normativeLabel.column : undefined,
-    );
-    if (openedFence) {
-      if (!openedFence.preservesList) normativeLabel = { state: "none" };
-      fence = openedFence;
+    const text = visibleText(raw);
+    if (inHtmlComment) {
       scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
       continue;
     }

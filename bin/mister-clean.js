@@ -11285,10 +11285,21 @@ var NORMATIVE_SECTION_LABELS = /* @__PURE__ */ new Set([
   "should not"
 ]);
 var ACCEPTANCE_SCORE_PATTERN = /^([A-Za-z]+(?:[\s_-]+[A-Za-z]+)*)[,;]?\s+(\d+)\/(\d+)$/;
-var SCORE_SLASH_SIGNAL = /(?:\p{Nd}[\s\p{P}+-]*[\/\u2044\u2215]|[\/\u2044\u2215][\s\p{P}+-]*\p{Nd})/u;
+var SCORE_SLASH_SIGNAL = /(?:\p{Nd}[\s\p{P}+-]*[\/\u2044\u2215\uFF0F\u29F8\u00F7]|[\/\u2044\u2215\uFF0F\u29F8\u00F7][\s\p{P}+-]*\p{Nd})/u;
 var SCORE_RATIO_PROSE_SIGNAL = /\p{Nd}+\s+(?:out\s+of|of)\s+\p{Nd}+/iu;
-var SCORE_PERCENT_SIGNAL = /\p{Nd}+\s*%/u;
+var SCORE_PERCENT_SIGNAL = /\p{Nd}+\s*(?:[%\u066A\u2030\u2031\uFE6A\uFF05]|(?:percent|pct)\b)/iu;
 var SCORE_UNICODE_FRACTION_SIGNAL = /\p{No}/u;
+var SCORE_HTML_NAMED_ENTITIES = {
+  divide: "\xF7",
+  frac12: "\xBD",
+  frac14: "\xBC",
+  frac34: "\xBE",
+  frasl: "/",
+  nbsp: " ",
+  percnt: "%",
+  permil: "\u2030",
+  sol: "/"
+};
 var PARENTAGE_TARGET_HEADERS = /* @__PURE__ */ new Set([
   "artifact",
   "artifact id",
@@ -11532,9 +11543,21 @@ function acceptanceToken(token) {
 function canonicalWholeNumber(digits) {
   return digits.replace(/^0+(?=\d)/, "");
 }
+function normalizeScoreProbe(value) {
+  const withoutTags = value.replace(/<\/?[A-Za-z][A-Za-z0-9:-]*(?:\s+[^<>]*)?\/?>/g, "");
+  return withoutTags.replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (entity, hex, dec) => {
+    const codePoint = hex ? Number.parseInt(hex, 16) : Number.parseInt(dec ?? "", 10);
+    if (!Number.isInteger(codePoint) || codePoint < 9 || codePoint > 1114111 || codePoint >= 55296 && codePoint <= 57343) {
+      return entity;
+    }
+    return String.fromCodePoint(codePoint);
+  }).replace(/&([a-z0-9]+);/gi, (entity, name) => SCORE_HTML_NAMED_ENTITIES[name.toLowerCase()] ?? entity);
+}
 function hasScoreSignal(value) {
   if (SCORE_UNICODE_FRACTION_SIGNAL.test(value)) return true;
-  const normalized = value.normalize("NFKC").replace(/[*_`~]/g, "");
+  const decoded = normalizeScoreProbe(value);
+  if (SCORE_UNICODE_FRACTION_SIGNAL.test(decoded)) return true;
+  const normalized = decoded.normalize("NFKC").replace(/[*_`~]/g, "");
   return SCORE_SLASH_SIGNAL.test(normalized) || SCORE_RATIO_PROSE_SIGNAL.test(normalized) || SCORE_PERCENT_SIGNAL.test(normalized);
 }
 function parseAcceptance(value) {
@@ -12539,9 +12562,9 @@ function scanBody(content) {
     return visible;
   };
   for (let index = start; index < lines2.length; index += 1) {
-    const text3 = visibleText(lines2[index] ?? "");
+    const raw = lines2[index] ?? "";
     if (fence) {
-      const closingIndent = closingFenceIndent(text3, fence);
+      const closingIndent = closingFenceIndent(raw, fence);
       if (closingIndent !== void 0) {
         if (normativeLabel.state === "in_list" && closingIndent < normativeLabel.column) {
           normativeLabel = { state: "none" };
@@ -12551,17 +12574,20 @@ function scanBody(content) {
       scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
       continue;
     }
-    if (inHtmlComment) {
-      scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
-      continue;
+    if (!inHtmlComment) {
+      const openedFence = parseOpeningFence(
+        raw,
+        normativeLabel.state === "in_list" ? normativeLabel.column : void 0
+      );
+      if (openedFence) {
+        if (!openedFence.preservesList) normativeLabel = { state: "none" };
+        fence = openedFence;
+        scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
+        continue;
+      }
     }
-    const openedFence = parseOpeningFence(
-      text3,
-      normativeLabel.state === "in_list" ? normativeLabel.column : void 0
-    );
-    if (openedFence) {
-      if (!openedFence.preservesList) normativeLabel = { state: "none" };
-      fence = openedFence;
+    const text3 = visibleText(raw);
+    if (inHtmlComment) {
       scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
       continue;
     }
