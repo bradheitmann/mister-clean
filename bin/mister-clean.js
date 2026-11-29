@@ -11317,6 +11317,84 @@ var DECISIVE_ACCEPTANCE_FIELDS = [
   "verdict"
 ];
 var HISTORICAL_HEADINGS = /\b(archive|archived|changelog|historical|history|prior|previous|superseded)\b/i;
+var NORMATIVE_SECTION_LABELS = /* @__PURE__ */ new Set([
+  "constraints",
+  "instructions",
+  "may",
+  "must",
+  "must not",
+  "rules",
+  "should",
+  "should not"
+]);
+var ACCEPTANCE_SCORE_PATTERN = /^([A-Za-z]+(?:[\s_-]+[A-Za-z]+)*)[,;]?\s+(\d+)\/(\d+)$/;
+var SCORE_SLASH_SIGNAL = /(?:\p{Nd}[\s\p{P}+-]*[\/\u2044\u2215\uFF0F\u29F8\u00F7]|[\/\u2044\u2215\uFF0F\u29F8\u00F7][\s\p{P}+-]*\p{Nd})/u;
+var SCORE_RATIO_PROSE_SIGNAL = /\p{Nd}+\s+(?:out\s+of|of)\s+\p{Nd}+/iu;
+var SCORE_PERCENT_SIGNAL = /\p{Nd}+\s*(?:[%\u066A\u2030\u2031\uFE6A\uFF05]|(?:percent|pct)\b)/iu;
+var SCORE_UNICODE_FRACTION_SIGNAL = /\p{No}/u;
+var SCORE_FORMAT_INVISIBLE = /\p{Cf}|\u034F|\u180E/gu;
+var SCORE_MARKDOWN_ESCAPE = /\\(?=[\\`*_{}[\]()#+\-.!%/:])/g;
+var SCORE_HTML_NAMED_ENTITIES = /* @__PURE__ */ new Map([
+  ["frac12", "\xBD"],
+  ["half", "\xBD"],
+  ["frac13", "\u2153"],
+  ["frac14", "\xBC"],
+  ["frac15", "\u2155"],
+  ["frac16", "\u2159"],
+  ["frac18", "\u215B"],
+  ["frac23", "\u2154"],
+  ["frac25", "\u2156"],
+  ["frac34", "\xBE"],
+  ["frac35", "\u2157"],
+  ["frac38", "\u215C"],
+  ["frac45", "\u2158"],
+  ["frac56", "\u215A"],
+  ["frac58", "\u215D"],
+  ["frac78", "\u215E"],
+  ["sup1", "\xB9"],
+  ["sup2", "\xB2"],
+  ["sup3", "\xB3"],
+  ["sol", "/"],
+  ["frasl", "\u2044"],
+  ["divide", "\xF7"],
+  ["div", "\xF7"],
+  ["percnt", "%"],
+  ["permil", "\u2030"],
+  ["pertenk", "\u2031"],
+  ["ThinSpace", "\u2009"],
+  ["thinsp", "\u2009"],
+  ["VeryThinSpace", "\u200A"],
+  ["hairsp", "\u200A"],
+  ["MediumSpace", "\u205F"],
+  ["ThickSpace", "\u205F\u200A"],
+  ["ZeroWidthSpace", "\u200B"],
+  ["NegativeThinSpace", "\u200B"],
+  ["NegativeVeryThinSpace", "\u200B"],
+  ["NegativeMediumSpace", "\u200B"],
+  ["NegativeThickSpace", "\u200B"],
+  ["NonBreakingSpace", "\xA0"],
+  ["nbsp", "\xA0"],
+  ["NoBreak", "\u2060"],
+  ["ensp", "\u2002"],
+  ["emsp", "\u2003"],
+  ["emsp13", "\u2004"],
+  ["emsp14", "\u2005"],
+  ["numsp", "\u2007"],
+  ["puncsp", "\u2008"],
+  ["Tab", "	"],
+  ["NewLine", "\n"],
+  ["shy", "\xAD"],
+  ["zwj", "\u200D"],
+  ["zwnj", "\u200C"],
+  ["lrm", "\u200E"],
+  ["rlm", "\u200F"],
+  ["ApplyFunction", "\u2061"],
+  ["af", "\u2061"],
+  ["InvisibleTimes", "\u2062"],
+  ["it", "\u2062"],
+  ["InvisibleComma", "\u2063"],
+  ["ic", "\u2063"]
+]);
 var PARENTAGE_TARGET_HEADERS = /* @__PURE__ */ new Set([
   "artifact",
   "artifact id",
@@ -11549,9 +11627,7 @@ function lifecycle(value) {
   if (ARCHIVED.has(token)) return "archived";
   return "unknown";
 }
-function acceptance(value) {
-  if (!value) return "unknown";
-  const token = normalize(value);
+function acceptanceToken(token) {
   if (FAILED.has(token)) return "failed";
   if (PARTIAL.has(token)) return "partial";
   if (UNRUN.has(token)) return "unrun";
@@ -11559,14 +11635,62 @@ function acceptance(value) {
   if (PASSED.has(token)) return "passed";
   return "unknown";
 }
+function canonicalWholeNumber(digits) {
+  return digits.replace(/^0+(?=\d)/, "");
+}
+function normalizeScoreProbe(withoutClosedComments) {
+  const withoutTags = withoutClosedComments.replace(/<\/?[A-Za-z][A-Za-z0-9:-]*(?:\s+[^<>]*)?\/?>/g, "");
+  return withoutTags.replace(/&#(?:x([0-9a-f]+)|(\d+));/gi, (entity, hex, dec) => {
+    const codePoint = hex ? Number.parseInt(hex, 16) : Number.parseInt(dec ?? "", 10);
+    if (!Number.isInteger(codePoint) || codePoint < 9 || codePoint > 1114111 || codePoint >= 55296 && codePoint <= 57343) {
+      return entity;
+    }
+    return String.fromCodePoint(codePoint);
+  }).replace(/&([A-Za-z0-9]+);/g, (entity, name) => SCORE_HTML_NAMED_ENTITIES.get(name) ?? SCORE_HTML_NAMED_ENTITIES.get(name.toLowerCase()) ?? entity);
+}
+function hasScoreSignal(value) {
+  if (SCORE_UNICODE_FRACTION_SIGNAL.test(value)) return true;
+  const withoutClosedComments = value.replace(/<!--[\s\S]*?-->/g, "");
+  if (withoutClosedComments.includes("<!--")) return true;
+  const decoded = normalizeScoreProbe(withoutClosedComments);
+  if (SCORE_UNICODE_FRACTION_SIGNAL.test(decoded)) return true;
+  const normalized = decoded.replace(SCORE_FORMAT_INVISIBLE, "").normalize("NFKC").replace(SCORE_FORMAT_INVISIBLE, "").replace(SCORE_MARKDOWN_ESCAPE, "").replace(/[*_`~]/g, "");
+  return SCORE_SLASH_SIGNAL.test(normalized) || SCORE_RATIO_PROSE_SIGNAL.test(normalized) || SCORE_PERCENT_SIGNAL.test(normalized);
+}
+function parseAcceptance(value) {
+  if (!value) return { kind: "unknown", state: "unknown" };
+  const trimmed = value.trim();
+  if (!trimmed) return { kind: "unknown", state: "unknown" };
+  const direct = acceptanceToken(normalize(trimmed));
+  if (direct !== "unknown") return { kind: "exact", state: direct };
+  const scored = ACCEPTANCE_SCORE_PATTERN.exec(trimmed);
+  if (scored?.[1] && scored[2] && scored[3]) {
+    const numerator = canonicalWholeNumber(scored[2]);
+    const denominator = canonicalWholeNumber(scored[3]);
+    if (denominator === "0" || numerator !== denominator) {
+      return { kind: "refused_score", state: "unknown" };
+    }
+    const state = acceptanceToken(normalize(scored[1]));
+    return state === "unknown" ? { kind: "refused_score", state: "unknown" } : { kind: "full_score", state };
+  }
+  if (hasScoreSignal(trimmed)) return { kind: "refused_score", state: "unknown" };
+  const token = normalize(trimmed);
+  if (/^(?:conditional accept|accept|accepted|approve|approved|pass|passed)\b/.test(token)) {
+    return { kind: "legacy_review_prose", state: "passed" };
+  }
+  if (/^(?:reject|rejected|fail|failed)\b/.test(token)) return { kind: "legacy_review_prose", state: "failed" };
+  return { kind: "unknown", state: "unknown" };
+}
+function acceptance(value) {
+  const parsed = parseAcceptance(value);
+  return parsed.kind === "exact" || parsed.kind === "full_score" ? parsed.state : "unknown";
+}
 function acceptanceForArtifact(value, artifactType2, kind = artifactType2) {
-  const exact2 = acceptance(value);
-  if (exact2 !== "unknown") return exact2;
-  if (artifactType2 !== "review" && kind !== "review") return "unknown";
-  const token = normalize(value ?? "");
-  if (/^conditional accept\b/.test(token)) return "passed";
-  if (/^(?:accept|accepted|approve|approved|pass|passed)\b/.test(token)) return "passed";
-  if (/^(?:reject|rejected|fail|failed)\b/.test(token)) return "failed";
+  const parsed = parseAcceptance(value);
+  if (parsed.kind === "exact" || parsed.kind === "full_score") return parsed.state;
+  if (parsed.kind === "legacy_review_prose" && (artifactType2 === "review" || kind === "review")) {
+    return parsed.state;
+  }
   return "unknown";
 }
 function findingState(value) {
@@ -11709,7 +11833,7 @@ function ownershipClaimErrors(artifact) {
 function pendingAcceptanceRefs(artifact) {
   const refs = [];
   for (const line of scanBody(artifact.content)) {
-    if (line.historical) continue;
+    if (line.section !== "current") continue;
     if (/\b(?:awaiting|pending)\s+(?:acceptance|holdout|qa|review)\b|\b(?:acceptance|holdout|qa|review)\s+(?:not run|pending|unexecuted)\b/iu.test(line.text)) {
       refs.push(`${artifact.path}#line-${line.lineNumber}`);
     }
@@ -12461,15 +12585,68 @@ function separatorRow(cells) {
 function stateLikeHeader(value) {
   return STATE_HEADER_WORDS.has(normalize(value).split(" ").at(-1) ?? "");
 }
+function columnWidth(text3, startColumn = 0) {
+  let column = startColumn;
+  for (const character of text3) {
+    column += character === "	" ? 4 - column % 4 : 1;
+  }
+  return column;
+}
+function normativeSectionLabel(text3) {
+  return text3.replace(/[*_~`]/g, "").trim().replace(/:+$/, "").trim().replace(/\s+/g, " ").toLocaleLowerCase("und");
+}
+function isNormativeLabelLine(text3) {
+  const stripped = text3.trim().replace(/[*_~`]/g, "").trim();
+  return stripped.endsWith(":") && NORMATIVE_SECTION_LABELS.has(normativeSectionLabel(stripped));
+}
+function listItemContentColumn(text3) {
+  const match = /^([ \t]*(?:[-*+]|\d+[.)]))([ \t]+)(?=\S)/.exec(text3);
+  if (!match?.[1] || !match[2]) return void 0;
+  const markerEnd = columnWidth(match[1]);
+  const afterSpaces = columnWidth(match[2], markerEnd);
+  return afterSpaces - markerEnd > 4 ? markerEnd + 1 : afterSpaces;
+}
+function parseOpeningFence(text3, itemColumn) {
+  const match = /^([ \t]*)(`{3,}|~{3,})(.*)$/.exec(text3);
+  if (!match?.[2]) return void 0;
+  const indent = columnWidth(match[1] ?? "");
+  const marker = match[2];
+  const character = marker[0] ?? "";
+  if (character === "`" && (match[3] ?? "").includes("`")) return void 0;
+  const preservesList = itemColumn !== void 0 && indent >= itemColumn;
+  const containerColumn = preservesList ? itemColumn : 0;
+  if (indent > containerColumn + 3) return void 0;
+  return { character, containerColumn, length: marker.length, preservesList };
+}
+function closingFenceIndent(text3, fence) {
+  const match = /^([ \t]*)(`{3,}|~{3,})[ \t]*$/.exec(text3);
+  if (!match?.[2]) return void 0;
+  const indent = columnWidth(match[1] ?? "");
+  const maxIndent = fence.containerColumn + 3;
+  const marker = match[2];
+  if (indent > maxIndent || marker[0] !== fence.character || marker.length < fence.length) {
+    return void 0;
+  }
+  return indent;
+}
 function scanBody(content) {
   const range = frontmatterRange(content);
   const lines2 = range?.lines ?? content.split(/\r?\n/);
   const start = range ? range.end + 1 : 0;
   const scanned = [];
-  let historicalLevel;
+  const sectionStack = [];
+  let normativeLabel = { state: "none" };
   let fence;
   let inHtmlComment = false;
-  const visibleText = (raw) => {
+  let lastCommentCloseLine = -1;
+  for (let index = lines2.length - 1; index >= start; index -= 1) {
+    if ((lines2[index] ?? "").includes("-->")) {
+      lastCommentCloseLine = index;
+      break;
+    }
+  }
+  const activeHeadingSection = () => sectionStack.at(-1)?.section ?? "current";
+  const visibleText = (raw, lineIndex) => {
     let remaining = raw;
     let visible = "";
     while (remaining.length > 0) {
@@ -12482,35 +12659,102 @@ function scanBody(content) {
       }
       const startComment = remaining.indexOf("<!--");
       if (startComment < 0) return visible + remaining;
-      visible += remaining.slice(0, startComment);
-      remaining = remaining.slice(startComment + 4);
-      inHtmlComment = true;
+      const before = remaining.slice(0, startComment);
+      const after = remaining.slice(startComment + 4);
+      const closeOnLine = after.indexOf("-->");
+      if (closeOnLine >= 0) {
+        visible += before;
+        remaining = after.slice(closeOnLine + 3);
+        continue;
+      }
+      if (lineIndex < lastCommentCloseLine) {
+        visible += before;
+        inHtmlComment = true;
+        return visible;
+      }
+      if (!/\S/.test(visible + before) && /^\s{0,3}<!--/.test(raw)) {
+        inHtmlComment = true;
+        return "";
+      }
+      return visible + remaining;
     }
     return visible;
   };
   for (let index = start; index < lines2.length; index += 1) {
-    const text3 = visibleText(lines2[index] ?? "");
-    const fenceMarker = /^\s{0,3}(`{3,}|~{3,})/.exec(text3)?.[1];
-    if (fenceMarker) {
-      const character = fenceMarker[0] ?? "";
-      if (!fence) fence = { character, length: fenceMarker.length };
-      else if (character === fence.character && fenceMarker.length >= fence.length) fence = void 0;
-      scanned.push({ historical: true, lineNumber: index + 1, text: "" });
-      continue;
+    const raw = lines2[index] ?? "";
+    if (fence) {
+      const closingIndent = closingFenceIndent(raw, fence);
+      if (closingIndent !== void 0) {
+        if (normativeLabel.state === "in_list" && closingIndent < normativeLabel.column) {
+          normativeLabel = { state: "none" };
+        }
+        fence = void 0;
+        scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
+        continue;
+      }
+      if (fence.preservesList && /\S/.test(raw) && columnWidth(/^[ \t]*/.exec(raw)?.[0] ?? "") < fence.containerColumn) {
+        fence = void 0;
+      } else {
+        scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
+        continue;
+      }
     }
-    if (fence || inHtmlComment) {
-      scanned.push({ historical: true, lineNumber: index + 1, text: "" });
+    if (!inHtmlComment) {
+      const openedFence = parseOpeningFence(
+        raw,
+        normativeLabel.state === "in_list" ? normativeLabel.column : void 0
+      );
+      if (openedFence) {
+        if (!openedFence.preservesList) normativeLabel = { state: "none" };
+        fence = openedFence;
+        scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
+        continue;
+      }
+    }
+    const text3 = visibleText(raw, index);
+    if (inHtmlComment && !/\S/.test(text3)) {
+      scanned.push({ lineNumber: index + 1, section: "historical", text: "" });
       continue;
     }
     const heading = /^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/.exec(text3);
     if (heading) {
+      normativeLabel = { state: "none" };
       const level = (heading[1] ?? "").length;
-      if (historicalLevel !== void 0 && level <= historicalLevel) historicalLevel = void 0;
-      if (historicalLevel === void 0 && HISTORICAL_HEADINGS.test(heading[2] ?? "")) {
-        historicalLevel = level;
+      while ((sectionStack.at(-1)?.level ?? 0) >= level) {
+        sectionStack.pop();
       }
+      if (HISTORICAL_HEADINGS.test(heading[2] ?? "")) {
+        sectionStack.push({ level, section: "historical" });
+      } else if (activeHeadingSection() !== "historical" && NORMATIVE_SECTION_LABELS.has(normativeSectionLabel(heading[2] ?? ""))) {
+        sectionStack.push({ level, section: "normative" });
+      }
+      scanned.push({ lineNumber: index + 1, section: activeHeadingSection(), text: text3 });
+      continue;
     }
-    scanned.push({ historical: historicalLevel !== void 0, lineNumber: index + 1, text: text3 });
+    const headingSection = activeHeadingSection();
+    if (headingSection !== "current") {
+      scanned.push({ lineNumber: index + 1, section: headingSection, text: text3 });
+      continue;
+    }
+    if (isNormativeLabelLine(text3)) {
+      normativeLabel = { state: "awaiting_item" };
+      scanned.push({ lineNumber: index + 1, section: "normative", text: text3 });
+      continue;
+    }
+    if (normativeLabel.state !== "none") {
+      const nextItemColumn = listItemContentColumn(text3);
+      if (nextItemColumn !== void 0) {
+        normativeLabel = { state: "in_list", column: nextItemColumn };
+        scanned.push({ lineNumber: index + 1, section: "normative", text: text3 });
+        continue;
+      }
+      if (normativeLabel.state === "in_list" && /\S/.test(text3) && columnWidth(/^[ \t]*/.exec(text3)?.[0] ?? "") >= normativeLabel.column) {
+        scanned.push({ lineNumber: index + 1, section: "normative", text: text3 });
+        continue;
+      }
+      normativeLabel = { state: "none" };
+    }
+    scanned.push({ lineNumber: index + 1, section: "current", text: text3 });
   }
   return scanned;
 }
@@ -12520,7 +12764,7 @@ function tableChildren(lines2, path, role, targetHeaders, nonRelationshipHeaders
   for (let index = 0; index + 1 < lines2.length; index += 1) {
     const header = lines2[index];
     const separator = lines2[index + 1];
-    if (!header || !separator || header.historical || separator.historical) continue;
+    if (!header || !separator || header.section === "historical" || separator.section === "historical") continue;
     const headerLine = header.text;
     const separatorLine = separator.text;
     if (!headerLine.includes("|") || !separatorLine.includes("|")) continue;
@@ -12570,7 +12814,7 @@ function tableChildren(lines2, path, role, targetHeaders, nonRelationshipHeaders
       });
     }
     let row = index + (hasSeparator ? 2 : 1);
-    while (row < lines2.length && !lines2[row]?.historical && (lines2[row]?.text ?? "").includes("|")) {
+    while (row < lines2.length && lines2[row]?.section !== "historical" && (lines2[row]?.text ?? "").includes("|")) {
       const bodyLine = lines2[row];
       const cells = splitTableRow(bodyLine?.text ?? "");
       const rawIdCell = cells[childIndex] ?? "";
@@ -12703,7 +12947,7 @@ function structuredChildren(metadata, path, parentKeys) {
 function bodyProjection(lines2) {
   const values = [];
   for (const line of lines2) {
-    if (line.historical) continue;
+    if (line.section !== "current") continue;
     const match = /^\s*(?:>\s*)*(?:#{1,6}\s*)?(?:[-*]\s*)?(?:\*\*)?(?:(?:current|implementation)[_ -]+)?(?:lifecycle|phase|stage|state|status)(?:\*\*)?\s*:\s*(.+?)\s*$/i.exec(line.text);
     if (match?.[1] && lifecycle(match[1]) !== "unknown") values.push(match[1]);
   }
@@ -12716,7 +12960,7 @@ function bodyAcceptanceObservations(lines2, path) {
   const label = new RegExp(`^${kindPattern}(?:\\s+${fieldPattern})?\\s*:\\s*(.+?)\\s*$`, "i");
   const acceptanceKind = (value) => ACCEPTANCE_KINDS.find((kind) => new RegExp(`\\b${kind}\\b`, "i").test(value));
   for (const line of lines2) {
-    if (line.historical) continue;
+    if (line.section !== "current") continue;
     const visible = line.text.replace(/^\s*(?:>\s*)*/, "").replace(/^\s*#{1,6}\s*/, "").replace(/^\s*[-*+]\s*/, "");
     const plain = visible.replace(/\*\*|__|`/g, "").trim();
     const labelled = label.exec(plain);
@@ -12750,7 +12994,7 @@ function bodyAcceptanceObservations(lines2, path) {
 function unfinishedCompletionMarkers(lines2, path) {
   const refs = [];
   for (const line of lines2) {
-    if (line.historical) continue;
+    if (line.section === "historical") continue;
     const visible = line.text.replace(/^\s*(?:>\s*)*/, "").replace(/^\s*[-*+]\s*/, "");
     if (/^\[\s\]\s+\S/.test(visible)) refs.push(`${path}#line-${line.lineNumber}`);
   }

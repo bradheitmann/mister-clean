@@ -3808,4 +3808,186 @@ describe("planning vocabulary", () => {
       detail: 'declared lifecycle "RETIRD" is outside the recognized vocabulary',
     }));
   });
+
+  const auditDoneSlice = (id: string, body: string) =>
+    auditPlanningArtifacts([
+      source(`planning/done/${id}.md`, `---\nartifact_type: slice\nslice_id: ${id}\ntop_level: true\nstatus: done\n---\n${body}`),
+    ]);
+
+  const auditReviewedStory = (id: string, reviewStatus: string, reviewVerdict?: string) =>
+    auditPlanningArtifacts([
+      source(`planning/done/STORY-${id}.md`, `---\nartifact_type: story\nstory_id: STORY-${id}\ntop_level: true\nstatus: done\nstory_review_status: ${JSON.stringify(reviewStatus)}\n---\n`),
+      ...(reviewVerdict === undefined
+        ? []
+        : [source(`planning/done/REVIEW-${id}.md`, `---\nartifact_type: review\nreview_id: REVIEW-${id}\nstory_id: STORY-${id}\nstatus: done\nverdict: ${JSON.stringify(reviewVerdict)}\n---\n`)]),
+    ]);
+
+  const relatedFor = (result: ReturnType<typeof auditDoneSlice>, code: string) =>
+    result.findings.find((item) => item.code === code)?.related;
+
+  it("normative prose: lines in a normative section carry no state", () => {
+    const pending = "- Never ship with pending holdout evidence.\n- Never claim done while pending fresh QA PASS.\n";
+    for (const [id, header] of [["SLICE-LABEL", "MUST:"], ["SLICE-CONSTRAINTS", "## Constraints"]] as const) {
+      const clean = auditDoneSlice(id, `${header}\n${pending}- Status: Active\n`);
+      expect(clean.counts.completed_parent_unexecuted_acceptance).toBe(0);
+      expect(clean.counts.accepted_artifact_pending_prose).toBe(0);
+      expect(clean.counts.body_projection_conflict).toBe(0);
+    }
+    const twinStatus = auditDoneSlice("SLICE-STATUS", `## Status\n${pending}`);
+    expect(twinStatus.counts.completed_parent_unexecuted_acceptance).toBe(1);
+    expect(twinStatus.counts.accepted_artifact_pending_prose).toBe(1);
+  });
+
+  it("normative prose: a normative section ends where the documented rule says", () => {
+    const afterBlank = auditDoneSlice("SLICE-BLANK", "MUST:\n- Keep scope bounded.\n\nHoldout pending.\n");
+    const rulesThenStatus = auditDoneSlice("SLICE-RULES", "## Rules\n- Keep pending review notes out of release status.\n\n## Status\nPending review.\n");
+    const nestedInHistorical = auditDoneSlice("SLICE-HIST", "## Historical\n### Constraints\n- [ ] Old historical checklist item.\n- Pending holdout in historical notes.\n");
+
+    expect(afterBlank.counts.completed_parent_unexecuted_acceptance).toBe(1);
+    expect(relatedFor(afterBlank, "completed_parent_unexecuted_acceptance")).toContain("planning/done/SLICE-BLANK.md#line-10");
+    expect(rulesThenStatus.counts.completed_parent_unexecuted_acceptance).toBe(1);
+    expect(rulesThenStatus.counts.accepted_artifact_pending_prose).toBe(1);
+    expect(relatedFor(rulesThenStatus, "accepted_artifact_pending_prose")).toEqual(["planning/done/SLICE-RULES.md#line-11"]);
+    expect(nestedInHistorical.findings).toEqual([]);
+  });
+
+  it("normative prose: a verdict with a full score is that verdict", () => {
+    for (const value of ["PASS, 16/16", "PASS; 4/4", "PASS, 000016/016"]) {
+      const bodyResult = auditDoneSlice("SLICE-SCORE", `QA RESULT: ${value}\n`);
+      const reviewResult = auditReviewedStory("SCORE", value, value);
+      expect(bodyResult.counts.acceptance_gate_unknown).toBe(0);
+      expect(bodyResult.counts.completed_parent_unexecuted_acceptance).toBe(0);
+      expect(reviewResult.counts.acceptance_gate_unknown).toBe(0);
+      expect(reviewResult.counts.completed_parent_unexecuted_acceptance).toBe(0);
+      expect(reviewResult.counts.review_projection_unbound).toBe(0);
+    }
+
+    const failScored = auditDoneSlice("SLICE-FAIL-SCORE", "QA RESULT: FAIL, 16/16\n");
+    const failPlain = auditDoneSlice("SLICE-FAIL-PLAIN", "QA RESULT: FAIL\n");
+    expect(failScored.findings.map((item) => item.code)).toEqual(failPlain.findings.map((item) => item.code));
+    expect(failScored.counts.acceptance_gate_unknown).toBe(0);
+  });
+
+  it("normative prose: any other score or trailing text stays unknown", () => {
+    for (const value of [
+      "PASS, 12/16",
+      "PASS, 0/0",
+      "PASS, 16/16 pending",
+      "PASS, 9007199254740992/9007199254740993",
+    ]) {
+      expect(auditDoneSlice("SLICE-PARTIAL", `QA RESULT: ${value}\n`).counts.acceptance_gate_unknown).toBe(1);
+    }
+  });
+
+  it("normative prose: formatted and unicode score-shaped inputs never fall back to legacy review pass", () => {
+    const refused = [
+      "PASS (12/16)",
+      "PASS, -12/16",
+      "PASS, 12 / 16",
+      "PASS, **12** / **16**",
+      "PASS, `12` / `16`",
+      "PASS, 12\u204416",
+      "PASS, 12\u221516",
+      "PASS, \uFF11\uFF12/\uFF11\uFF16",
+      "PASS, 12 out of 16",
+      "PASS, 75%",
+      "PASS, \u00BD",
+      "PASS, <strong>12</strong> / <strong>16</strong>",
+      "PASS, <span>12</span>/<span>16</span>",
+      "PASS, 12&#47;16",
+      "PASS, 12&frasl;16",
+      "PASS, &frac12;",
+      "PASS, &frac13;",
+      "PASS, &sup3;&frasl;4",
+      "PASS, 75&ThinSpace;&percnt;",
+      "PASS, 12\u200B/\u200B16",
+      "PASS, 12&#x200b;/&#x200b;16",
+      "PASS, 12<!--score-->/<!--maximum-->16",
+      "PASS, 12<!--unclosed",
+      "PASS, 12/16<!--unclosed",
+      "PASS, 75\\%",
+      "PASS, 12\\/16",
+      "PASS, \u0668\u0660\u066A",
+      "PASS, 80\u2030",
+      "PASS, 75 percent",
+    ];
+    for (const value of refused) {
+      const bodyResult = auditDoneSlice("SLICE-REFUSED", `QA RESULT: ${value}\n`);
+      const fieldResult = auditReviewedStory("REFUSED", value);
+      const boundResult = auditReviewedStory("REFUSED", value, value);
+      expect(bodyResult.counts.acceptance_gate_unknown).toBe(1);
+      expect(fieldResult.counts.acceptance_gate_unknown).toBe(1);
+      expect(fieldResult.counts.review_projection_unbound).toBe(0);
+      expect(boundResult.counts.acceptance_gate_unknown).toBeGreaterThan(0);
+      expect(boundResult.counts.review_projection_unbound).toBe(0);
+      expect(boundResult.status).toBe("fail");
+    }
+
+    for (const [id, storyStatus, verdict] of [
+      ["UNCLOSED-A", "PASS, 12<!--unclosed", "PASS"],
+      ["UNCLOSED-B", "PASS", "PASS, 12<!--unclosed"],
+    ] as const) {
+      const boundOneSide = auditReviewedStory(id, storyStatus, verdict);
+      expect(boundOneSide.counts.acceptance_gate_unknown).toBeGreaterThan(0);
+      expect(boundOneSide.status).toBe("fail");
+    }
+
+    expect(auditDoneSlice("SLICE-MULTILINE-COMMENT", "QA RESULT: PASS, 12/16<!-- start\nnote\n-->\n").counts.acceptance_gate_unknown).toBe(1);
+
+    for (const value of ["PASS, 16/16", "PASS, 000016/016", "PASS, 9007199254740993/9007199254740993"]) {
+      expect(auditDoneSlice("SLICE-ALLOWED", `QA RESULT: ${value}\n`).counts.acceptance_gate_unknown).toBe(0);
+      const boundAllowed = auditReviewedStory("ALLOWED", value, value);
+      expect(boundAllowed.counts.acceptance_gate_unknown).toBe(0);
+      expect(boundAllowed.findings).toEqual([]);
+    }
+
+    for (const prose of ["PASS with notes", "CONDITIONAL ACCEPT \u2014 follow-up recorded"]) {
+      const legacyReview = auditReviewedStory("LEGACY", prose, prose);
+      expect(legacyReview.counts.acceptance_gate_unknown).toBe(0);
+      expect(legacyReview.counts.review_projection_unbound).toBe(0);
+      expect(legacyReview.findings).toEqual([]);
+    }
+  });
+
+  it("normative prose: list-item fence ownership requires content-column indentation and strict closing fences", () => {
+    const tick = "```";
+    const bullet = "MUST:\n- Keep scope bounded.\n";
+    const ordered = "MUST:\n10. Keep scope bounded.\n";
+
+    for (const [id, body] of [
+      ["SLICE-BULLET-VALID", `${bullet}  ${tick}text\n  sample\n  ${tick}\n- Holdout pending.\n`],
+      ["SLICE-BULLET-FOUR-VALID", `${bullet}    ${tick}text\n    sample\n    ${tick}\n- Holdout pending.\n`],
+      ["SLICE-ORDERED-VALID", `${ordered}    ${tick}text\n    sample\n    ${tick}\n11. Holdout pending.\n`],
+    ] as const) {
+      const clean = auditDoneSlice(id, body);
+      expect(clean.counts.completed_parent_unexecuted_acceptance).toBe(0);
+      expect(clean.counts.accepted_artifact_pending_prose).toBe(0);
+    }
+
+    for (const [id, body, expectedLine] of [
+      ["SLICE-BULLET-OUTSIDE", `${bullet} ${tick}text\n sample\n ${tick}\n- Holdout pending.\n`],
+      ["SLICE-ORDERED-OUTSIDE", `${ordered} ${tick}text\n sample\n ${tick}\n11. Holdout pending.\n`],
+      ["SLICE-ONE-SPACE-OPEN", `${bullet} ${tick}text\n sample\n  ${tick}\n- Holdout pending.\n`],
+      ["SLICE-OVER-INDENT-OPEN", `${bullet}      ${tick}text\n\nHoldout pending.\n`],
+      ["SLICE-OVERINDENTED-IN-COLUMN", `${bullet}      ${tick}text\n  ## Status\n  Holdout pending.\n`, 11],
+      ["SLICE-COMMENT-IN-FENCE", `${bullet}  ${tick}text\n  <!--\n  ${tick}\n\nHoldout pending.\n`],
+      ["SLICE-UNCLOSED-LIST-FENCE", `${bullet}  ${tick}text\n  sample\n  Holdout pending.\n\nHoldout pending.\n`, 13],
+      ["SLICE-RESUMES", `${bullet}  ${tick}text\n  sample\n  ${tick}\n\nHoldout pending.\n`],
+    ] as const) {
+      const leaky = auditDoneSlice(id, body);
+      expect(leaky.counts.completed_parent_unexecuted_acceptance).toBe(1);
+      expect(leaky.counts.accepted_artifact_pending_prose).toBe(1);
+      if (expectedLine !== undefined) {
+        expect(relatedFor(leaky, "accepted_artifact_pending_prose")).toEqual([`planning/done/${id}.md#line-${expectedLine}`]);
+      }
+    }
+
+    for (const [id, body] of [
+      ["SLICE-OVER-INDENT-CLOSE", `${bullet}    ${tick}text\n      ${tick}\n       ${tick}\n  # Status\n  Holdout pending.\n    ${tick}\n- Holdout pending.\n`],
+      ["SLICE-FALSE-CLOSE", `${bullet}  ${tick}text\n  ${tick}not-a-close\n  # Status\n  Holdout pending.\n  ${tick}\n- Holdout pending.\n`],
+      ["SLICE-COMMENT-CLOSE", `${bullet}  ${tick}text\n  ${tick} <!-- literal sample -->\n  # Status\n  Holdout pending.\n  ${tick}\n- Holdout pending.\n`],
+    ] as const) {
+      expect(auditDoneSlice(id, body).findings).toEqual([]);
+    }
+  });
 });

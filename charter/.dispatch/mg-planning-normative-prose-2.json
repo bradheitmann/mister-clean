@@ -1,0 +1,13 @@
+{
+  "accepted_unix_s": 1795919120,
+  "accepted_utc": "2026-11-29T02:25:20Z",
+  "base_commit": "c88f2c736b7313d6bde8c0771e032faa76d28145",
+  "brief_sha256": "25fadfba6ae347fff0fbad1a733eb7cd55919a6c9b650cfa4d704732d97ec2e8",
+  "done_sha256": "13e4d388b6c2d129b51f6c4b16d4ee5c807900f7f126c551f790df90eef7394b",
+  "owner": "llm-serve-pm",
+  "receipt": "qa/mg-planning-normative-prose-2/receipt.json",
+  "receipt_sha256": "9695a3558550adefa3d6aa310e9fa555175eb68d4a9c4a50f62137da90ade6fd",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-planning-normative-prose-2",
+  "state": "accepted"
+}

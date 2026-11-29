@@ -1,0 +1,63 @@
+{
+  "done_sha256": "13e4d388b6c2d129b51f6c4b16d4ee5c807900f7f126c551f790df90eef7394b",
+  "entries": [
+    {
+      "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+      "proof": "1",
+      "recorded_utc": "2026-11-29T02:25:19Z",
+      "run_id": "codex-qa-attempt3-63b91127"
+    },
+    {
+      "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+      "proof": "2",
+      "recorded_utc": "2026-11-29T02:25:19Z",
+      "run_id": "codex-qa-attempt3-63b91127"
+    },
+    {
+      "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+      "proof": "3",
+      "recorded_utc": "2026-11-29T02:25:19Z",
+      "run_id": "codex-qa-attempt3-63b91127"
+    },
+    {
+      "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+      "proof": "4",
+      "recorded_utc": "2026-11-29T02:25:19Z",
+      "run_id": "codex-qa-attempt3-63b91127"
+    },
+    {
+      "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+      "proof": "5",
+      "recorded_utc": "2026-11-29T02:25:19Z",
+      "run_id": "codex-qa-attempt3-63b91127"
+    },
+    {
+      "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+      "proof": "6",
+      "recorded_utc": "2026-11-29T02:25:19Z",
+      "run_id": "codex-qa-attempt3-63b91127"
+    },
+    {
+      "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+      "proof": "7",
+      "recorded_utc": "2026-11-29T02:25:19Z",
+      "run_id": "codex-qa-attempt3-63b91127"
+    },
+    {
+      "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+      "proof": "8",
+      "recorded_utc": "2026-11-29T02:25:19Z",
+      "run_id": "codex-qa-attempt3-63b91127"
+    },
+    {
+      "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+      "proof": "9",
+      "recorded_utc": "2026-11-29T02:25:19Z",
+      "run_id": "codex-qa-attempt3-63b91127"
+    }
+  ],
+  "head": "63b9112705adefd19baa53d0c99245be6f66f96a",
+  "manifest_sha256": "1aab8b396fbdb3cabda5f6f18576a90d1b50501e804091e15e571b39c9ee05db",
+  "schema_version": "charter.reopen/1",
+  "slice": "mg-planning-normative-prose-2"
+}

@@ -1,0 +1,202 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-planning-normative-prose-2",
+  "verifies": "mg-planning-normative-prose-2",
+  "candidate_commit": "63b9112705adefd19baa53d0c99245be6f66f96a",
+  "frozen": {
+    "head": "63b9112705adefd19baa53d0c99245be6f66f96a",
+    "tree": "5af5706cc01801686a36db22f36810f1ebd7a119",
+    "manifest_sha256": "1aab8b396fbdb3cabda5f6f18576a90d1b50501e804091e15e571b39c9ee05db",
+    "entry_count": 520
+  },
+  "freeze_commit": "98838989d7c7b0980c04ce39780f9bcea33b00fb",
+  "dispatch": {
+    "base_commit": "c88f2c736b7313d6bde8c0771e032faa76d28145",
+    "brief_sha256": "25fadfba6ae347fff0fbad1a733eb7cd55919a6c9b650cfa4d704732d97ec2e8",
+    "done_sha256": "13e4d388b6c2d129b51f6c4b16d4ee5c807900f7f126c551f790df90eef7394b",
+    "commit": "9e9cbe67a88d04e27f026b5429e5f47a3efc6009"
+  },
+  "synced_release_base": "1db00297f82bc5d7de5bbe4a631f47c88e095384",
+  "models": {
+    "author": "google/gemini-4-neon",
+    "verifier": "openai/gpt-6.2-sol",
+    "author_maker": "google",
+    "verifier_maker": "openai"
+  },
+  "authority": {
+    "clearance": "Owner Clearance #3",
+    "ruling": "PO-NEON Ruling 06",
+    "attempt": 3,
+    "repair_cycle": 2,
+    "qa_brief_sha256": "ea177db7edc7ae5ada7cf65414a1be94adb849cc3c77f6d5555813bff831e3b6"
+  },
+  "review": {
+    "path": "review.md",
+    "sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33"
+  },
+  "verdict": "accepted",
+  "proofs_reopened": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9"
+  ],
+  "checks": [
+    {
+      "id": "C01",
+      "classification": "executed",
+      "description": "Verified dispatch, DONE, candidate/freeze anchors, zero baseline test deletions, no newly authored TypeScript comments and zero tracked owner-pattern matches. All work ran in detached no-hardlinks scratch clones."
+    },
+    {
+      "id": "C02",
+      "classification": "executed",
+      "description": "Offline pnpm 11.0.3, Bun 1.4.0, Node 22.22.3, materials, strict TypeScript, pinned Charter and prospective public-source checks passed. Two diagnostic rebuilds reproduced the expected artifact hashes. CLI sync, manifest check and public package audit passed."
+    },
+    {
+      "id": "C03",
+      "classification": "inspected",
+      "description": "Q151 reports and raw logs bind both freezes. Both Linux raw builds passed with exact hashes. The gate passed 2/2 with zero new reds against 1db00297. The runner exit 1 reflects the sole scorecard-evidence assertion shared by control and both heads."
+    },
+    {
+      "id": "P1",
+      "classification": "executed",
+      "description": "Normative labels and headings carried no current acceptance or projected status. Both observation and pending-reference mutants gave 0/1/0."
+    },
+    {
+      "id": "P2",
+      "classification": "executed",
+      "description": "Normative label/heading bounds passed. Carry-label-to-end mutant gave 0/1/0."
+    },
+    {
+      "id": "P3",
+      "classification": "executed",
+      "description": "Canonical full-score states matched token verdicts. Remove-full-score mutant gave 0/1/0."
+    },
+    {
+      "id": "P4",
+      "classification": "executed",
+      "description": "Partial, zero, trailing and precision controls passed. Suffix strip and end-anchor mutants each gave 0/1/0."
+    },
+    {
+      "id": "P5",
+      "classification": "executed",
+      "description": "Committed formatted and Unicode score assertion passed. Closed comment, format, entity, escape, unclosed comment and visible prefix mutants each gave 0/1/0. Independent probes covered 12 score forms across four readers and two acceptance controls."
+    },
+    {
+      "id": "P6",
+      "classification": "executed",
+      "description": "Committed column-aware fence test passed. Closer bound, opener bound, list ownership and container-exit mutants each gave 0/1/0. Opener mutation failed at planning.test.ts:3978, expected +0 to be 1. Restoration asserted SLICE-OVERINDENTED-IN-COLUMN at line 11. Seven independent fence cases passed."
+    },
+    {
+      "id": "P7",
+      "classification": "executed",
+      "description": "Vocabulary 4/4 and PlanGraph 7/7. Policy, CLI and manifest identical to 3222a403. Local serialized regression 349 passed / 124 failed at lease identity or downstream. Literal raw attempts hit listener denial. Q151 and hosted capsule supplied the unrestricted build and regression evidence."
+    },
+    {
+      "id": "P8",
+      "classification": "inspected",
+      "description": "Freeze 98838989 is associated with run 46210139048. Required verify job 141181781164 and exact clean-capsule step succeeded."
+    },
+    {
+      "id": "P9",
+      "classification": "inspected",
+      "description": "Installed 7.5.1 baseline-matched freeze report and closure binding match RUN-repair2.txt. Both controls have the same debt classes. Earlier mismatched-PATH prose run is diagnostic evidence."
+    }
+  ],
+  "defects": [],
+  "new_defects": [],
+  "artifacts": {
+    "bin/mister-clean.js": "32cf90750407bada708a2f2abe4cba43b2033b9fa7ee4194b4db675e395b2a37",
+    "MANIFEST.sha256": "b474e81c2fac65f053dc9b64c94802020910a627993a8255934f7be615fdaf5f"
+  },
+  "external_proofs": [
+    {
+      "id": "Q151",
+      "classification": "inspected",
+      "description": "Report 133cb121 and QA ruling 10eb1efe verified at full supplied hashes. Raw logs, artifact hashes and baseline assertion comparison inspected."
+    },
+    {
+      "id": "selfjudge",
+      "classification": "inspected",
+      "description": "RUN-repair2.txt sha256 874154710ba2ee5dbbdf91e2654a13684f49c24f8c8dbeeca48690d797ec5c8a. All four report and closure hashes matched. Same two debt classes vs both baselines."
+    },
+    {
+      "id": "order-d",
+      "classification": "inspected",
+      "description": "Prose receipt sha256 a4fc2a6e433a3dbec73c702a9f76895ba65664846b716d0a7643d82550df1836. Net 70 test lines removed with the proof fixtures preserved."
+    }
+  ],
+  "notes": [
+    "The separate hosted Charter source-ping job is non-required and red. Local pinned Charter strict passed.",
+    "Local build and lease boundaries are recorded in review.md. The two diagnostic builds verify artifact bytes and the external evidence covers the unrestricted commands.",
+    "ACCEPT for the exact frozen candidate. The scratch-only reopen attestation is included to reproduce the receipt check."
+  ],
+  "reopen_attestation": {
+    "done_sha256": "13e4d388b6c2d129b51f6c4b16d4ee5c807900f7f126c551f790df90eef7394b",
+    "entries": [
+      {
+        "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+        "proof": "1",
+        "recorded_utc": "2026-11-29T02:17:59Z",
+        "run_id": "codex-qa-attempt3-63b91127"
+      },
+      {
+        "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+        "proof": "2",
+        "recorded_utc": "2026-11-29T02:17:59Z",
+        "run_id": "codex-qa-attempt3-63b91127"
+      },
+      {
+        "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+        "proof": "3",
+        "recorded_utc": "2026-11-29T02:17:59Z",
+        "run_id": "codex-qa-attempt3-63b91127"
+      },
+      {
+        "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+        "proof": "4",
+        "recorded_utc": "2026-11-29T02:17:59Z",
+        "run_id": "codex-qa-attempt3-63b91127"
+      },
+      {
+        "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+        "proof": "5",
+        "recorded_utc": "2026-11-29T02:17:59Z",
+        "run_id": "codex-qa-attempt3-63b91127"
+      },
+      {
+        "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+        "proof": "6",
+        "recorded_utc": "2026-11-29T02:17:59Z",
+        "run_id": "codex-qa-attempt3-63b91127"
+      },
+      {
+        "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+        "proof": "7",
+        "recorded_utc": "2026-11-29T02:17:59Z",
+        "run_id": "codex-qa-attempt3-63b91127"
+      },
+      {
+        "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+        "proof": "8",
+        "recorded_utc": "2026-11-29T02:17:59Z",
+        "run_id": "codex-qa-attempt3-63b91127"
+      },
+      {
+        "evidence_sha256": "eca64735c46ff9e243aa0ab5dd86597a52e01e6179910ea2262bc34922447e33",
+        "proof": "9",
+        "recorded_utc": "2026-11-29T02:17:59Z",
+        "run_id": "codex-qa-attempt3-63b91127"
+      }
+    ],
+    "head": "63b9112705adefd19baa53d0c99245be6f66f96a",
+    "manifest_sha256": "1aab8b396fbdb3cabda5f6f18576a90d1b50501e804091e15e571b39c9ee05db",
+    "schema_version": "charter.reopen/1",
+    "slice": "mg-planning-normative-prose-2"
+  }
+}
