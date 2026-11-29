@@ -1,5 +1,5 @@
 {
-  "commit": "f1f671a0a8f591f1b10fa0bbda035c577d26ac10",
+  "commit": "c3fcf832bbad9b5f3dc4e601e2042ef9681159ee",
   "entries": [
     {
       "mode": "100644",
@@ -640,9 +640,9 @@
     },
     {
       "mode": "100644",
-      "object": "e33bf55a44a4845a9ea3ad68a98840a9f9fc2cea",
+      "object": "d00f3eeebdbcc9178dd3a5e8630261d25e209d15",
       "path": "charter/STATE.md",
-      "sha256": "fca1685e875968747c702f92d9989c3b6bc750d6fda2234d07d1b257cbf6e2db",
+      "sha256": "a6af16cc34abd6f135f9c953c308338f660bb883e48aa85f70d53c6627f1ba0a",
       "type": "blob"
     },
     {
@@ -2523,9 +2523,9 @@
     },
     {
       "mode": "100644",
-      "object": "45776547b110f777ffbe732985ba00ae93416829",
+      "object": "ea47c4f58cbfd5d51f4899dc4433ce1eb27d9a3e",
       "path": "src/closeout/planning.test.ts",
-      "sha256": "60fad9859a115b48a90b4cae501e7f466821f16fc067b9876c597a460e052ae3",
+      "sha256": "bc3ee0bf1e7dd917b8d3ca0333379f423183bf48789bf75832c439a4f4a91759",
       "type": "blob"
     },
     {
@@ -3636,11 +3636,11 @@
     }
   ],
   "entry_count": 519,
-  "head": "f1f671a0a8f591f1b10fa0bbda035c577d26ac10",
+  "head": "c3fcf832bbad9b5f3dc4e601e2042ef9681159ee",
   "kind": "git-commit-tree",
-  "manifest_sha256": "a2c13b72d08a7c5fde0529ecbbb4c8e3ff9ef16151ae008188b7f217db49de4a",
+  "manifest_sha256": "d4c3147a214495e033e0f8730752b1f611853e6a85674b2c13b8030f2bb902ab",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-planning-normative-prose-2",
-  "tree": "dc587d41044e73c0799944e5d577ea814d26fd26"
+  "tree": "b9bcde8391cb380b0dd50e7b39109b6c30d557d3"
 }
