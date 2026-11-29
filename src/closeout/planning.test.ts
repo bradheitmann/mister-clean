@@ -4004,6 +4004,10 @@ describe("planning vocabulary", () => {
       "SLICE-OVER-INDENT-OPEN",
       `MUST:\n- Keep scope bounded.\n      ${tick}text\n\nHoldout pending.\n`,
     );
+    const overIndentedOpenerInColumn = auditDoneSlice(
+      "SLICE-OVERINDENTED-IN-COLUMN",
+      `MUST:\n- Keep scope bounded.\n      ${tick}text\n  ## Status\n  Holdout pending.\n`,
+    );
     const overIndentedCloser = auditDoneSlice(
       "SLICE-OVER-INDENT-CLOSE",
       `MUST:\n- Keep scope bounded.\n    ${tick}text\n      ${tick}\n       ${tick}\n  # Status\n  Holdout pending.\n    ${tick}\n- Holdout pending.\n`,
@@ -4038,6 +4042,7 @@ describe("planning vocabulary", () => {
       orderedOneSpace,
       oneSpaceOpenTwoSpaceClose,
       overIndentedOpener,
+      overIndentedOpenerInColumn,
       htmlCommentInsideFence,
       unclosedListFence,
       scopeResumes,
@@ -4045,6 +4050,9 @@ describe("planning vocabulary", () => {
       expect(leaky.counts.completed_parent_unexecuted_acceptance).toBe(1);
       expect(leaky.counts.accepted_artifact_pending_prose).toBe(1);
     }
+    expect(overIndentedOpenerInColumn.findings.find((item) => item.code === "accepted_artifact_pending_prose")?.related).toEqual([
+      "planning/done/SLICE-OVERINDENTED-IN-COLUMN.md#line-11",
+    ]);
     expect(unclosedListFence.findings.find((item) => item.code === "accepted_artifact_pending_prose")?.related).toEqual([
       "planning/done/SLICE-UNCLOSED-LIST-FENCE.md#line-13",
     ]);
