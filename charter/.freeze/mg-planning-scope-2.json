@@ -1,5 +1,5 @@
 {
-  "commit": "7f6e6262ddabfa7138831c7cd5cc56aaa432e5d3",
+  "commit": "77ea27a5d8a6c11f4893e21c2e29103529203e0c",
   "entries": [
     {
       "mode": "100644",
@@ -94,9 +94,9 @@
     },
     {
       "mode": "100644",
-      "object": "d2a4563c5052383506d80f841648e295a7e624e5",
+      "object": "5cc46b8a27cee9bbadd5efb1673d0ae30eb7ef79",
       "path": "MANIFEST.sha256",
-      "sha256": "4bd73628343ca44ae3d2def7b096ac161b1ebfdda73b133bdf3b7f5d913ba33d",
+      "sha256": "cb59fabdd4773109a406943924dba9db41bf720042a5b72980f871939c1fe7bb",
       "type": "blob"
     },
     {
@@ -325,9 +325,9 @@
     },
     {
       "mode": "100644",
-      "object": "e1475c308322d2c6b5469f0d3785cd0a5f6ab4b1",
+      "object": "e3d424b198deade793022caae0fb0eea83731e7c",
       "path": "bin/mister-clean.js",
-      "sha256": "34588df24bc4d7e67e2aa854760849ffe5a1dda1c678cc29f79c354a304d8aa8",
+      "sha256": "41d60b4047526cae4cef369d5a61995104c5b7c1c916e28f632e444a7d1182e2",
       "type": "blob"
     },
     {
@@ -640,9 +640,9 @@
     },
     {
       "mode": "100644",
-      "object": "a7ab9ba083f298950fcc0d938e44573914c16f82",
+      "object": "a41edb79dec1b286322b3bfb3a24149799cce702",
       "path": "charter/STATE.md",
-      "sha256": "742467e0d07808a6063bb709bfb36ae2d28d5a62006d4f538b8af91d5c941781",
+      "sha256": "5447f72a136b91975b89b15e046c0b3c4c7cb9273f1795909ab7d651ba7144fe",
       "type": "blob"
     },
     {
@@ -748,6 +748,13 @@
       "object": "765d803f98d981b0c38587da0f91022dd29ef6fb",
       "path": "charter/owner-decisions/2026-11-05-owner-signer-trust-policy-v2.md",
       "sha256": "4928dc2afdadb0c0c59bd6f878c376c8875a000eeac1318de585aec4cd85d450",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "71b354cb0f3ee8fd34c958c0b2d812cac27cd7e0",
+      "path": "charter/owner-decisions/2026-11-28-owner-clearance-3-mc-repair2.md",
+      "sha256": "4b4320379fd034c0f39bdbb5f1ee30a0b459863c1f396230282f7b8a996fff22",
       "type": "blob"
     },
     {
@@ -2243,16 +2250,16 @@
     },
     {
       "mode": "100644",
-      "object": "d769ffa48a7e53e90c1ca429e649ccb0766c080c",
+      "object": "6b199dacfcb3adaf5dc34c1d72f3b79815eb840b",
       "path": "src/closeout/bundle.test.ts",
-      "sha256": "f5f0124a29dbbb2fe22fd5d0dea9a764c37f26bce60c18e198871151fa8392e3",
+      "sha256": "3a01dbf4311415de6dc99c8564a6d7a0965f653097dea23276af23be811b2169",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "5a321888fb5cac11da1346aff7e2e074aa9a70ed",
+      "object": "566f74bd9af3d72b08fb387ed6b474a4792b1326",
       "path": "src/closeout/bundle.ts",
-      "sha256": "d845c85f9ce0c2dcf2e3695af020f40439b604459371cfae468e84ce5d10c6a9",
+      "sha256": "946a2fd44f7343e451fd0e63adc0c416c599c7ba4fd07fb476f022bd0d73792a",
       "type": "blob"
     },
     {
@@ -3635,12 +3642,12 @@
       "type": "blob"
     }
   ],
-  "entry_count": 519,
-  "head": "7f6e6262ddabfa7138831c7cd5cc56aaa432e5d3",
+  "entry_count": 520,
+  "head": "77ea27a5d8a6c11f4893e21c2e29103529203e0c",
   "kind": "git-commit-tree",
-  "manifest_sha256": "af3973c92de4a6e9675629f5fc93022bca05c785e07d3dacdc0bed1bdab40b56",
+  "manifest_sha256": "918492868bdf62c090ddf6a6c035df979a546ea64a2b0349231ffb37e0d52a9a",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-planning-scope-2",
-  "tree": "e55f83e53d76a5f4bfa72d8d7bc94088e524fe18"
+  "tree": "0828ef74b78b1169c835c8a506c892f4f290cd95"
 }
