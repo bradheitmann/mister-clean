@@ -1,0 +1,8 @@
+{
+  "base_commit": "6a72c4110c5473e4f9a55467a38357ec4642d0fa",
+  "brief_sha256": "b63c2b7a4295d895cc7dcb988b71a74a0f33b0669a8ff19cd172167fa45d2eba",
+  "done_sha256": "494012676412ff2cb60d82f796569534af1b356aca4b250a51ac1cdfa6adf91e",
+  "owner": "NEON-3",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-release-7.5.3"
+}
