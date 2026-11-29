@@ -3640,12 +3640,72 @@ describe("planning scope", { timeout: 120_000 }, () => {
       [makeSystem("valid-first", ["workspace"]), makeSystem("invalid-second", ["../outside"])],
     ];
 
-    const runCase = async (systems: readonly unknown[]) => {
+    const poisoned = { toString: null, valueOf: null };
+    const baseSystem = () => makeSystem("repository-planning", ["workspace"]);
+    const baseArtifact = () => ({
+      path: entry.path,
+      class: "reference",
+      classification_rationale: "fixture",
+      sha256: entry.sha256,
+      byte_length: entry.byte_length,
+    });
+    const structuralInvalidCases: ReadonlyArray<{
+      readonly systems: readonly unknown[];
+      readonly allowPlaceholders?: boolean;
+      readonly unknown?: unknown;
+    }> = [
+      { systems: [baseSystem()], unknown: poisoned },
+      { systems: [baseSystem(), { ...baseSystem(), id: "none-system", kind: "none", corpus: { roots: [], include_globs: [], total: 0, classified: 0, unclassified: 0, artifacts: [] } }] },
+      { systems: [{ ...baseSystem(), id: poisoned }] },
+      { systems: [{ ...baseSystem(), id: 42 }] },
+      { systems: [{ ...baseSystem(), id: "" }] },
+      { systems: [baseSystem(), baseSystem()] },
+      { systems: [{ ...baseSystem(), kind: poisoned }] },
+      { systems: [{ ...baseSystem(), kind: "unknown_kind" }] },
+      { systems: [{ ...baseSystem(), sources: [] }] },
+      { systems: [{ ...baseSystem(), sources: [poisoned] }] },
+      { systems: [{ ...baseSystem(), schema_sources: "fixture" }] },
+      { systems: [{ ...baseSystem(), validators: [poisoned] }] },
+      { systems: [{ ...baseSystem(), kind: "none", corpus: { roots: ["workspace"], include_globs: [], total: 0, classified: 0, unclassified: 0, artifacts: [] } }] },
+      { systems: [{ ...baseSystem(), kind: "none", corpus: { roots: "workspace", include_globs: [], total: 0, classified: 0, unclassified: 0, artifacts: [] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, include_globs: [] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, include_globs: "**/*.md" } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, include_globs: [poisoned] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: "bad" } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [null] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [123] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [[]] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [poisoned] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [{ ...baseArtifact(), path: poisoned }] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [{ ...baseArtifact(), path: "" }] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [baseArtifact(), baseArtifact()], total: 2, classified: 2 } }] },
+      { systems: [baseSystem(), { ...baseSystem(), id: "repository-planning-2" }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [{ ...baseArtifact(), class: poisoned }] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [{ ...baseArtifact(), class: "" }] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [{ ...baseArtifact(), sha256: poisoned }] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [{ ...baseArtifact(), sha256: 123 }] } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, artifacts: [{ ...baseArtifact(), sha256: "not-hex" }] } }], allowPlaceholders: false },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, total: poisoned } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, total: "1" } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, total: -1 } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, classified: poisoned } }] },
+      { systems: [{ ...baseSystem(), corpus: { ...baseSystem().corpus, unclassified: poisoned } }] },
+    ];
+
+    const runCaseFor = async (
+      targetRepo: string,
+      systems: readonly unknown[],
+      caseOptions: { readonly allowPlaceholders?: boolean; readonly unknown?: unknown } = {},
+    ) => {
+      const targetRepoReal = await nodeFilePort.realpath(targetRepo);
       const seenIo: string[] = [];
       const observe = (kind: string, path: string): void => {
-        const rel = relative(repo, path);
-        if (rel !== ".." && !rel.startsWith("../") && !isAbsolute(rel)) {
-          seenIo.push(`${kind} ${rel || "."}`);
+        for (const base of [targetRepo, targetRepoReal]) {
+          const rel = relative(base, path);
+          if (rel !== ".." && !rel.startsWith("../") && !isAbsolute(rel)) {
+            seenIo.push(`${kind} ${rel || "."}`);
+            return;
+          }
         }
       };
       const files: FilePort = {
@@ -3663,15 +3723,15 @@ describe("planning scope", { timeout: 120_000 }, () => {
         report: { path: "report.json", sha256: "0".repeat(64) },
         manifest: { path: "manifest.json", sha256: "0".repeat(64) },
         planning_discovery: {
-          unknown: false,
+          unknown: caseOptions.unknown === undefined ? false : caseOptions.unknown,
           systems,
         },
       };
       const bundlePath = join(evidence, "bundle.json");
       await writeFile(bundlePath, `${JSON.stringify(bundle, null, 2)}\n`, "utf8");
       const result = await validateBundleFile(bundlePath, {
-        repoPath: repo,
-        allowPlaceholders: true,
+        repoPath: targetRepo,
+        allowPlaceholders: caseOptions.allowPlaceholders ?? true,
         verifyLive: false,
         ports: { ...nodeBundlePorts, files },
       });
@@ -3681,6 +3741,7 @@ describe("planning scope", { timeout: 120_000 }, () => {
         seenIo,
       };
     };
+    const runCase = (systems: readonly unknown[]) => runCaseFor(repo, systems);
 
     for (const invalidSystems of invalidSystemCases) {
       const observed = await runCase(invalidSystems);
@@ -3688,6 +3749,35 @@ describe("planning scope", { timeout: 120_000 }, () => {
       expect(observed.planningErrors.length).toBeGreaterThan(0);
       expect(observed.seenIo).toEqual([]);
     }
+
+    const declaredRepo = join(root, "declared-repo");
+    await mkdir(join(declaredRepo, "workspace", "nested"), { recursive: true });
+    await mkdir(join(declaredRepo, "workspace", "tagged"), { recursive: true });
+    await mkdir(join(declaredRepo, ".mister-clean"), { recursive: true });
+    await writeFile(join(declaredRepo, "workspace", "nested", "note.md"), "fixture\n", "utf8");
+    await writeFile(
+      join(declaredRepo, "workspace", "tagged", "CACHEDIR.TAG"),
+      "Signature: 8a477f597d28d172789f06886806bc55\n",
+      "utf8",
+    );
+    await writeFile(
+      join(declaredRepo, PLANNING_CONFIG_PATH),
+      `${JSON.stringify({ schema: PLANNING_CONFIG_SCHEMA, roots: ["workspace"] }, null, 2)}\n`,
+      "utf8",
+    );
+
+    for (const targetRepo of [repo, declaredRepo]) {
+      for (const structuralCase of structuralInvalidCases) {
+        const observed = await runCaseFor(targetRepo, structuralCase.systems, structuralCase);
+        expect(observed.allErrors.some((error) => error.includes("could not be safely inspected"))).toBe(false);
+        expect(observed.planningErrors.length).toBeGreaterThan(0);
+        expect(observed.seenIo).toEqual([]);
+      }
+    }
+
+    const validDeclaredObserved = await runCaseFor(declaredRepo, [baseSystem()]);
+    expect(validDeclaredObserved.planningErrors).toEqual([]);
+    expect(validDeclaredObserved.seenIo.length).toBeGreaterThan(0);
 
     const poisonedSummaryObserved = await runCase([
       makeSystem("repository-planning", ["workspace"], {

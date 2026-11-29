@@ -27509,7 +27509,13 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
   const path = "$.planning_discovery";
   const planning = requireObject(bundle.planning_discovery, ["unknown", "systems"], path, errors);
   if (!planning) return;
-  if (clean && planning.unknown !== false) errors.push(`${path}.unknown: CLEAN requires false`);
+  let rootPreflightFailed = false;
+  if (typeof planning.unknown !== "boolean") {
+    errors.push(`${path}.unknown: required boolean`);
+    rootPreflightFailed = true;
+  } else if (clean && planning.unknown !== false) {
+    errors.push(`${path}.unknown: CLEAN requires false`);
+  }
   const systems = array2(planning.systems);
   if (systems.length === 0) {
     errors.push(`${path}.systems: required nonempty array`);
@@ -27517,11 +27523,13 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
   }
   const declared = /* @__PURE__ */ new Set();
   const none = systems.filter((item) => object5(item)?.kind === "none");
-  if (none.length && systems.length !== 1) errors.push(`${path}.systems: kind=none is only valid as the sole discovered planning system`);
+  if (none.length && systems.length !== 1) {
+    errors.push(`${path}.systems: kind=none is only valid as the sole discovered planning system`);
+    rootPreflightFailed = true;
+  }
   const systemIds = /* @__PURE__ */ new Set();
   const globalArtifacts = /* @__PURE__ */ new Set();
   const parsedSystems = [];
-  let rootPreflightFailed = false;
   for (const [index, raw] of systems.entries()) {
     const spath = `${path}.systems[${index}]`;
     const system = requireObject(raw, ["id", "kind", "sources", "schema_sources", "validators", "corpus"], spath, errors);
@@ -27529,13 +27537,21 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
       rootPreflightFailed = true;
       continue;
     }
-    if (!text(system.id)) errors.push(`${spath}.id: required`);
-    else if (systemIds.has(system.id)) errors.push(`${spath}.id: duplicate ${JSON.stringify(system.id)}`);
-    else systemIds.add(system.id);
-    if (typeof system.kind !== "string" || !PLANNING_KINDS.has(system.kind)) errors.push(`${spath}.kind: expected one of ${JSON.stringify([...PLANNING_KINDS].sort())}`);
+    if (!text(system.id)) {
+      errors.push(`${spath}.id: required`);
+      rootPreflightFailed = true;
+    } else if (systemIds.has(system.id)) {
+      errors.push(`${spath}.id: duplicate ${JSON.stringify(system.id)}`);
+      rootPreflightFailed = true;
+    } else systemIds.add(system.id);
+    if (typeof system.kind !== "string" || !PLANNING_KINDS.has(system.kind)) {
+      errors.push(`${spath}.kind: expected one of ${JSON.stringify([...PLANNING_KINDS].sort())}`);
+      rootPreflightFailed = true;
+    }
     for (const field2 of ["sources", "schema_sources", "validators"]) {
       if (!Array.isArray(system[field2]) || array2(system[field2]).length === 0 || !array2(system[field2]).every(text)) {
         errors.push(`${spath}.${field2}: required nonempty string array`);
+        rootPreflightFailed = true;
       }
     }
     const corpus = requireObject(system.corpus, ["roots", "include_globs", "total", "classified", "unclassified", "artifacts"], `${spath}.corpus`, errors);
@@ -27553,9 +27569,16 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
       }
     } else if (!Array.isArray(corpus.roots) || !array2(corpus.roots).every(text)) {
       errors.push(`${spath}.corpus.roots: required string array`);
+      rootPreflightFailed = true;
     }
-    if (!Array.isArray(corpus.include_globs) || !array2(corpus.include_globs).every(text)) errors.push(`${spath}.corpus.include_globs: required string array`);
-    if (!Array.isArray(corpus.artifacts)) errors.push(`${spath}.corpus.artifacts: required array`);
+    if (!Array.isArray(corpus.include_globs) || !array2(corpus.include_globs).every(text)) {
+      errors.push(`${spath}.corpus.include_globs: required string array`);
+      rootPreflightFailed = true;
+    }
+    if (!Array.isArray(corpus.artifacts)) {
+      errors.push(`${spath}.corpus.artifacts: required array`);
+      rootPreflightFailed = true;
+    }
     const roots = array2(corpus.roots).filter(text);
     const includeGlobs = array2(corpus.include_globs).filter(text);
     const artifacts = array2(corpus.artifacts);
@@ -27594,31 +27617,49 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
       }
       if (fileCensus.summary.file_count !== artifacts.length) errors.push(`${spath}.corpus.census.summary.file_count: must equal artifact rows`);
     }
-    if (system.kind === "repo_files" && includeGlobs.length === 0) errors.push(`${spath}.corpus.include_globs: repo_files requires at least one discovery glob`);
-    if (system.kind === "none" && (roots.length || includeGlobs.length)) errors.push(`${spath}.corpus: kind=none requires empty roots and include_globs`);
+    if (system.kind === "repo_files" && includeGlobs.length === 0) {
+      errors.push(`${spath}.corpus.include_globs: repo_files requires at least one discovery glob`);
+      rootPreflightFailed = true;
+    }
+    if (system.kind === "none" && (roots.length || includeGlobs.length)) {
+      errors.push(`${spath}.corpus: kind=none requires empty roots and include_globs`);
+      rootPreflightFailed = true;
+    }
     if (system.kind === "repo_files") roots.forEach((root) => declared.add(root.replace(/\/$/, "")));
     const seen = /* @__PURE__ */ new Set();
     let unclassified = 0;
     for (const [artifactIndex, rawArtifact] of artifacts.entries()) {
       const apath = `${spath}.corpus.artifacts[${artifactIndex}]`;
       const artifact = requireObject(rawArtifact, ["path", "class", "sha256"], apath, errors);
-      if (!artifact) continue;
-      if (!text(artifact.path) || seen.has(artifact.path)) errors.push(`${apath}.path: required unique repository-relative path`);
-      else {
+      if (!artifact) {
+        rootPreflightFailed = true;
+        continue;
+      }
+      if (!text(artifact.path) || seen.has(artifact.path)) {
+        errors.push(`${apath}.path: required unique repository-relative path`);
+        rootPreflightFailed = true;
+      } else {
         seen.add(artifact.path);
-        if (globalArtifacts.has(artifact.path)) errors.push(`${apath}.path: artifact appears in more than one planning system`);
+        if (globalArtifacts.has(artifact.path)) {
+          errors.push(`${apath}.path: artifact appears in more than one planning system`);
+          rootPreflightFailed = true;
+        }
         globalArtifacts.add(artifact.path);
       }
       if (!text(artifact.class)) {
         errors.push(`${apath}.class: required explicit class`);
         unclassified += 1;
+        rootPreflightFailed = true;
       } else if ((/* @__PURE__ */ new Set(["not assessed", "not_assessed", "unclassified", "unknown"])).has(identity3(artifact.class))) {
         unclassified += 1;
       }
       if (text(artifact.class) && isNonArtifactPlanningClass(artifact.class) && !text(artifact.classification_rationale)) {
         errors.push(`${apath}.classification_rationale: non-artifact class requires an explicit rationale`);
       }
-      if (!allowPlaceholders && (typeof artifact.sha256 !== "string" || !HEX643.test(artifact.sha256))) errors.push(`${apath}.sha256: required lowercase SHA-256`);
+      if (!text(artifact.sha256) || !allowPlaceholders && !HEX643.test(artifact.sha256)) {
+        errors.push(`${apath}.sha256: required lowercase SHA-256`);
+        rootPreflightFailed = true;
+      }
       if (fileCensus && text(artifact.path)) {
         const censusEntry = fileCensus.entries.find((entry) => Boolean(object5(entry) && text(entry.path) && entry.path === artifact.path));
         if (!censusEntry) errors.push(`${apath}: missing from canonical file census`);
@@ -27628,9 +27669,18 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
         }
       }
     }
-    if (corpus.total !== seen.size) errors.push(`${spath}.corpus.total (${safeScalar(corpus.total)}) != unique artifacts (${seen.size})`);
-    if (corpus.classified !== seen.size - unclassified) errors.push(`${spath}.corpus.classified (${safeScalar(corpus.classified)}) != classified artifact rows (${seen.size - unclassified})`);
-    if (corpus.unclassified !== unclassified) errors.push(`${spath}.corpus.unclassified (${safeScalar(corpus.unclassified)}) != unclassified artifact rows (${unclassified})`);
+    if (corpus.total !== seen.size) {
+      errors.push(`${spath}.corpus.total (${safeScalar(corpus.total)}) != unique artifacts (${seen.size})`);
+      rootPreflightFailed = true;
+    }
+    if (corpus.classified !== seen.size - unclassified) {
+      errors.push(`${spath}.corpus.classified (${safeScalar(corpus.classified)}) != classified artifact rows (${seen.size - unclassified})`);
+      rootPreflightFailed = true;
+    }
+    if (corpus.unclassified !== unclassified) {
+      errors.push(`${spath}.corpus.unclassified (${safeScalar(corpus.unclassified)}) != unclassified artifact rows (${unclassified})`);
+      rootPreflightFailed = true;
+    }
     if (clean && corpus.unclassified !== 0) errors.push(`${spath}.corpus.unclassified: CLEAN requires zero`);
     parsedSystems.push({
       spath,
