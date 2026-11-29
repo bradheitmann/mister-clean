@@ -1,5 +1,5 @@
 {
-  "commit": "c3fcf832bbad9b5f3dc4e601e2042ef9681159ee",
+  "commit": "63b9112705adefd19baa53d0c99245be6f66f96a",
   "entries": [
     {
       "mode": "100644",
@@ -640,9 +640,9 @@
     },
     {
       "mode": "100644",
-      "object": "d00f3eeebdbcc9178dd3a5e8630261d25e209d15",
+      "object": "1eb7d44da3512f02f2afbfb9f8c5376d309a9898",
       "path": "charter/STATE.md",
-      "sha256": "a6af16cc34abd6f135f9c953c308338f660bb883e48aa85f70d53c6627f1ba0a",
+      "sha256": "3b494e7bf4ae5fae98df9af45c8012fa6579b94e32c2f0c3be64d3102abad806",
       "type": "blob"
     },
     {
@@ -748,6 +748,13 @@
       "object": "765d803f98d981b0c38587da0f91022dd29ef6fb",
       "path": "charter/owner-decisions/2026-11-05-owner-signer-trust-policy-v2.md",
       "sha256": "4928dc2afdadb0c0c59bd6f878c376c8875a000eeac1318de585aec4cd85d450",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "71b354cb0f3ee8fd34c958c0b2d812cac27cd7e0",
+      "path": "charter/owner-decisions/2026-11-28-owner-clearance-3-mc-repair2.md",
+      "sha256": "4b4320379fd034c0f39bdbb5f1ee30a0b459863c1f396230282f7b8a996fff22",
       "type": "blob"
     },
     {
@@ -3635,12 +3642,12 @@
       "type": "blob"
     }
   ],
-  "entry_count": 519,
-  "head": "c3fcf832bbad9b5f3dc4e601e2042ef9681159ee",
+  "entry_count": 520,
+  "head": "63b9112705adefd19baa53d0c99245be6f66f96a",
   "kind": "git-commit-tree",
-  "manifest_sha256": "d4c3147a214495e033e0f8730752b1f611853e6a85674b2c13b8030f2bb902ab",
+  "manifest_sha256": "1aab8b396fbdb3cabda5f6f18576a90d1b50501e804091e15e571b39c9ee05db",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-planning-normative-prose-2",
-  "tree": "b9bcde8391cb380b0dd50e7b39109b6c30d557d3"
+  "tree": "5af5706cc01801686a36db22f36810f1ebd7a119"
 }
