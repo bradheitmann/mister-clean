@@ -291,8 +291,8 @@ function routeKeyOf(group: Readonly<Record<string, unknown>>): string {
 }
 
 export function describeRouteKey(key: string): string {
-  const group = JSON.parse(key) as { readonly identity: { readonly route: { readonly provider_id: string; readonly wire_id: string } }; readonly question_id: string };
-  return `${group.identity.route.provider_id}/${group.identity.route.wire_id}#${group.question_id}`;
+  const group = JSON.parse(key) as { readonly identity: { readonly route: { readonly provider_id: string; readonly wire_id: string } }; readonly question_id: string; readonly cache_state: string };
+  return `${group.identity.route.provider_id}/${group.identity.route.wire_id}#${group.question_id} cache=${group.cache_state}`;
 }
 
 export function readCanaryEvidence(jsonl: Uint8Array, sidecar: string | null): CanaryResult<CanaryEvidence> {

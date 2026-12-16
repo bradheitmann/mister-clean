@@ -809,7 +809,7 @@ describe("canary command", () => {
     const output = capture();
     expect(await runCli(subject.check(NOW_1), output.io)).toBe(0);
     expect(output.stderr).toEqual([]);
-    expect(output.stdout[0]).toBe("pass quarantined->qualified streak=1 provider-a/wire-a#question-a");
+    expect(output.stdout[0]).toBe("pass quarantined->qualified streak=1 provider-a/wire-a#question-a cache=cold");
     expect(output.stdout.at(-1)).toBe("canary: routes=1 qualified=1 quarantined=0");
     expect(ledgerLines(subject.ledger)).toHaveLength(1);
   });
@@ -819,7 +819,7 @@ describe("canary command", () => {
     const subject = world({ requalifyAfter: 1, candidate: drifted });
     const output = capture();
     expect(await runCli(subject.check(NOW_1), output.io)).toBe(1);
-    expect(output.stdout[0]).toBe("drift quarantined->quarantined streak=0 provider-a/wire-a#question-a");
+    expect(output.stdout[0]).toBe("drift quarantined->quarantined streak=0 provider-a/wire-a#question-a cache=cold");
     expect(output.stdout.some((line) => line.includes("accuracy_drop baseline=1 candidate=0.5 limit=0.2"))).toBe(true);
     expect(ledgerLines(subject.ledger)).toHaveLength(1);
   });
@@ -828,10 +828,10 @@ describe("canary command", () => {
     const subject = world({ requalifyAfter: 2 });
     const first = capture();
     expect(await runCli(subject.check(NOW_1), first.io)).toBe(1);
-    expect(first.stdout[0]).toBe("pass quarantined->quarantined streak=1 provider-a/wire-a#question-a");
+    expect(first.stdout[0]).toBe("pass quarantined->quarantined streak=1 provider-a/wire-a#question-a cache=cold");
     const second = capture();
     expect(await runCli(subject.check(NOW_2), second.io)).toBe(0);
-    expect(second.stdout[0]).toBe("pass quarantined->qualified streak=2 provider-a/wire-a#question-a");
+    expect(second.stdout[0]).toBe("pass quarantined->qualified streak=2 provider-a/wire-a#question-a cache=cold");
     const lines = ledgerLines(subject.ledger);
     expect(lines).toHaveLength(2);
     expect((JSON.parse(lines[1] as string) as { prev_sha256: string }).prev_sha256).toBe(createHash("sha256").update(lines[0] as string).digest("hex"));
@@ -898,7 +898,7 @@ describe("canary command", () => {
     await runCli(qualified.check(NOW_1), capture().io);
     const zero = capture();
     expect(await runCli(["canary", "status", "--ledger", qualified.ledger], zero.io)).toBe(0);
-    expect(zero.stdout).toEqual([`qualified streak=1 reason=none last=pass at=${NOW_1} provider-a/wire-a#question-a`]);
+    expect(zero.stdout).toEqual([`qualified streak=1 reason=none last=pass at=${NOW_1} provider-a/wire-a#question-a cache=cold`]);
 
     const quarantined = world({ requalifyAfter: 2 });
     await runCli(quarantined.check(NOW_1), capture().io);
