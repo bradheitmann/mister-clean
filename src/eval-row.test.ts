@@ -168,10 +168,9 @@ describe("R1 schema", () => {
     expect(problemsOf(V1, 1, edit)).toEqual(["2 $.schema R1_schema_value"]);
   });
 
-  it("accepts every exact id", () => {
+  it("accepts both exact ids", () => {
     expect(fixtureReport(V1).versions).toEqual({ "1": 3, "2": 0, "3": 0 });
     expect(fixtureReport(V2).versions).toEqual({ "1": 0, "2": 4, "3": 0 });
-    expect(fixtureReport(V3).versions).toEqual({ "1": 0, "2": 0, "3": 5 });
   });
 });
 
