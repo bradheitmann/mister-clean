@@ -1,8 +1,8 @@
 diff --git a/src/eval-row.ts b/src/eval-row.ts
-index 31c67bb..4a7f445 100644
+index 61e6a28..8c7bf1e 100644
 --- a/src/eval-row.ts
 +++ b/src/eval-row.ts
-@@ -578,7 +578,7 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
+@@ -594,7 +594,7 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
        }
        if (canonical !== content) report("$", "R9_not_canonical", "the line is not byte-equal to the canonical JSON (RFC 8785) of what it parses to");
  

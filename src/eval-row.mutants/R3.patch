@@ -1,8 +1,8 @@
 diff --git a/src/eval-row.ts b/src/eval-row.ts
-index 31c67bb..87c7eb2 100644
+index 61e6a28..8e6f8cd 100644
 --- a/src/eval-row.ts
 +++ b/src/eval-row.ts
-@@ -548,7 +548,7 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
+@@ -564,7 +564,7 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
      const seenRowIds = new Map<string, number>();
      split.rows.forEach((raw, index) => {
        const line = index + 1;

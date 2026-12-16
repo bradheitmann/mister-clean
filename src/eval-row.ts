@@ -1,6 +1,6 @@
 import { canonicalSha256, sha256Bytes } from "./canonical-digest.js";
 import { canonicalJson } from "./canonical-json.js";
-import { isTimestamp } from "./timestamp.js";
+import { isTimestamp, timestampMillis } from "./timestamp.js";
 
 export const EVAL_ROW_VERSIONS = ["1", "2"] as const;
 export type EvalRowVersion = (typeof EVAL_ROW_VERSIONS)[number];
@@ -207,6 +207,9 @@ export type EvalRowProblemCode =
   | "R7_tier_registry_dependency"
   | "R7_finding_classes_unsorted"
   | "R7_finding_classes_repeated"
+  | "R7_not_run_shape"
+  | "R7_finished_before_started"
+  | "R7_wall_time_mismatch"
   | "R7_too_few_items"
   | "R7_path_not_relative"
   | "R8_not_started_dependency"
@@ -440,7 +443,20 @@ function checkDependencies(row: Row, version: EvalRowVersion, report: Report): v
         report(`$.finding_classes[${index}].class`, "R7_finding_classes_unsorted", `class ${shown(name)} sorts before ${shown(previous)}`);
       }
       previous = name;
+      if (name.startsWith("not_run:") && isRecord(entry) && typeof entry.count === "number" && typeof entry.blocking === "boolean" && (entry.count !== 1 || entry.blocking)) {
+        report(`$.finding_classes[${index}]`, "R7_not_run_shape", `a not_run entry carries count 1 and blocking false, got count ${entry.count} and blocking ${entry.blocking}`);
+      }
     });
+  }
+
+  const started = timestampMillis(row.started_at, "canonical_utc");
+  const finished = timestampMillis(row.finished_at, "canonical_utc");
+  if (started !== undefined && finished !== undefined) {
+    if (finished < started) {
+      report("$.finished_at", "R7_finished_before_started", "finished_at is before started_at");
+    } else if (typeof row.wall_time_ms === "number" && Number.isSafeInteger(row.wall_time_ms) && row.wall_time_ms >= 0 && row.wall_time_ms !== finished - started) {
+      report("$.wall_time_ms", "R7_wall_time_mismatch", `wall_time_ms is finished_at minus started_at, ${finished - started}, got ${row.wall_time_ms}`);
+    }
   }
 
   if (version === "2") {

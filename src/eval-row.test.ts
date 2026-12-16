@@ -364,6 +364,34 @@ describe("R7 dependencies", () => {
     expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("a"), entry("b"), entry("not_run:x")]; })).toEqual([]);
   });
 
+  it("gives a not_run entry count 1 and blocking false", () => {
+    const entry = (name: string, count: number, blocking: boolean): Row => ({ class: name, count, blocking });
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("not_run:citation_gate", 3, true)]; })).toEqual(["1 $.finding_classes[0] R7_not_run_shape"]);
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("not_run:citation_gate", 3, false)]; })).toEqual(["1 $.finding_classes[0] R7_not_run_shape"]);
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("not_run:citation_gate", 1, true)]; })).toEqual(["1 $.finding_classes[0] R7_not_run_shape"]);
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("a", 1, false), entry("not_run:x", 2, false)]; })).toEqual(["1 $.finding_classes[1] R7_not_run_shape"]);
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("not_run:citation_gate", 1, false)]; })).toEqual([]);
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("notrun:x", 3, true), entry("other", 3, true)]; })).toEqual([]);
+  });
+
+  it("makes wall_time_ms the milliseconds from started_at to finished_at", () => {
+    expect(problemsOf(V1, 0, (row) => { row.wall_time_ms = 99999; })).toEqual(["1 $.wall_time_ms R7_wall_time_mismatch"]);
+    expect(problemsOf(V1, 0, (row) => { row.wall_time_ms = 270251; })).toEqual(["1 $.wall_time_ms R7_wall_time_mismatch"]);
+    expect(problemsOf(V1, 0, (row) => { row.wall_time_ms = 0; })).toEqual(["1 $.wall_time_ms R7_wall_time_mismatch"]);
+    expect(problemsOf(V1, 0, (row) => { row.finished_at = "2026-12-01T10:04:30.251Z"; row.wall_time_ms = 270251; })).toEqual([]);
+    expect(problemsOf(V2, 2, (row) => { row.wall_time_ms = 1; })).toEqual(["3 $.wall_time_ms R7_wall_time_mismatch"]);
+  });
+
+  it("refuses a finished_at before started_at and reports only that", () => {
+    expect(problemsOf(V1, 0, (row) => { row.finished_at = "2026-12-01T09:59:59.999Z"; })).toEqual(["1 $.finished_at R7_finished_before_started"]);
+    expect(problemsOf(V1, 0, (row) => { row.finished_at = "2026-12-01T09:59:59.999Z"; row.wall_time_ms = 0; })).toEqual(["1 $.finished_at R7_finished_before_started"]);
+  });
+
+  it("leaves a timestamp that is not well formed to R4 alone", () => {
+    expect(problemsOf(V1, 0, (row) => { row.started_at = "2026-12-01T10:00:00Z"; })).toEqual(["1 $.started_at R4_bad_format"]);
+    expect(problemsOf(V1, 0, (row) => { row.wall_time_ms = 1.5; })).toEqual(["1 $.wall_time_ms R4_wrong_type"]);
+  });
+
   it("requires at least one evidence entry", () => {
     expect(problemsOf(V1, 0, (row) => { row.evidence = []; })).toEqual(["1 $.evidence R7_too_few_items"]);
   });
