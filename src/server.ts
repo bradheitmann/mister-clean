@@ -5,6 +5,7 @@ import {
   isVerifiedServerAttestationBinding,
   type ServerAttestationBinding,
 } from "./runtime-binding.js";
+import { EVAL_ROW_CLOSED_STATES, validateEvalRowFile, type EvalRowReport } from "./eval-row.js";
 import { MATERIALS, PACKAGE_VERSION } from "./generated-materials.js";
 import {
   getMaterial,
@@ -72,6 +73,44 @@ const ReadMaterialOutputSchema = z
     has_more: z.boolean(),
     next_line: z.number().int().positive().optional(),
     content: z.string(),
+  })
+  .strict();
+
+const MAX_EVAL_ROW_CHARACTERS = 4_194_304;
+
+const ValidateEvalRowsInputSchema = z
+  .object({
+    jsonl: z.string().max(MAX_EVAL_ROW_CHARACTERS).describe("The text of one eval-rows JSONL file, as written, with its LF line ends."),
+    sidecar: z.string().max(4096).nullable().describe("The text of the file's .sha256 sidecar, or null when there is none; null refuses the file as sidecar_missing."),
+    response_format: ResponseFormatSchema.default("json").describe("Human-readable Markdown or machine-readable JSON."),
+  })
+  .strict();
+
+const NonNegativeCountSchema = z.number().int().nonnegative();
+
+const ValidateEvalRowsOutputSchema = z
+  .object({
+    valid: z.boolean(),
+    closed: z.enum(EVAL_ROW_CLOSED_STATES),
+    lines: NonNegativeCountSchema,
+    versions: z.object({ "1": NonNegativeCountSchema, "2": NonNegativeCountSchema }).strict(),
+    problems: z.array(
+      z
+        .object({
+          line: z.number().int().positive().nullable(),
+          path: z.string(),
+          code: z.string(),
+          detail: z.string(),
+        })
+        .strict(),
+    ),
+    summary: z
+      .object({
+        results: NonNegativeCountSchema,
+        not_started: NonNegativeCountSchema,
+        by_gate_outcome: z.record(z.string(), NonNegativeCountSchema),
+      })
+      .strict(),
   })
   .strict();
 
@@ -179,6 +218,20 @@ function orchestrationGoal(repository: string, mode: string): string {
   return template.content
     .replaceAll("{mode}", mode)
     .replaceAll("{repository}", repository);
+}
+
+function evalRowReportMarkdown(report: EvalRowReport): string {
+  const shownProblems = report.problems.slice(0, 50);
+  return [
+    "# Eval rows validation",
+    "",
+    `Valid: ${report.valid ? "yes" : "no"}`,
+    `Closed: ${report.closed}`,
+    `Lines: ${report.lines} (/1: ${report.versions["1"]}, /2: ${report.versions["2"]})`,
+    `Results: ${report.summary.results}; not started: ${report.summary.not_started}`,
+    ...shownProblems.map((problem) => `- ${problem.line === null ? "file" : `line ${problem.line}`} \`${problem.path}\` ${problem.code}: ${problem.detail}`),
+    ...(report.problems.length > shownProblems.length ? [`- and ${report.problems.length - shownProblems.length} more`] : []),
+  ].join("\n");
 }
 
 function asText(format: "markdown" | "json", markdown: string, value: object): string {
@@ -340,6 +393,30 @@ export function createMisterCleanServer(options: MisterCleanServerOptions = {}):
       return {
         content: [{ type: "text", text: asText(response_format, markdown, output) }],
         structuredContent: output,
+      };
+    },
+  );
+
+  server.registerTool(
+    "mister_clean_validate_eval_rows",
+    {
+      title: "Validate mister-clean eval rows",
+      description:
+        "Validate the text of one mister-clean.eval-row JSONL file (versions /1 and /2) and its sha256 sidecar text. Returns every problem with its line, field path and stable code, and counts not_started rows apart from results. This tool reads no path and changes nothing.",
+      inputSchema: ValidateEvalRowsInputSchema,
+      outputSchema: ValidateEvalRowsOutputSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ jsonl, sidecar, response_format }) => {
+      const output = validateEvalRowFile(new TextEncoder().encode(jsonl), sidecar);
+      return {
+        content: [{ type: "text", text: asText(response_format, evalRowReportMarkdown(output), output) }],
+        structuredContent: { ...output },
       };
     },
   );
