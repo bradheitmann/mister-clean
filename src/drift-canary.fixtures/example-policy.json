@@ -1,0 +1,16 @@
+{
+  "schema": "mister-clean.canary-policy/1",
+  "fixture_source_sha256s": [
+    "6721d643c3b8c2691b544d422a594651eb250ebcfcb941e241e4512bfbc53561",
+    "0efee8e4ea7515b650311f6b2c1a2bed5a3a6bda8125fc0ccfb7fc999782ea05"
+  ],
+  "thresholds": {
+    "max_accuracy_drop": "0.05",
+    "max_coverage_drop": "0.05",
+    "max_brier_rise": "0.05",
+    "max_ece_rise": "0.05",
+    "max_latency_p95_ratio": "1.5",
+    "min_n": 30
+  },
+  "requalify_after": 2
+}
