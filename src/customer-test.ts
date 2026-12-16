@@ -45,7 +45,10 @@ export type CustomerTestProblemCode =
   | "placeholder_embedded"
   | "placeholder_unknown"
   | "placeholder_executable"
-  | "not_present";
+  | "not_present"
+  | "reserved_env_name";
+
+const RESERVED_ENV_NAMES: readonly string[] = ["PATH", "HOME", "TMPDIR"];
 
 export interface CustomerTestProblem {
   readonly path: string;
@@ -217,6 +220,7 @@ function validateRun(value: unknown, emit: Emit, context: CustomerTestContext): 
     for (const [name, entry] of Object.entries(env)) {
       const path = `$.run.env.${name}`;
       validateKind(name, ENV_NAME, false, path, emit);
+      if (RESERVED_ENV_NAMES.includes(name)) emit(path, "reserved_env_name", `the runner sets ${RESERVED_ENV_NAMES.join(", ")} itself; run.env may not name ${name}`);
       validateKind(entry, TEXT, false, path, emit);
       if (typeof entry === "string") {
         const problem = placeholderProblem(entry);
