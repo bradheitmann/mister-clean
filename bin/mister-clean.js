@@ -32746,7 +32746,7 @@ function routeKeyOf(group) {
 }
 function describeRouteKey(key) {
   const group = JSON.parse(key);
-  return `${group.identity.route.provider_id}/${group.identity.route.wire_id}#${group.question_id}`;
+  return `${group.identity.route.provider_id}/${group.identity.route.wire_id}#${group.question_id} cache=${group.cache_state}`;
 }
 function readCanaryEvidence(jsonl, sidecar) {
   const report = validateDecisionEvidenceFile(jsonl, sidecar);
