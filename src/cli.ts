@@ -492,11 +492,23 @@ async function runCustomerTestRun(args: string[], io: CliIO): Promise<number> {
   }
 }
 
+const CUSTOMER_TEST_USAGE = [
+  "usage: mister-clean customer-test validate <manifest>... [--json]",
+  "       mister-clean customer-test run --consumer <checkout> --upstream <checkout> (--focus <name> | --manifest <path>) [--current-path <path>] --out <jsonl> [--json]",
+];
+
 async function runCustomerTest(args: string[], io: CliIO): Promise<number> {
-  const subcommand = args.shift();
-  if (subcommand === "validate") return runCustomerTestValidate(args, io);
-  if (subcommand === "run") return runCustomerTestRun(args, io);
-  throw new UsageError("customer-test requires validate or run");
+  try {
+    const subcommand = args.shift();
+    if (subcommand === "validate") return runCustomerTestValidate(args, io);
+    if (subcommand === "run") return await runCustomerTestRun(args, io);
+    throw new UsageError("customer-test requires validate or run");
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    io.stderr(`ERROR: ${error.message}`);
+    for (const line of CUSTOMER_TEST_USAGE) io.stderr(line);
+    return 2;
+  }
 }
 
 async function runValidate(
@@ -1037,7 +1049,7 @@ async function runSecondPassCommand(
 }
 
 function usage(io: CliIO): void {
-  io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest|customer-test> ... (action: begin|finish; customer-test: validate|run; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
+  io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest> ... (action: begin|finish; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
 }
 
 export function receiptStoreFromEnvironment(environment: NodeJS.ProcessEnv): LocalRunReceiptStore {

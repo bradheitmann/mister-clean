@@ -864,7 +864,7 @@ describe("customer-test command", () => {
     const output = capture();
     expect(await runCli(["customer-test", "run", "--consumer", setup.consumer, "--upstream", setup.upstream, "--focus", "demo"], output.io)).toBe(2);
     expect(output.stderr).toContain("ERROR: --out is required");
-    expect(output.stderr.at(-1)).toContain("customer-test");
+    expect(output.stderr.at(-1)).toContain("customer-test run --consumer");
   });
 
   it("customer-test run exits 2 unless exactly one of --focus and --manifest is given", async () => {
@@ -877,12 +877,16 @@ describe("customer-test command", () => {
     expect(await runCli(runArguments(setup, out, ["--manifest", setup.manifestPath]), both.io)).toBe(2);
   });
 
-  it("customer-test requires validate or run, and is listed in the top-level usage", async () => {
-    const output = capture();
-    expect(await runCli(["customer-test", "nonsense"], output.io)).toBe(2);
-    expect(output.stderr).toContain("ERROR: customer-test requires validate or run");
+  it("customer-test with no or an unknown subcommand prints its own usage and leaves the top-level usage alone", async () => {
+    for (const argv of [["customer-test"], ["customer-test", "nonsense"]]) {
+      const output = capture();
+      expect(await runCli(argv, output.io)).toBe(2);
+      expect(output.stderr[0]).toBe("ERROR: customer-test requires validate or run");
+      expect(output.stderr[1]).toMatch(/^usage: mister-clean customer-test validate /u);
+      expect(output.stderr).toHaveLength(3);
+    }
     const top = capture();
     expect(await runCli(["not-a-command"], top.io)).toBe(2);
-    expect(top.stderr[0]).toContain("|customer-test>");
+    expect(top.stderr[0]).not.toContain("customer-test");
   });
 });
