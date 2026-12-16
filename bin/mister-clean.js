@@ -31777,7 +31777,19 @@ function checkDependencies(row, version, report) {
         report(`$.finding_classes[${index}].class`, "R7_finding_classes_unsorted", `class ${shown(name)} sorts before ${shown(previous)}`);
       }
       previous = name;
+      if (name.startsWith("not_run:") && isRecord2(entry) && typeof entry.count === "number" && typeof entry.blocking === "boolean" && (entry.count !== 1 || entry.blocking)) {
+        report(`$.finding_classes[${index}]`, "R7_not_run_shape", `a not_run entry carries count 1 and blocking false, got count ${entry.count} and blocking ${entry.blocking}`);
+      }
     });
+  }
+  const started = timestampMillis(row.started_at, "canonical_utc");
+  const finished = timestampMillis(row.finished_at, "canonical_utc");
+  if (started !== void 0 && finished !== void 0) {
+    if (finished < started) {
+      report("$.finished_at", "R7_finished_before_started", "finished_at is before started_at");
+    } else if (typeof row.wall_time_ms === "number" && Number.isSafeInteger(row.wall_time_ms) && row.wall_time_ms >= 0 && row.wall_time_ms !== finished - started) {
+      report("$.wall_time_ms", "R7_wall_time_mismatch", `wall_time_ms is finished_at minus started_at, ${finished - started}, got ${row.wall_time_ms}`);
+    }
   }
   if (version === "2") {
     if (outcomeKnown && Object.hasOwn(row, "not_started")) {
