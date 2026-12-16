@@ -1,0 +1,72 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-eval-row-server-log-tokens",
+  "verifies": "mg-eval-row-server-log-tokens",
+  "candidate_commit": "0769fe611930e3a7b91fb06788d39fe125593c5e",
+  "frozen": {
+    "manifest_sha256": "6cc1df118b2df98e218894b0e77d77488f06aa7da89e6b175f027df69cf5033d",
+    "head": "0769fe611930e3a7b91fb06788d39fe125593c5e"
+  },
+  "dispatch": {
+    "base_commit": "e1a26bcc66d2b2238337ed404ae970ca835310b3",
+    "brief_sha256": null
+  },
+  "models": {
+    "author": "anthropic/claude-sonnet-5-5",
+    "verifier": "deepseek/deepseek-v4.1-flash"
+  },
+  "verdict": "accepted",
+  "checks": [
+    {
+      "id": "C01",
+      "description": "qa/evidence-proof-1.txt (proof 1): reopen V src/eval-row.test.ts exit 0, 198 passed (198); valid-4.jsonl with its sidecar validates exit 0, valid true, versions {\"1\":0,\"2\":0,\"3\":0,\"4\":4}, problems [] and covers the contract's four rows (server_log accepted output 3400; server_log output 0; rejected exit 124 exhausted; not_started); valid-1/valid-2/valid-3 fixtures exit 0 with problems []. Mutants: R13-server-log.patch applied gives exit 1, 2 failed | 196 passed, naming the two /4 server_log R13 tests; R5-server-log-v3.patch applied gives exit 1, 5 failed | 193 passed, naming the /3 refusal tests plus the version-set and schema tests; each restored with git apply -R and porcelain empty. Evidence file sha256 2ac736b027d299f59b05a3d7891a33ecb9fe7e449e962b4ec1ec75106c270532.",
+      "classification": "executed"
+    },
+    {
+      "id": "C02",
+      "description": "qa/evidence-proof-2.txt (proof 2): all 16 existing mutants apply to the frozen head and each turns V src/eval-row.test.ts RED: R1 4 failed, R2 16, R3 13, R4 29, R5 19, R6 176, R7 22, R8 5, R9 8, R10 6, R11a 5, R11b 6, R11c 2, R12a 2, R12b 4, R13 6; each restored with git apply -R and porcelain empty after every mutant. R10.patch regenerated (deviation b): its added/removed lines are identical to the base patch and only the index line and hunk context moved (619 to 637) because the context tally gained \"4\": 0. Evidence file sha256 f61e15c833e787e2f7ccd988bfd9113c110e4ee6c4f64429c43d68583ef3dfe3.",
+      "classification": "executed"
+    },
+    {
+      "id": "C03",
+      "description": "qa/evidence-proof-3.txt (proof 3): V src/cli.test.ts -t \"validate eval-rows\" exit 0, 13 passed | 23 skipped (36) (>= 11), including the /4 fixture exit-0 test; V src/server.test.ts -t \"validate eval rows\" exit 0, 6 passed | 11 skipped (17) (>= 5), including the /4 test that asserts result.structuredContent equals validateEvalRowFile on the same bytes. Mutant (QA/tmp/P3-cli-treats-v4-unknown.patch, the /4 schema id renamed to /5): the direct CLI on valid-4 exits 1 with R1_schema_value on all four lines and V cli.test.ts fails 2 (the two /4 tests) | 11 passed; restored with git apply -R, porcelain empty. Against QA/base at 131391b the head cli tests fail exactly those two /4 tests and the base cli suite executes 10 (< 11), so the proof is not vacuous. Evidence file sha256 3524ed522fedf557c825edb296e36fc070413e4fc6114995b79a5882e7dbb9e1.",
+      "classification": "executed"
+    },
+    {
+      "id": "C04",
+      "description": "qa/evidence-proof-4.txt (proof 4): bun scripts/generate_eval_row_schema.ts --check exit 0 (\"Verified assets/eval-row.schema.json\"); V src/eval-row.test.ts -t \"schema agreement\" exit 0, 10 passed | 188 skipped; grep -c server_log assets/eval-row.schema.json = 1 (the /4 enum only). Mutant (QA/tmp/P4-server-log-in-v3-enum.patch, server_log hand-added to eval_row_3's tokens_source enum): --check exits 1 (\"eval-row JSON Schema is stale\") and V schema agreement fails 3 (generator equality, /3 declaration match, server_log in /4 only) | 7 passed; restored with git checkout --, porcelain empty. Evidence file sha256 8b4874453fc99ce0ccf4d4331fa63ea6d3e1ff9de19bdba8f172abed29313e40.",
+      "classification": "executed"
+    },
+    {
+      "id": "C05",
+      "description": "qa/evidence-proof-5.txt (proof 5): all reopens exit 0 - pnpm exec tsc --noEmit; bun run sync:cli:check (\"Verified standalone CLI\"); bun run manifest:package:check (\"manifest: PASS (83 entries)\"); V src/closeout/inspection.test.ts -t \"keeps the prospective public source tree free of private identifiers\" 1 passed | 15 skipped; V src/skill-contract.test.ts src/server.test.ts src/cli.test.ts src/worker.test.ts src/materials.test.ts 5 files 102 passed; node installed-7.5.1-clean/bin/mister-clean.js audit planning . --json prints {\"status\":\"pass\"}; git diff --name-only 131391b <frozen head> is 16 paths, every one inside the DONE proof 5 allow list (src/cli.ts and scripts/generate_eval_row_schema.ts are listed but needed no change; the diff is a subset); grep -n -E '^\\s*(//|/\\*|\\*)' src/eval-row.ts scripts/generate_eval_row_schema.ts prints none and no changed source file adds a comment line. Evidence file sha256 f725795de95c87f51f9850f472b691727cf2d7cd93e10588629fb87c25f92fae.",
+      "classification": "executed"
+    },
+    {
+      "id": "C06",
+      "description": "qa/evidence-proof-6.txt (proof 6): gh run view -R bradheitmann/mister-clean 49748034090 --json headSha,jobs exit 0; headSha fb0b00314bc7f17a60647a4763d6ee077e76c1a2 (the pushed tip holding the freeze record; child of the frozen head, differing by the freeze record only); verify conclusion success; the non-required charter job is failure (NOT CHECKED while the charter source is unreachable), so the run's overall failure flows only through that non-required job. Evidence file sha256 c302a8877a8c317a56f8271b3825249652b513213d6421162c5e2b0adc092c73.",
+      "classification": "executed"
+    },
+    {
+      "id": "C07",
+      "description": "qa/attack.txt (attack, written before the author's report was read): 25 inputs A01..A25 in QA/tmp/attacks, each a .jsonl with a .sha256 sidecar built with jq (deep key sort for canonical form) and shasum, run as MISTER_CLEAN_SOURCE_DEVELOPMENT=1 bun src/cli.ts validate eval-rows <file> --json from QA/scratch; 6 valid-expected accepted (A05, A06, A07, A16, A17, A23) and 19 forbidden/ill-formed refused with the expected code at the expected line and path: server_log on /1, /2, /3 -> R5_not_in_set; /4 server_log null output on accepted, rejected and error result rows -> R13_measured_output_tokens_null; output 0 and 9007199254740991 accepted; not_started /4 server_log with null and with 7 accepted; \"Server_log\" and \"server_log \" -> R5; accepted exit 1 -> R11b, exit null -> R11c, exhausted -> R11a; missing execution/artifact -> R3; unknown key -> R2; missing tokens.output -> R3; output -1 -> R4_out_of_range, 1.5 and 2^53 -> R4_wrong_type; mixed /3+/4 file valid with versions 3:1 and 4:1; the /4 id on a /3-shaped row valid; no R6/R9/R10 problem on any line. No forbidden input accepted; no wrong refusal. Evidence file sha256 fa52485bc35114813429d222a052bcc145ed85e0decff3ba0639ef3b0df4fce8.",
+      "classification": "executed"
+    },
+    {
+      "id": "C08",
+      "description": "qa/review.md (review): /4 is derived from FIELDS_V3 with two replacements and no hand-copied field list; the generator writes the asset from that declaration; the MCP strict versions object is the one hand-written copy of the version list and is caught by the MCP equality tests. MEASURED_TOKENS_SOURCES is the single typed declaration for R13 (the /3 set is the old behavior; /4 adds server_log). No valid /1-/3 file is refused: base tests vs head impl fail only the three mechanically updated expectations; base cli tests all pass; valid-1/2/3 fixtures pass. Proof 1 and proof 3 are not vacuous against QA/base. Deviations (a) sentinel /4 to /5 plus two tallies and the schema-agreement extension, (b) R10.patch regenerated with identical semantic lines, and (c) the commit-2 MCP red until commit 3 are each verified and faithful. Hygiene: no comments, Python/JS files or personal paths in the diff; the freeze record's 666 entries match the frozen tree minus its own 34 charter/.freeze/** paths. No forbidden acceptance and no wrong refusal among the 25 attack inputs; no new defect. Evidence file sha256 368ceee14038a6096617ba69bdc7017d834d5bad2ee65baae0751bdcc8b3a52b.",
+      "classification": "executed"
+    }
+  ],
+  "defects": [],
+  "new_defects": [],
+  "proofs_reopened": ["1", "2", "3", "4", "5", "6"],
+  "notes": {
+    "process": "QA/scratch (git clone --shared --no-checkout, checked out at 0769fe611930e3a7b91fb06788d39fe125593c5e, provisioned with pnpm install --frozen-lockfile --ignore-scripts, bun run build:materials, bun run build:raw, bun 1.4.0 first on PATH) and QA/base (same method at 131391b) are left in place; the subject checkout was never edited. Every mutant, swap and attack file edit stayed in QA/scratch, QA/base or QA/tmp and was restored (git apply -R, git checkout --, rm), with git status --porcelain empty after each. Every reopen, mutant and attack run went through bash --noprofile --norc -e -o pipefail -c from the checkout root with ~/.local/share/mise/installs/bun/1.4.0/bin first on PATH and nice -n 10 timeout 900. No model was called, no server started, no cargo command, no container; the whole vitest suite was not run, only the files the proofs name. Attack inputs are .jsonl with .sha256 sidecars made with jq and shasum; no .js/.py file was written by QA. The author's SLICE-REPORT.md and work/ were read only after qa/attack.txt was written. Home paths written as ~; no personal data.",
+    "dispatch_base_vs_done_base": "The dispatch record's base_commit e1a26bcc66d2b2238337ed404ae970ca835310b3 and brief_sha256 null are copied exactly as instructed; the DONE prose says 'Base: main 131391b' and the frozen head's merge-base with main is that commit. The dispatch record's done_sha256 equals the sha256 of charter/DONE/mg-eval-row-server-log-tokens.md (fe09d1d7...), verified.",
+    "freeze_record": "frozen.manifest_sha256 6cc1df118b2df98e218894b0e77d77488f06aa7da89e6b175f027df69cf5033d is copied from charter/.freeze/mg-eval-row-server-log-tokens.json; its head 0769fe611930e3a7b91fb06788d39fe125593c5e and tree 90077db5213a03fddf88b8a34b4d65e819186d5a were verified, and its 666 entries equal git ls-tree -r 0769fe6 (700) minus the 34 charter/.freeze/** paths (the same rule holds for the previous slice's record: 658 = 690 - 32), with object/path pairs and sampled sha256s matching.",
+    "ci_note": "The hosted run's overall conclusion is failure only through the non-required charter job (NOT CHECKED while the charter source is unreachable, the same baseline the previous slice recorded); the required verify job is success, which is what proof 6 requires.",
+    "defect_severity_basis": "No forbidden input accepted (the high-severity class) and no wrong refusal (the medium class); no critical or high new defect exists, so the verdict stays accepted.",
+    "verdict_basis": "Every proof reopen and every mutant held; the 25-input attack found no forbidden acceptance and no wrong refusal; proofs 1 and 3 are non-vacuous against the base; deviations (a)-(c) are faithful; no new defect."
+  }
+}

@@ -507,6 +507,49 @@ describe("validate eval-rows", () => {
     expect(JSON.parse(reported.stdout.join("\n"))).toMatchObject({ valid: true, versions: { "1": 0, "2": 0, "3": 5 }, problems: [] });
   });
 
+  it("exits 0 for the valid /4 file and counts its rows apart from /1, /2 and /3", async () => {
+    const output = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("valid-4.jsonl")], output.io)).toBe(0);
+    expect(output.stderr).toEqual([]);
+    expect(output.stdout).toHaveLength(1);
+    expect(output.stdout[0]).toContain("PASS kind=eval-rows");
+    expect(output.stdout[0]).toContain("closed=sidecar_match");
+    expect(output.stdout[0]).toContain("lines=4 results=3 not_started=1");
+
+    const reported = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("valid-4.jsonl"), "--json"], reported.io)).toBe(0);
+    expect(JSON.parse(reported.stdout.join("\n"))).toMatchObject({ valid: true, versions: { "1": 0, "2": 0, "3": 0, "4": 4 }, problems: [] });
+  });
+
+  it("exits 1 for a /4 server_log row whose output is null and prints R13_measured_output_tokens_null", async () => {
+    const root = fixture("eval-rows-server-log-null");
+    const text = readFileSync(fixtureFile("valid-4.jsonl"), "utf8");
+    const changed = text.replace('"tokens":{"cached_input":0,"input":12000,"output":3400,"reasoning":800}', '"tokens":{"cached_input":0,"input":12000,"output":null,"reasoning":800}');
+    expect(changed).not.toBe(text);
+    writeFileSync(join(root, "rows.jsonl"), changed);
+    writeFileSync(join(root, "rows.sha256"), `${createHash("sha256").update(changed).digest("hex")}  rows.jsonl\n`);
+    const output = capture();
+    expect(await runCli(["validate", "eval-rows", join(root, "rows.jsonl")], output.io)).toBe(1);
+    expect(output.stdout).toEqual([]);
+    expect(output.stderr).toHaveLength(2);
+    expect(output.stderr[0]).toContain("line 1 $.tokens.output R13_measured_output_tokens_null");
+    expect(output.stderr[1]).toBe("FAIL errors=1");
+  });
+
+  it("exits 1 for a /3 file that carries server_log and prints R5_not_in_set", async () => {
+    const root = fixture("eval-rows-server-log-v3");
+    const text = readFileSync(fixtureFile("valid-3.jsonl"), "utf8");
+    const changed = text.replace('"tokens_source":"route_usage"', '"tokens_source":"server_log"');
+    expect(changed).not.toBe(text);
+    writeFileSync(join(root, "rows.jsonl"), changed);
+    writeFileSync(join(root, "rows.sha256"), `${createHash("sha256").update(changed).digest("hex")}  rows.jsonl\n`);
+    const output = capture();
+    expect(await runCli(["validate", "eval-rows", join(root, "rows.jsonl")], output.io)).toBe(1);
+    expect(output.stdout).toEqual([]);
+    expect(output.stderr).toHaveLength(2);
+    expect(output.stderr[0]).toContain("$.tokens_source R5_not_in_set");
+  });
+
   it("exits 1 for a /3 file whose only problem is an accepted row with exit code 1 and prints R11_nonzero_exit_accepted", async () => {
     const root = fixture("eval-rows-nonzero-exit");
     const text = readFileSync(fixtureFile("valid-3.jsonl"), "utf8");

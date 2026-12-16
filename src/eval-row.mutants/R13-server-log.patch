@@ -1,0 +1,13 @@
+diff --git a/src/eval-row.ts b/src/eval-row.ts
+index 7ecace5..253cd79 100644
+--- a/src/eval-row.ts
++++ b/src/eval-row.ts
+@@ -27,7 +27,7 @@ const MEASURED_TOKENS_SOURCES: Readonly<Record<EvalRowVersion, ReadonlySet<strin
+   "1": new Set<string>(),
+   "2": new Set<string>(),
+   "3": new Set<string>(["route_usage", "harness_log"]),
+-  "4": new Set<string>(["route_usage", "harness_log", "server_log"]),
++  "4": new Set<string>(["route_usage", "harness_log"]),
+ };
+ export const COST_SOURCES = ["route_reported", "computed_from_price", "free", "unpriced"] as const;
+ export const TIERS = ["system_one", "specialised", "cheap_generalist", "frontier", "tailored"] as const;

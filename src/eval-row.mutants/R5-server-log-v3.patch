@@ -1,0 +1,13 @@
+diff --git a/src/eval-row.ts b/src/eval-row.ts
+index 7ecace5..2191120 100644
+--- a/src/eval-row.ts
++++ b/src/eval-row.ts
+@@ -218,7 +218,7 @@ const VERSION_4_REPLACEMENTS: readonly Field[] = [
+ const DECLARATIONS: Readonly<Record<EvalRowVersion, readonly Field[]>> = {
+   "1": FIELDS_V1,
+   "2": FIELDS_V2,
+-  "3": FIELDS_V3,
++  "3": FIELDS_V3.map((base) => (base.name === "tokens_source" ? field("tokens_source", enumOf(TOKENS_SOURCES_V4)) : base)),
+   "4": FIELDS_V3.map((base) => VERSION_4_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
+ };
+ 

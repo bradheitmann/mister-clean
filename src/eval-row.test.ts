@@ -90,6 +90,7 @@ function fixtureReport(name: string): EvalRowReport {
 const V1 = "valid-1.jsonl";
 const V2 = "valid-2.jsonl";
 const V3 = "valid-3.jsonl";
+const V4 = "valid-4.jsonl";
 
 describe("valid fixtures", () => {
   it("accepts the /3 fixture with its sidecar and tallies it apart from /1 and /2", () => {
@@ -117,6 +118,29 @@ describe("valid fixtures", () => {
     expect(rows.some((row) => row.gate_outcome === "rejected" && execution(row).exit_code === 124 && child(row, "exhaustion").kind === "time" && child(row, "exhaustion").exhausted === true)).toBe(true);
     expect(rows.some((row) => row.gate_outcome === "not_started" && execution(row).exit_code === null && row.artifact === null)).toBe(true);
     expect(rows.some((row) => row.tokens_source === "route_usage" && child(row, "tokens").output === 0)).toBe(true);
+  });
+
+  it("accepts the /4 fixture with its sidecar and tallies it apart from /1, /2 and /3", () => {
+    const report = fixtureReport(V4);
+    expect(report.problems).toEqual([]);
+    expect(report).toMatchObject({
+      valid: true,
+      closed: "sidecar_match",
+      lines: 4,
+      versions: { "1": 0, "2": 0, "3": 0, "4": 4 },
+      summary: { results: 3, not_started: 1, by_gate_outcome: { error: 1, rejected: 1, accepted: 1 } },
+    });
+  });
+
+  it("covers the /4 cases the contract names", () => {
+    const rows = fixtureRows(V4);
+    const execution = (row: Row): Row => child(row, "execution");
+    const output = (row: Row): unknown => child(row, "tokens").output;
+    expect(rows.some((row) => row.tokens_source === "server_log" && typeof output(row) === "number" && (output(row) as number) > 0)).toBe(true);
+    expect(rows.some((row) => row.tokens_source === "server_log" && output(row) === 0)).toBe(true);
+    expect(rows.some((row) => row.gate_outcome === "not_started" && execution(row).exit_code === null && row.artifact === null)).toBe(true);
+    expect(rows.some((row) => row.gate_outcome === "rejected" && execution(row).exit_code === 124)).toBe(true);
+    expect(rows.every((row) => row.schema === "mister-clean.eval-row/4")).toBe(true);
   });
 
   it("accepts the /1 fixture with its sidecar", () => {
@@ -160,7 +184,7 @@ describe("valid fixtures", () => {
 
 describe("R1 schema", () => {
   it.each([
-    ["an unknown version", (row: Row) => { row.schema = "mister-clean.eval-row/4"; }],
+    ["an unknown version", (row: Row) => { row.schema = "mister-clean.eval-row/5"; }],
     ["a missing schema key", (row: Row) => { delete row.schema; }],
     ["a non-string schema", (row: Row) => { row.schema = 1; }],
     ["the /2 id on a differently spelled prefix", (row: Row) => { row.schema = "mister-clean.eval-row/2 "; }],
@@ -169,8 +193,8 @@ describe("R1 schema", () => {
   });
 
   it("accepts both exact ids", () => {
-    expect(fixtureReport(V1).versions).toEqual({ "1": 3, "2": 0, "3": 0 });
-    expect(fixtureReport(V2).versions).toEqual({ "1": 0, "2": 4, "3": 0 });
+    expect(fixtureReport(V1).versions).toEqual({ "1": 3, "2": 0, "3": 0, "4": 0 });
+    expect(fixtureReport(V2).versions).toEqual({ "1": 0, "2": 4, "3": 0, "4": 0 });
   });
 });
 
@@ -326,6 +350,29 @@ describe("R5 closed sets", () => {
     for (const kind of ["host_probe", "host_caps", "host_family_rule", "seat_start", "other"]) expect(problemsOf(V2, 2, (row) => { child(row, "not_started").kind = kind; })).toEqual([]);
     for (const kind of ["harness_log", "answer", "gate_receipt", "judge_input"]) expect(problemsOf(V2, 0, (row) => { listed(row, "evidence", 0).kind = kind; })).toEqual([]);
     for (const version of ["tier-drop.registry/1", "tier-drop.registry/2"]) expect(problemsOf(V2, 1, (row) => { child(row, "tier_registry").schema_version = version; })).toEqual([]);
+  });
+});
+
+describe("R5 server_log tokens_source", () => {
+  it.each([
+    ["/1", V1, 0],
+    ["/2", V2, 0],
+    ["/3", V3, 0],
+  ])("refuses server_log on a %s row", (_label, name, index) => {
+    expect(problemsOf(name, index, (row) => { row.tokens_source = "server_log"; })).toEqual([`${index + 1} $.tokens_source R5_not_in_set`]);
+  });
+
+  it("refuses server_log on a /3 row whose output is null, and reports only the closed set", () => {
+    expect(problemsOf(V3, 0, (row) => { row.tokens_source = "server_log"; child(row, "tokens").output = null; })).toEqual(["1 $.tokens_source R5_not_in_set"]);
+  });
+
+  it.each(["route_usage", "harness_log", "server_log", "none"])("accepts %s on a /4 row", (source) => {
+    expect(problemsOf(V4, 0, (row) => { row.tokens_source = source; })).toEqual([]);
+  });
+
+  it("refuses a value outside the /4 set", () => {
+    expect(problemsOf(V4, 0, (row) => { row.tokens_source = "estimate"; })).toEqual(["1 $.tokens_source R5_not_in_set"]);
+    expect(problemsOf(V4, 0, (row) => { row.tokens_source = "server-log"; })).toEqual(["1 $.tokens_source R5_not_in_set"]);
   });
 });
 
@@ -749,6 +796,29 @@ describe("R13 measured output tokens", () => {
     ).toEqual(["1 $.tokens.output R13_measured_output_tokens_null"]);
   });
 
+  it.each(["route_usage", "harness_log", "server_log"])("refuses a null tokens.output on a /4 row when tokens_source is %s", (source) => {
+    expect(
+      problemsOf(V4, 0, (row) => {
+        row.tokens_source = source;
+        child(row, "tokens").output = null;
+      }),
+    ).toEqual(["1 $.tokens.output R13_measured_output_tokens_null"]);
+  });
+
+  it("R13 refuses a /4 server_log row whose output is null", () => {
+    expect(problemsOf(V4, 1, (row) => { child(row, "tokens").output = null; })).toEqual(["2 $.tokens.output R13_measured_output_tokens_null"]);
+  });
+
+  it("accepts a server_log output of 0 and of a positive count on a /4 row", () => {
+    expect(problemsOf(V4, 0, (row) => { child(row, "tokens").output = 0; })).toEqual([]);
+    expect(problemsOf(V4, 1, (row) => { child(row, "tokens").output = 17; })).toEqual([]);
+  });
+
+  it("does not apply to a /4 row whose tokens_source is none, or to a /4 not_started row", () => {
+    expect(problemsOf(V4, 0, (row) => { row.tokens_source = "none"; child(row, "tokens").output = null; })).toEqual([]);
+    expect(problemsOf(V4, 3, (row) => { row.tokens_source = "server_log"; child(row, "tokens").output = null; })).toEqual([]);
+  });
+
   it("accepts a measured output of 0", () => {
     expect(problemsOf(V3, 0, (row) => { child(row, "tokens").output = 0; })).toEqual([]);
     expect(fixtureReport(V3).problems).toEqual([]);
@@ -770,6 +840,56 @@ describe("R13 measured output tokens", () => {
 
   it("leaves the other token counts free to be null", () => {
     expect(problemsOf(V3, 0, (row) => { const tokens = child(row, "tokens"); tokens.input = null; tokens.reasoning = null; tokens.cached_input = null; })).toEqual([]);
+  });
+});
+
+describe("eval-row/4 carries every /3 rule", () => {
+  it("refuses a /4 row without execution or artifact", () => {
+    expect(problemsOf(V4, 0, (row) => { delete row.execution; })).toEqual(["1 $.execution R3_missing_key"]);
+    expect(problemsOf(V4, 0, (row) => { delete row.artifact; })).toEqual(["1 $.artifact R3_missing_key"]);
+  });
+
+  it("R11b refuses an accepted /4 row with exit code 1", () => {
+    expect(problemsOf(V4, 0, (row) => { child(row, "execution").exit_code = 1; })).toEqual(["1 $.execution.exit_code R11_nonzero_exit_accepted"]);
+  });
+
+  it("R11a refuses an accepted /4 row whose run is exhausted", () => {
+    expect(
+      problemsOf(V4, 0, (row) => {
+        child(row, "exhaustion").exhausted = true;
+        child(row, "exhaustion").kind = "time";
+      }),
+    ).toEqual(["1 $.gate_outcome R11_exhausted_accepted"]);
+  });
+
+  it("R11c refuses an accepted /4 row whose exit code was not captured", () => {
+    expect(problemsOf(V4, 0, (row) => { child(row, "execution").exit_code = null; })).toEqual(["1 $.execution.exit_code R11_accepted_without_clean_exit"]);
+  });
+
+  it("R12a refuses more checks passed than checks in total on a /4 row", () => {
+    expect(problemsOf(V4, 0, (row) => { child(row, "artifact").checks_passed = 13; })).toEqual(["1 $.artifact.checks_passed R12_artifact_counts"]);
+  });
+
+  it("R12b refuses a /4 not_started row that carries an exit code", () => {
+    expect(problemsOf(V4, 3, (row) => { child(row, "execution").exit_code = 0; })).toEqual(["4 $.execution R12_not_started_execution"]);
+  });
+
+  it("applies the not_started and label rules to /4", () => {
+    expect(problemsOf(V4, 3, (row) => { row.not_started = null; })).toEqual(["4 $.not_started R8_not_started_dependency"]);
+    expect(problemsOf(V4, 3, (row) => { row.selection = "cheapest_accepted"; })).toEqual(["4 $.selection R8_not_started_selection"]);
+    expect(problemsOf(V4, 0, (row) => { row.label = "isolated phase, stand-in inputs"; })).toEqual(["1 $.label R8_label_accepted"]);
+  });
+
+  it("holds a row to the set of the version its schema id names", () => {
+    expect(problemsOf(V4, 0, (row) => { row.schema = "mister-clean.eval-row/3"; })).toEqual(["1 $.tokens_source R5_not_in_set"]);
+    expect(problemsOf(V3, 0, (row) => { row.schema = "mister-clean.eval-row/4"; })).toEqual([]);
+  });
+
+  it("recomputes every /4 fixture row's id from a canonical string written by hand", () => {
+    for (const row of fixtureRows(V4)) {
+      expect(row.row_id).toBe(sha256(handWrittenIdentity(row)));
+      expect(computeEvalRowId(row)).toBe(row.row_id);
+    }
   });
 });
 
@@ -914,10 +1034,11 @@ describe("schema agreement", () => {
     expect(found.filter((level) => !level.closed)).toEqual([]);
   });
 
-  it("offers exactly the three versions, gives /2 the keys that /1 does not have and /3 the keys that /2 does not have", () => {
+  it("offers exactly the four versions, gives /2 the keys that /1 does not have, /3 the keys that /2 does not have and /4 the same keys as /3", () => {
     const definitions = schema.$defs as Record<string, Node>;
-    expect(schema.oneOf).toEqual([{ $ref: "#/$defs/eval_row_1" }, { $ref: "#/$defs/eval_row_2" }, { $ref: "#/$defs/eval_row_3" }]);
-    expect(Object.keys(definitions)).toEqual(["eval_row_1", "eval_row_2", "eval_row_3"]);
+    expect(schema.oneOf).toEqual([{ $ref: "#/$defs/eval_row_1" }, { $ref: "#/$defs/eval_row_2" }, { $ref: "#/$defs/eval_row_3" }, { $ref: "#/$defs/eval_row_4" }]);
+    expect(Object.keys(definitions)).toEqual(["eval_row_1", "eval_row_2", "eval_row_3", "eval_row_4"]);
+    expect(declaredFields("4").map((entry) => entry.name)).toEqual(declaredFields("3").map((entry) => entry.name));
     const first = new Set(declaredFields("1").map((entry) => entry.name));
     const second = declaredFields("2").map((entry) => entry.name);
     const third = declaredFields("3").map((entry) => entry.name);
@@ -943,6 +1064,16 @@ describe("schema agreement", () => {
     expect((artifact.properties as Record<string, Node>).checks_total).toEqual({ type: "integer", minimum: 0 });
   });
 
+  it("lists server_log in the tokens_source enum of /4 only", () => {
+    const definitions = schema.$defs as Record<string, { properties: Record<string, { enum: unknown[] }> }>;
+    for (const version of ["1", "2", "3"]) {
+      expect(definitions[`eval_row_${version}`]?.properties.tokens_source?.enum).toEqual(["route_usage", "harness_log", "none"]);
+    }
+    expect(definitions.eval_row_4?.properties.tokens_source?.enum).toEqual(["route_usage", "harness_log", "server_log", "none"]);
+    const holders = EVAL_ROW_VERSIONS.filter((version) => definitions[`eval_row_${version}`]?.properties.tokens_source?.enum.includes("server_log"));
+    expect(holders).toEqual(["4"]);
+  });
+
   it("lists the same closed sets that the validator enforces", () => {
     const definitions = schema.$defs as Record<string, { properties: Record<string, { enum: unknown[] }> }>;
     expect(definitions.eval_row_1?.properties.task_kind?.enum).toEqual(["writer", "judge", "other"]);
@@ -950,6 +1081,8 @@ describe("schema agreement", () => {
     expect(definitions.eval_row_2?.properties.gate_outcome?.enum).toContain("not_started");
     expect(definitions.eval_row_3?.properties.gate_outcome?.enum).toEqual(definitions.eval_row_2?.properties.gate_outcome?.enum);
     expect(definitions.eval_row_3?.properties.schema?.enum).toEqual(["mister-clean.eval-row/3"]);
+    expect(definitions.eval_row_4?.properties.schema?.enum).toEqual(["mister-clean.eval-row/4"]);
+    expect(definitions.eval_row_4?.properties.gate_outcome?.enum).toEqual(definitions.eval_row_3?.properties.gate_outcome?.enum);
     expect(sorted(definitions.eval_row_2?.properties.tier?.enum.filter((value) => value !== null) ?? [])).toBe(sorted(TIERS));
   });
 });

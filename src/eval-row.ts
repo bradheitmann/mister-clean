@@ -2,17 +2,18 @@ import { canonicalSha256, sha256Bytes } from "./canonical-digest.js";
 import { canonicalJson } from "./canonical-json.js";
 import { isTimestamp, timestampMillis } from "./timestamp.js";
 
-export const EVAL_ROW_VERSIONS = ["1", "2", "3"] as const;
+export const EVAL_ROW_VERSIONS = ["1", "2", "3", "4"] as const;
 export type EvalRowVersion = (typeof EVAL_ROW_VERSIONS)[number];
 
 export const EVAL_ROW_SCHEMA_IDS: Readonly<Record<EvalRowVersion, string>> = {
   "1": "mister-clean.eval-row/1",
   "2": "mister-clean.eval-row/2",
   "3": "mister-clean.eval-row/3",
+  "4": "mister-clean.eval-row/4",
 };
 
-const NOT_STARTED_VERSIONS: ReadonlySet<EvalRowVersion> = new Set<EvalRowVersion>(["2", "3"]);
-const EXECUTION_VERSIONS: ReadonlySet<EvalRowVersion> = new Set<EvalRowVersion>(["3"]);
+const NOT_STARTED_VERSIONS: ReadonlySet<EvalRowVersion> = new Set<EvalRowVersion>(["2", "3", "4"]);
+const EXECUTION_VERSIONS: ReadonlySet<EvalRowVersion> = new Set<EvalRowVersion>(["3", "4"]);
 
 export const TASK_KINDS = ["writer", "judge", "other"] as const;
 export const IDENTITY_SOURCES = ["route_response", "harness_log", "config", "pane_title"] as const;
@@ -20,6 +21,14 @@ export const DATA_RETENTIONS = ["may_retain_or_train", "no_train", "unknown"] as
 export const SELECTIONS = ["cheapest_accepted", "best_unaccepted"] as const;
 export const EXHAUSTION_KINDS = ["none", "context", "output_tokens", "time", "rate_limit", "credit", "other"] as const;
 export const TOKENS_SOURCES = ["route_usage", "harness_log", "none"] as const;
+export const TOKENS_SOURCES_V4 = ["route_usage", "harness_log", "server_log", "none"] as const;
+
+const MEASURED_TOKENS_SOURCES: Readonly<Record<EvalRowVersion, ReadonlySet<string>>> = {
+  "1": new Set<string>(),
+  "2": new Set<string>(),
+  "3": new Set<string>(["route_usage", "harness_log"]),
+  "4": new Set<string>(["route_usage", "harness_log", "server_log"]),
+};
 export const COST_SOURCES = ["route_reported", "computed_from_price", "free", "unpriced"] as const;
 export const TIERS = ["system_one", "specialised", "cheap_generalist", "frontier", "tailored"] as const;
 export const TIER_REGISTRY_VERSIONS = ["tier-drop.registry/1", "tier-drop.registry/2"] as const;
@@ -32,6 +41,7 @@ export const GATE_OUTCOMES: Readonly<Record<EvalRowVersion, readonly string[]>> 
   "1": ["accepted", "rejected", "not_judged", "error"],
   "2": GATE_OUTCOMES_V2,
   "3": GATE_OUTCOMES_V2,
+  "4": GATE_OUTCOMES_V2,
 };
 
 export const PHASE_SCOUT_LABEL_PREFIX = "isolated phase, stand-in inputs";
@@ -195,13 +205,21 @@ const VERSION_3_ADDITIONS: readonly Field[] = [
   field("artifact", { type: "object", fields: [field("checks_passed", COUNT), field("checks_total", COUNT)] }, true),
 ];
 
+const FIELDS_V3: readonly Field[] = [
+  ...FIELDS_V2.map((base) => VERSION_3_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
+  ...VERSION_3_ADDITIONS,
+];
+
+const VERSION_4_REPLACEMENTS: readonly Field[] = [
+  field("schema", enumOf([EVAL_ROW_SCHEMA_IDS["4"]])),
+  field("tokens_source", enumOf(TOKENS_SOURCES_V4)),
+];
+
 const DECLARATIONS: Readonly<Record<EvalRowVersion, readonly Field[]>> = {
   "1": FIELDS_V1,
   "2": FIELDS_V2,
-  "3": [
-    ...FIELDS_V2.map((base) => VERSION_3_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
-    ...VERSION_3_ADDITIONS,
-  ],
+  "3": FIELDS_V3,
+  "4": FIELDS_V3.map((base) => VERSION_4_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
 };
 
 export function declaredFields(version: EvalRowVersion): readonly Field[] {
@@ -426,7 +444,7 @@ function wholeCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-function checkExecution(row: Row, outcome: string | undefined, report: Report): void {
+function checkExecution(row: Row, version: EvalRowVersion, outcome: string | undefined, report: Report): void {
   const accepted = outcome === "accepted";
   const notStarted = outcome === "not_started";
   const execution = row.execution;
@@ -455,7 +473,7 @@ function checkExecution(row: Row, outcome: string | undefined, report: Report): 
   }
 
   const tokens = row.tokens;
-  const measured = row.tokens_source === "route_usage" || row.tokens_source === "harness_log";
+  const measured = typeof row.tokens_source === "string" && MEASURED_TOKENS_SOURCES[version].has(row.tokens_source);
   if (measured && !notStarted && isRecord(tokens) && tokens.output === null) {
     report("$.tokens.output", "R13_measured_output_tokens_null", `tokens_source ${String(row.tokens_source)} measures output tokens; write 0 for a measured zero, never null`);
   }
@@ -528,7 +546,7 @@ function checkDependencies(row: Row, version: EvalRowVersion, report: Report): v
     }
   }
 
-  if (EXECUTION_VERSIONS.has(version)) checkExecution(row, outcome, report);
+  if (EXECUTION_VERSIONS.has(version)) checkExecution(row, version, outcome, report);
 
   if (NOT_STARTED_VERSIONS.has(version)) {
     if (outcomeKnown && Object.hasOwn(row, "not_started")) {
@@ -618,7 +636,7 @@ function sidecarState(
 
 export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, options: EvalRowValidateOptions = {}): EvalRowReport {
   const problems: EvalRowProblem[] = [];
-  const tally: Tally = { versions: { "1": 0, "2": 0, "3": 0 }, results: 0, notStarted: 0, byOutcome: new Map() };
+  const tally: Tally = { versions: { "1": 0, "2": 0, "3": 0, "4": 0 }, results: 0, notStarted: 0, byOutcome: new Map() };
   const closeState = sidecarState(jsonl, sidecar, options.allowUnclosed === true);
   let lines = countLines(jsonl);
 
@@ -693,7 +711,7 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
     valid: problems.length === 0,
     closed: closeState.closed,
     lines,
-    versions: { "1": tally.versions["1"], "2": tally.versions["2"], "3": tally.versions["3"] },
+    versions: { "1": tally.versions["1"], "2": tally.versions["2"], "3": tally.versions["3"], "4": tally.versions["4"] },
     problems,
     summary: { results: tally.results, not_started: tally.notStarted, by_gate_outcome: byGateOutcome },
   };

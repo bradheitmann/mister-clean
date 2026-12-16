@@ -1,0 +1,12 @@
+{
+  "accepted_unix_s": 1797412991,
+  "accepted_utc": "2026-12-16T09:23:11Z",
+  "base_commit": "e1a26bcc66d2b2238337ed404ae970ca835310b3",
+  "brief_sha256": null,
+  "done_sha256": "fe09d1d7ac3df9a8115c20f8f20961fb1306abc5feae338e1e011b97e601e3c5",
+  "receipt": "qa/mg-eval-row-server-log-tokens/receipt.json",
+  "receipt_sha256": "e34773fbafdeafcd89af6c980a11a2b8d24829ae2a55873927457194bb25d493",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-eval-row-server-log-tokens",
+  "state": "accepted"
+}
