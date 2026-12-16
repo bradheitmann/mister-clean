@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..2a85467 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -448,7 +448,7 @@ function checkDecision(row: DecisionRow, report: Report): void {
+ 
+   checkDerivation(row, report);
+ 
+-  if ((probabilities.provenance === "native") !== (probabilities.scoring !== null)) {
++  if (probabilities.provenance === "native" && probabilities.scoring === null) {
+     report("$.probabilities.scoring", "D12_scoring", `scoring is non-null exactly when provenance is native, got provenance ${probabilities.provenance} and scoring ${shown(probabilities.scoring)}`);
+   }
+ }

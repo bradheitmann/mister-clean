@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..d7350ba 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -559,7 +559,7 @@ function factOf(line: number, row: DecisionRow): DecisionFact {
+     const numbers = vector.map(Number);
+     const truthProbability = numbers[truthIndex] as number;
+     calibrated = {
+-      brier: numbers.reduce((sum, value, index) => sum + (value - (index === truthIndex ? 1 : 0)) ** 2, 0),
++      brier: (1 - truthProbability) ** 2,
+       logLoss: -Math.log(Math.min(Math.max(truthProbability, CONFIDENCE_FLOOR), CONFIDENCE_CEILING)),
+       confidence: numbers[labelIndex] as number,
+       confidenceScaled: scaled(vector[labelIndex] as string),

@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..1aa8c4c 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -555,7 +555,7 @@ function factOf(line: number, row: DecisionRow): DecisionFact {
+   const truthIndex = truth === null ? -1 : labels.indexOf(truth);
+   const labelIndex = row.answer.label === null ? -1 : labels.indexOf(row.answer.label);
+   let calibrated: Calibrated | undefined;
+-  if (labeled && vector !== null && row.probabilities.provenance !== "simulated" && vector.length === labels.length && truthIndex >= 0 && labelIndex >= 0) {
++  if (labeled && vector !== null && vector.length === labels.length && truthIndex >= 0 && labelIndex >= 0) {
+     const numbers = vector.map(Number);
+     const truthProbability = numbers[truthIndex] as number;
+     calibrated = {

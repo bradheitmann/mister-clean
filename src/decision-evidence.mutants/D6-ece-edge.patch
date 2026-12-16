@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..2139611 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -612,7 +612,7 @@ function binTallies(population: readonly Calibrated[], bins: number): ReadonlyMa
+   const width = BigInt(bins);
+   for (const entry of population) {
+     const slot = Number((entry.confidenceScaled * width) / SCALE);
+-    const index = slot >= bins ? bins - 1 : slot;
++    const index = slot;
+     const tally = tallies.get(index) ?? { n: 0, confidenceSum: 0, correct: 0 };
+     tally.n += 1;
+     tally.confidenceSum += entry.confidence;

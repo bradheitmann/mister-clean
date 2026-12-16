@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..b3fe16c 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -425,7 +425,7 @@ function checkDecision(row: DecisionRow, report: Report): void {
+   }
+ 
+   const answer = row.answer;
+-  if (answer.abstained && answer.label !== null) report("$.answer.abstained", "D7_answer", "an abstained line has a null label");
++  if (answer.abstained && answer.label !== null && answer.parse !== "ok") report("$.answer.abstained", "D7_answer", "an abstained line has a null label");
+   if (answer.abstained && answer.parse !== "ok") report("$.answer.abstained", "D7_answer", `an abstention has parse ok, got ${shown(answer.parse)}`);
+   if (!answer.abstained && answer.label === null && answer.parse === "ok") {
+     report("$.answer.abstained", "D7_answer", "a null label with parse ok is an abstention; abstained is true");
