@@ -31445,11 +31445,14 @@ var nodeCloseoutEngine = {
 };
 
 // src/eval-row.ts
-var EVAL_ROW_VERSIONS = ["1", "2"];
+var EVAL_ROW_VERSIONS = ["1", "2", "3"];
 var EVAL_ROW_SCHEMA_IDS = {
   "1": "mister-clean.eval-row/1",
-  "2": "mister-clean.eval-row/2"
+  "2": "mister-clean.eval-row/2",
+  "3": "mister-clean.eval-row/3"
 };
+var NOT_STARTED_VERSIONS = /* @__PURE__ */ new Set(["2", "3"]);
+var EXECUTION_VERSIONS = /* @__PURE__ */ new Set(["3"]);
 var TASK_KINDS = ["writer", "judge", "other"];
 var IDENTITY_SOURCES = ["route_response", "harness_log", "config", "pane_title"];
 var DATA_RETENTIONS = ["may_retain_or_train", "no_train", "unknown"];
@@ -31461,9 +31464,11 @@ var TIERS = ["system_one", "specialised", "cheap_generalist", "frontier", "tailo
 var TIER_REGISTRY_VERSIONS = ["tier-drop.registry/1", "tier-drop.registry/2"];
 var EVIDENCE_KINDS = ["harness_log", "answer", "gate_receipt", "judge_input"];
 var NOT_STARTED_KINDS = ["host_probe", "host_caps", "host_family_rule", "seat_start", "other"];
+var GATE_OUTCOMES_V2 = ["accepted", "rejected", "not_judged", "error", "not_started"];
 var GATE_OUTCOMES = {
   "1": ["accepted", "rejected", "not_judged", "error"],
-  "2": ["accepted", "rejected", "not_judged", "error", "not_started"]
+  "2": GATE_OUTCOMES_V2,
+  "3": GATE_OUTCOMES_V2
 };
 var PHASE_SCOUT_LABEL_PREFIX = "isolated phase, stand-in inputs";
 var SHA256_PATTERN = "^[0-9a-f]{64}$";
@@ -31583,11 +31588,21 @@ var VERSION_2_ADDITIONS = [
   ),
   field2("label", TEXT, true)
 ];
+var FIELDS_V2 = [
+  ...FIELDS_V1.map((base) => VERSION_2_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
+  ...VERSION_2_ADDITIONS
+];
+var VERSION_3_REPLACEMENTS = [field2("schema", enumOf([EVAL_ROW_SCHEMA_IDS["3"]]))];
+var VERSION_3_ADDITIONS = [
+  field2("execution", { type: "object", fields: [field2("exit_code", { type: "integer" }, true)] }),
+  field2("artifact", { type: "object", fields: [field2("checks_passed", COUNT), field2("checks_total", COUNT)] }, true)
+];
 var DECLARATIONS = {
   "1": FIELDS_V1,
-  "2": [
-    ...FIELDS_V1.map((base) => VERSION_2_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
-    ...VERSION_2_ADDITIONS
+  "2": FIELDS_V2,
+  "3": [
+    ...FIELDS_V2.map((base) => VERSION_3_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
+    ...VERSION_3_ADDITIONS
   ]
 };
 function isRecord2(value) {
@@ -31627,7 +31642,7 @@ function expectation(kind) {
     case "true":
       return "true or null";
     case "integer":
-      return `an integer of at least ${kind.minimum}`;
+      return kind.minimum === void 0 ? "an integer" : `an integer of at least ${kind.minimum}`;
     case "enum":
       return `one of ${kind.values.join(", ")}`;
     case "object":
@@ -31680,7 +31695,7 @@ function validateValue(value, kind, nullable, path, report) {
     case "integer":
       if (typeof value !== "number" || !Number.isSafeInteger(value)) {
         report(path, "R4_wrong_type", `expected an integer, got ${typeof value === "number" ? shown(value) : typeName(value)}`);
-      } else if (value < kind.minimum) {
+      } else if (kind.minimum !== void 0 && value < kind.minimum) {
         report(path, "R4_out_of_range", `expected ${expectation(kind)}, got ${value}`);
       }
       return;
@@ -31734,6 +31749,39 @@ function computeEvalRowId(row) {
     return void 0;
   }
 }
+function wholeCount(value) {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+function checkExecution(row, outcome, report) {
+  const accepted = outcome === "accepted";
+  const notStarted = outcome === "not_started";
+  const execution = row.execution;
+  const exitCode = isRecord2(execution) && Object.hasOwn(execution, "exit_code") ? execution.exit_code : void 0;
+  const exitCodeIsInteger = typeof exitCode === "number" && Number.isSafeInteger(exitCode);
+  if (accepted && exitCodeIsInteger && exitCode !== 0) {
+    report("$.execution.exit_code", "R11_nonzero_exit_accepted", `a run that exited ${exitCode} is never accepted`);
+  }
+  if (accepted && exitCode === null) {
+    report("$.execution.exit_code", "R11_accepted_without_clean_exit", "an accepted row needs exit_code 0, got null");
+  }
+  const artifact = row.artifact;
+  if (isRecord2(artifact) && wholeCount(artifact.checks_passed) && wholeCount(artifact.checks_total) && artifact.checks_passed > artifact.checks_total) {
+    report("$.artifact.checks_passed", "R12_artifact_counts", `checks_passed ${artifact.checks_passed} exceeds checks_total ${artifact.checks_total}`);
+  }
+  if (notStarted) {
+    if (exitCode !== void 0 && exitCode !== null) {
+      report("$.execution", "R12_not_started_execution", "a not_started row carries exit_code null");
+    }
+    if (Object.hasOwn(row, "artifact") && artifact !== null) {
+      report("$.artifact", "R12_not_started_execution", "a not_started row carries artifact null");
+    }
+  }
+  const tokens = row.tokens;
+  const measured = row.tokens_source === "route_usage" || row.tokens_source === "harness_log";
+  if (measured && !notStarted && isRecord2(tokens) && tokens.output === null) {
+    report("$.tokens.output", "R13_measured_output_tokens_null", `tokens_source ${String(row.tokens_source)} measures output tokens; write 0 for a measured zero, never null`);
+  }
+}
 function checkDependencies(row, version, report) {
   const outcome = stringField(row, "gate_outcome");
   const outcomeKnown = outcome !== void 0 && GATE_OUTCOMES[version].includes(outcome);
@@ -31746,6 +31794,9 @@ function checkDependencies(row, version, report) {
         needsReceipt ? `gate_outcome ${outcome} requires a gate_receipt` : `gate_outcome ${outcome} requires gate_receipt null`
       );
     }
+  }
+  if (outcome === "accepted" && isRecord2(row.exhaustion) && row.exhaustion.exhausted === true) {
+    report("$.gate_outcome", "R11_exhausted_accepted", "a run that hit a limit is never accepted; exhaustion.exhausted is true");
   }
   const costSource = stringField(row, "cost_source");
   const cost = row.cost_usd;
@@ -31791,7 +31842,8 @@ function checkDependencies(row, version, report) {
       report("$.wall_time_ms", "R7_wall_time_mismatch", `wall_time_ms is finished_at minus started_at, ${finished - started}, got ${row.wall_time_ms}`);
     }
   }
-  if (version === "2") {
+  if (EXECUTION_VERSIONS.has(version)) checkExecution(row, outcome, report);
+  if (NOT_STARTED_VERSIONS.has(version)) {
     if (outcomeKnown && Object.hasOwn(row, "not_started")) {
       const notStarted = outcome === "not_started";
       if (notStarted !== (row.not_started !== null)) {
@@ -31863,7 +31915,7 @@ function sidecarState(bytes2, sidecar, allowUnclosed) {
 }
 function validateEvalRowFile(jsonl, sidecar, options = {}) {
   const problems = [];
-  const tally = { versions: { "1": 0, "2": 0 }, results: 0, notStarted: 0, byOutcome: /* @__PURE__ */ new Map() };
+  const tally = { versions: { "1": 0, "2": 0, "3": 0 }, results: 0, notStarted: 0, byOutcome: /* @__PURE__ */ new Map() };
   const closeState = sidecarState(jsonl, sidecar, options.allowUnclosed === true);
   let lines2 = countLines(jsonl);
   let text3;
@@ -31934,7 +31986,7 @@ function validateEvalRowFile(jsonl, sidecar, options = {}) {
     valid: problems.length === 0,
     closed: closeState.closed,
     lines: lines2,
-    versions: { "1": tally.versions["1"], "2": tally.versions["2"] },
+    versions: { "1": tally.versions["1"], "2": tally.versions["2"], "3": tally.versions["3"] },
     problems,
     summary: { results: tally.results, not_started: tally.notStarted, by_gate_outcome: byGateOutcome }
   };
