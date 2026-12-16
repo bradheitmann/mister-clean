@@ -1,0 +1,12 @@
+{
+  "accepted_unix_s": 1797464260,
+  "accepted_utc": "2026-12-16T23:37:40Z",
+  "base_commit": "f1932daecb1870f10dacba312216f5a2495330eb",
+  "brief_sha256": null,
+  "done_sha256": "92b11b7ab20b783553262e260997d5e925ad61fe1f22b8f149fba1057e4916a6",
+  "receipt": "qa/mg-atlas-repin-20261216-2/receipt.json",
+  "receipt_sha256": "2a8c27ec08536e79e3b8f2ab81d1bba8a4159e694ed1ea96f8bf9846be74105f",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-atlas-repin-20261216-2",
+  "state": "accepted"
+}
