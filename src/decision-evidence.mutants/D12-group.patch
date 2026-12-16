@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..0974e81 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -523,7 +523,7 @@ function pickGroup(group: Readonly<Record<string, unknown>>): Readonly<Record<st
+     structured_output: group.structured_output,
+     temperature: group.temperature,
+     cache_state: group.cache_state,
+-    scoring: group.scoring,
++    scoring: null,
+     question_id: group.question_id,
+     split: group.split,
+     source_sha256: group.source_sha256,

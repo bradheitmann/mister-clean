@@ -1,0 +1,72 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-decision-evidence-1",
+  "verifies": "mg-decision-evidence-1",
+  "candidate_commit": "5c17dbb5c8d9379e3788d8ee838ca128494056a6",
+  "frozen": {
+    "manifest_sha256": "2832fdb27328e3d24cf5ad5eddc9942c92724608810f90b53659a75118532fbe",
+    "head": "5c17dbb5c8d9379e3788d8ee838ca128494056a6"
+  },
+  "dispatch": {
+    "base_commit": "769e797ede120878b9a4bbf0f1393ae66fa6051a",
+    "brief_sha256": null
+  },
+  "models": {
+    "author": "anthropic/claude-sonnet-5-5",
+    "verifier": "deepseek/deepseek-v4.1-flash"
+  },
+  "verdict": "accepted",
+  "checks": [
+    {
+      "id": "C01",
+      "description": "qa/evidence-proof-1.txt (proof 1, D1/D2/D3/D5/D7/D10/D11/D12): V src/decision-evidence.test.ts exit 0, 51 passed (51). Mutants each applied with git apply to the frozen head and restored, V src/decision-evidence.test.ts exit 1 naming the stated test: D12-scoring.patch -> 'D12 scoring > requires scoring exactly when provenance is native'; D10-complement.patch -> 'D10 latency source and binary complement > decides the complement sum in exact decimal arithmetic'; D11-derivation.patch -> 'D11 derivation > requires a raw_vector, a nonzero sum, and vector entries equal to raw over sum' (and the boundary test); D7-answer.patch -> 'D7 answer > makes abstained true exactly when the label is null and the parse is ok'. scratch status --porcelain 0 after every mutant. Evidence file sha256 c37770c03c3359393245f99cab29182dbeb29bd2f79cb4c4e89f71850d26187e.",
+      "classification": "executed"
+    },
+    {
+      "id": "C02",
+      "description": "qa/evidence-proof-2.txt (proof 2, D4/D6/D8/D12): V src/decision-evidence.test.ts -t aggregate exit 0, 18 passed | 33 skipped (51). Mutants, each applied and restored, -t aggregate exit 1 and the named test among the failures: D12-group -> keeps trained_head and option_scoring in separate aggregates; D6-wilson -> matches the Wilson bounds worked by hand at z = 1.959964; D6-brier -> matches the Brier score and log loss worked by hand, with a 3-label question in the sum; D6-ece-edge -> matches the ECE value and every per-bin row worked by hand; D4-simulated -> leaves a simulated line out of the calibration population; D8-execution -> counts n_answered without a timed-out line, a nonzero exit, an abstention or an empty label. Independent oracle recomputation with bc -l from jq-extracted fixture lines: G1 Wilson .30064184009690815589/.95441273970463118019 -> written 0.30064184/0.95441274; G3 three-label Brier mean .85126525086212502500 -> 0.85126525; G1 ECE .3625 -> 0.3625; G3 ECE .55001 -> 0.55001; G2 Wilson .09453120463920079904 -> 0.0945312; all agree. Evidence file sha256 3c21b08589a65ae7f32e146b5bfedafc9e0c83526fe15a2a24a59053d177bbae.",
+      "classification": "executed"
+    },
+    {
+      "id": "C03",
+      "description": "qa/evidence-proof-3.txt (proof 3, file form/sidecar and eval-row unchanged): V src/decision-evidence.test.ts -t 'file form' exit 0, 8 passed | 43 skipped; V src/eval-row.test.ts exit 0, 198 passed (198); D9-sidecar.patch applied, -t 'file form' exit 1 naming the sidecar tests and the message drift test, restored clean. All 18 src/eval-row.mutants patches apply to the frozen head and turn V src/eval-row.test.ts RED (R1 4, R10 6, R11a 5, R11b 6, R11c 2, R12a 2, R12b 4, R13-server-log 2, R13 6, R2 16, R3 13, R4 29, R5-server-log-v3 5, R5 19, R6 176, R7 22, R8 5, R9 8 failing tests), each restored, porcelain empty. validate eval-rows --json is byte-identical (cmp) between QA/scratch and QA/base at f96076f on all 8 fixtures with identical exit codes; non-JSON PASS/FAIL stdout+stderr also identical on valid-1 and negative-crlf. The drift guard is live: mutating eval-row's hardcoded CRLF wording turns 'file form messages' RED, then restored. Evidence file sha256 d856676ccdcd2eca1785047e1b421de664ec480fc3a396a019d843392fc81b22.",
+      "classification": "executed"
+    },
+    {
+      "id": "C04",
+      "description": "qa/evidence-proof-4.txt (proof 4, CLI): V src/cli.test.ts -t 'validate decision-evidence' exit 0, 6 passed | 36 skipped (42); V src/cli.test.ts -t 'validate eval-rows' exit 0, 13 passed | 29 skipped (42). cli-kind.patch (validate refuses the kind decision-evidence) applied: -t 'validate decision-evidence' exit 1, the 5 behavioural tests fail (valid fixture PASS line, --json equality, D6_aggregate_mismatch exit 1, exit-2 cases, missing sidecar/--no-sidecar); the usage-message test still passes because the mutant leaves the message text; restored, porcelain empty. Evidence file sha256 ec0df1abba468cc6857e12c95942c3df81adcc9bddbcc1bdb248f82088b299f6.",
+      "classification": "executed"
+    },
+    {
+      "id": "C05",
+      "description": "qa/evidence-proof-5.txt (proof 5, nothing else changes): each exit 0 - pnpm exec tsc --noEmit; bun run sync:cli:check ('Verified standalone CLI'); bun run manifest:package:check ('manifest: PASS (83 entries)'); V src/closeout/inspection.test.ts -t 'keeps the prospective public source tree free of private identifiers' 1 passed | 15 skipped; V src/skill-contract.test.ts src/server.test.ts src/cli.test.ts src/worker.test.ts src/materials.test.ts 5 files, 108 passed. node installed-7.5.1-clean/bin/mister-clean.js audit planning . --json: exitCode 0, status 'pass', findings 0. git diff --name-only f96076f 5c17dbb is 24 files, every one inside the DONE allowlist (decision-evidence.ts/.test.ts, 13 files under its fixtures and mutants dirs, eval-row.ts exports only, cli.ts, cli.test.ts, bin/mister-clean.js, MANIFEST.sha256, the DONE and its dispatch record + sidecar); no new shared module was added. The tip e5c22a3 diff is 25 files, the one addition being charter/.freeze/mg-decision-evidence-1.json. grep -n -E '^\\s*(//|/\\*|\\*)' src/decision-evidence.ts src/eval-row.ts prints none. Evidence file sha256 cc6333164bb90bc1b649225090b3b91e488cdb58d079a080217e4621770a700a.",
+      "classification": "executed"
+    },
+    {
+      "id": "C06",
+      "description": "qa/evidence-proof-6.txt (proof 6, hosted CI): gh run view -R bradheitmann/mister-clean 49860110612 exit 0; headSha e5c22a31b7b27597be370f47999a64f594a1bb47 (the freeze-record tip; frozen head is its parent); job verify conclusion success; the non-required charter job is failure (NOT CHECKED while the charter source is unreachable), so the run's overall failure flows only through that non-required job; the verify job log contains '✓ src/decision-evidence.test.ts (51 tests) 456ms'. Evidence file sha256 34a020d55eb941829bb9f118be2e1830edc04a5e25657a13def5aca9b828c3d9.",
+      "classification": "executed"
+    },
+    {
+      "id": "C07",
+      "description": "qa/attack.txt (attack, written before the author's report was read): 43 inputs a00-a46 (a41 unused) in QA/tmp/attack and QA/tmp/attack2, each a jq-canonical (sorted keys, compact, LF) copy of src/decision-evidence.fixtures/valid-1.jsonl with a .sha256 sidecar, run as MISTER_CLEAN_SOURCE_DEVELOPMENT=1 bun src/cli.ts validate decision-evidence <file> --json from QA/scratch. No forbidden input accepted and no correct input refused: moved trained_head line into option_scoring counts (a01, both aggregates mismatch field by field); scoring on generated/logprobs/simulated and off native (a02, D12_scoring on each); simulated line's calibration excluded (a03, single $.brier mismatch for the counted value 0.37005); timed-out/exit-1 lines not answered (a04-a06); Wilson +2e-7 refused / +5e-8 accepted (a07/a08); vector sum 1+2e-6 refused / 1+5e-7 accepted (a09/a10); binary_complement 1.00000001 -> D10_binary_complement only (a11); vector decimals '1e-8', '0.123456789', '-0.5' -> D1_type, raw_label_logprobs '-0.5' accepted, '.5' and '01' refused (a12-a17); raw_vector null/zero/past 3x0.5e-4 -> D11 (a18-a20); abstained with label and invalid parse with label -> D7 (a21/a22); tokens 0 with route_usage accepted, null with route_usage -> D5 (a23/a24); total server_log -> D10, prefill non-null with source none -> D10 (a25/a26); aggregate removed/duplicated/orphan/extra key (a27-a30); empty file accepted (declared by the DONE test), 27x CRLF, non-canonical (space and duplicate JSON key) and mismatched sidecar refused (a31-a34); 3-label binary and 1-label multiclass -> D1_type (a35/a36); ECE edges exactly 0.1 and exactly 1 accepted with the hand value 0.05 (a37); Wilson [null,null] on a labeled group -> 2x D6 mismatch (a38); unknown key does not gate D6 (a39b reports D1_unknown_key and D6_aggregate_mismatch together) and does not change the group (a46); D1 type error gates D6 as declared (a45); raw_vector without renormalized -> D11 (a42); ground truth off-set -> D2 (a43); 'n' and group.scoring wrong type -> D1_type (a44/a45). Evidence file sha256 b2bcc0bd6ca3c05e5a42420c6bb335c26fc266641a7d873b9f668a5c0be547db.",
+      "classification": "executed"
+    },
+    {
+      "id": "C08",
+      "description": "qa/review.md (review): closed sets are single `as const` declarations read by the schema; the group key exists in three projections (AGGREGATE_FIELDS, groupOf, pickGroup) and cannot desync silently because the fixture aggregates would fail D6 and the tests; file-form and sidecar logic is imported from eval-row, not copied, and eval-row's behaviour is unchanged where comparable (198 tests, 18 mutants RED, byte-identical CLI JSON and PASS/FAIL output vs QA/base on every fixture); proof-2 oracles are hand literals independent of the validator and my bc recomputation agrees; proofs 1-2 are not runnable at base because none of the decision-evidence files exist there, and non-vacuity comes from each named test failing under its mutant; hygiene clean (no comments, no Python/JS, no personal paths; generated bin only); the author's 13 declared decisions each confirmed (item 3's D1 gate harmless, item 12's drift test proven live by mutation, item 11's key isolation by a46); AGREED vs DONE differences are the r6 C3/C4 supersession and raw_vector alignment, DONE governs. No defect at the receipt severities: no forbidden acceptance, no wrong refusal, no wrong code/path. Evidence file sha256 b195a1cd144a3cc589b8d265e42ba92de09078b751a8c9c782052e9f9484d51f.",
+      "classification": "executed"
+    }
+  ],
+  "defects": [],
+  "new_defects": [],
+  "proofs_reopened": ["1", "2", "3", "4", "5", "6"],
+  "notes": {
+    "process": "QA/scratch (git clone --shared --no-checkout, checked out at 5c17dbb5c8d9379e3788d8ee838ca128494056a6, provisioned with pnpm install --frozen-lockfile --ignore-scripts, bun run build:materials, bun run build:raw; bun 1.4.0 first on PATH) and QA/base (same method at f96076f) are left in place; the subject checkout was never edited. Every mutant and attack file stayed in QA/scratch, QA/base or QA/tmp and was restored (git checkout --, git apply -R, rm), with git status --porcelain empty after each. Every reopen, mutant and attack run went through bash --noprofile --norc -e -o pipefail -c from the checkout root with ~/.local/share/mise/installs/bun/1.4.0/bin first on PATH and nice -n 10 timeout 900. No model was called, no server started, no cargo command, no container; the whole vitest suite was not run, only the files the proofs name. Attack inputs are .jsonl with .sha256 sidecars made with jq and shasum; no .js/.mjs/.cjs/.py file was written. The author's SLICE-REPORT.md and work/ were read only after qa/attack.txt was written. Home paths written as ~; no personal data.",
+    "dispatch_base_vs_done_base": "The dispatch record's base_commit 769e797ede120878b9a4bbf0f1393ae66fa6051a and brief_sha256 null are copied exactly as instructed. 769e797e is the dispatch/DONE commit and an ancestor of the frozen head; its parent is f96076f, which is the DONE's stated 'Base: main f96076f' and the base used for the diff and the QA/base clone. The two are consistent; the dispatch record does not name f96076f directly. Its done_sha256 cb60458c48d652b513e12b849654e4ffd6c6a79914544158deff29f78fd88d6c equals the sha256 of charter/DONE/mg-decision-evidence-1.md and its .sha256 sidecar agrees.",
+    "freeze_record": "frozen.manifest_sha256 2832fdb27328e3d24cf5ad5eddc9942c92724608810f90b53659a75118532fbe, head 5c17dbb5c8d9379e3788d8ee838ca128494056a6 and tree 49e91bcf1be03f17dd0ef2794ca4eebca6a9acd1 are copied from charter/.freeze/mg-decision-evidence-1.json; its 686 entries equal git ls-tree -r at the frozen head (722 blobs) minus the 36 charter/.freeze/** paths, and sampled object/sha256 pairs (src/decision-evidence.ts, src/eval-row.ts, src/cli.ts, src/decision-evidence.fixtures/valid-1.jsonl, charter/DONE/mg-decision-evidence-1.md) match the blobs. The tip e5c22a3 adds only charter/.freeze/mg-decision-evidence-1.json over the frozen-head diff.",
+    "ci_note": "The hosted run's overall conclusion is failure only through the non-required charter job (NOT CHECKED while the charter source is unreachable, the same baseline the previous slice recorded); the required verify job is success, which is what proof 6 requires.",
+    "defect_severity_basis": "No forbidden input accepted (the high-severity class) and no wrong refusal (the medium class); no wrong code or path on a correct refusal (the low class); no critical or high new defect exists, so the verdict stays accepted.",
+    "verdict_basis": "Every proof reopen and every named mutant held; the 43-input attack found no forbidden acceptance and no wrong refusal; proofs 1-3 are non-vacuous in the ways available; the review's five questions pass; no new defect."
+  }
+}

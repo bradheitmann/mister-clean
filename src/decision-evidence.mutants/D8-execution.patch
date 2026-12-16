@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..12c0378 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -546,7 +546,7 @@ function groupOf(row: DecisionRow): Readonly<Record<string, unknown>> {
+ 
+ function factOf(line: number, row: DecisionRow): DecisionFact {
+   const execution = row.execution;
+-  const answered = row.answer.label !== null && !row.answer.abstained && !execution.timed_out && (execution.exit_code === null || execution.exit_code === 0);
++  const answered = row.answer.label !== null && !row.answer.abstained;
+   const truth = row.ground_truth.label;
+   const labeled = answered && truth !== null;
+   const correct = labeled && row.answer.label === truth;

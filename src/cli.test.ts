@@ -14,9 +14,11 @@ import {
   generateAttestedPackageManifest,
   releaseAttestationBytes,
 } from "./attestation.js";
+import { canonicalJson } from "./canonical-json.js";
 import { type CliIO, isDirectInvocation, runCli } from "./cli.js";
 import { createOpenGuardValidationFixture } from "./closeout/guard-authority.test-fixture.js";
 import { discoverSemanticProbeCandidates } from "./closeout/semantic.js";
+import { validateDecisionEvidenceFile } from "./decision-evidence.js";
 import { applyHermeticHookPolicy } from "./test-support/fixture-repo.js";
 
 const roots: string[] = [];
@@ -668,5 +670,90 @@ describe("validate eval-rows", () => {
       valid: false,
       problems: [{ line: 3, path: "$.row_id", code: "R9_duplicate_row_id" }],
     });
+  });
+});
+
+describe("validate decision-evidence", () => {
+  const fixtureDirectory = fileURLToPath(new URL("./decision-evidence.fixtures/", import.meta.url));
+  const fixtureFile = (name: string): string => join(fixtureDirectory, name);
+
+  function sha256(value: string | Uint8Array): string {
+    return createHash("sha256").update(value).digest("hex");
+  }
+
+  function written(name: string, text: string): string {
+    const root = fixture("decision-evidence");
+    writeFileSync(join(root, name), text);
+    writeFileSync(join(root, name.replace(/\.jsonl$/u, ".sha256")), `${sha256(text)}  ${name}\n`);
+    return join(root, name);
+  }
+
+  it("exits 0 for the valid fixture, reads the sidecar beside it and prints one PASS line", async () => {
+    const output = capture();
+    expect(await runCli(["validate", "decision-evidence", fixtureFile("valid-1.jsonl")], output.io)).toBe(0);
+    expect(output.stderr).toEqual([]);
+    expect(output.stdout).toHaveLength(1);
+    expect(output.stdout[0]).toContain("PASS kind=decision-evidence");
+    expect(output.stdout[0]).toContain("closed=sidecar_match");
+    expect(output.stdout[0]).toContain("lines=27 decisions=21 aggregates=6");
+  });
+
+  it("prints with --json the report validateDecisionEvidenceFile returns for the same bytes", async () => {
+    const output = capture();
+    expect(await runCli(["validate", "decision-evidence", fixtureFile("valid-1.jsonl"), "--json"], output.io)).toBe(0);
+    const expected = validateDecisionEvidenceFile(new Uint8Array(readFileSync(fixtureFile("valid-1.jsonl"))), readFileSync(fixtureFile("valid-1.sha256"), "utf8"));
+    expect(JSON.parse(output.stdout.join("\n"))).toEqual(JSON.parse(JSON.stringify(expected)));
+    expect(expected.valid).toBe(true);
+  });
+
+  it("exits 1 and names D6_aggregate_mismatch on stderr for an aggregate that disagrees with its decisions", async () => {
+    const lines = readFileSync(fixtureFile("valid-1.jsonl"), "utf8")
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    (lines[21] as Record<string, unknown>).n_answered = 4;
+    const path = written("mismatch.jsonl", lines.map((line) => `${canonicalJson(line)}\n`).join(""));
+    const output = capture();
+    expect(await runCli(["validate", "decision-evidence", path], output.io)).toBe(1);
+    expect(output.stdout).toEqual([]);
+    expect(output.stderr.some((line) => line.includes("line 22 $.n_answered D6_aggregate_mismatch"))).toBe(true);
+    expect(output.stderr.at(-1)).toBe("FAIL errors=1");
+  });
+
+  it("exits 2 for a missing file, a missing path, an unknown flag and conflicting sidecar flags", async () => {
+    const absent = capture();
+    expect(await runCli(["validate", "decision-evidence", join(fixture("decision-evidence-absent"), "none.jsonl")], absent.io)).toBe(2);
+    expect(absent.stderr).toHaveLength(1);
+    expect(absent.stderr[0]).toMatch(/^ERROR: /u);
+
+    const missing = capture();
+    expect(await runCli(["validate", "decision-evidence"], missing.io)).toBe(2);
+    expect(missing.stderr).toContain("ERROR: validate decision-evidence requires a path");
+
+    const flag = capture();
+    expect(await runCli(["validate", "decision-evidence", fixtureFile("valid-1.jsonl"), "--bogus"], flag.io)).toBe(2);
+    expect(flag.stderr).toContain("ERROR: unexpected argument(s): --bogus");
+
+    const both = capture();
+    expect(await runCli(["validate", "decision-evidence", fixtureFile("valid-1.jsonl"), "--sidecar", fixtureFile("valid-1.sha256"), "--no-sidecar"], both.io)).toBe(2);
+    expect(both.stderr).toContain("ERROR: --sidecar and --no-sidecar cannot be combined");
+  });
+
+  it("refuses a missing sidecar unless --no-sidecar is given, which marks the report unclosed", async () => {
+    const root = fixture("decision-evidence-bare");
+    const path = join(root, "evidence.jsonl");
+    writeFileSync(path, readFileSync(fixtureFile("valid-1.jsonl")));
+    const refused = capture();
+    expect(await runCli(["validate", "decision-evidence", path], refused.io)).toBe(1);
+    expect(refused.stderr[0]).toContain("file sidecar D9_sidecar_missing");
+    const unclosed = capture();
+    expect(await runCli(["validate", "decision-evidence", path, "--no-sidecar"], unclosed.io)).toBe(0);
+    expect(unclosed.stdout[0]).toContain("closed=unclosed");
+  });
+
+  it("lists the kind in the usage error for an unknown validate kind", async () => {
+    const output = capture();
+    expect(await runCli(["validate", "nonsense", "x"], output.io)).toBe(2);
+    expect(output.stderr).toContain("ERROR: validate requires report, manifest, bundle, eval-rows, or decision-evidence");
   });
 });

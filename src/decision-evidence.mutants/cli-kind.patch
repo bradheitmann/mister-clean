@@ -1,0 +1,13 @@
+diff --git a/src/cli.ts b/src/cli.ts
+index 54e5a27..4a560a5 100644
+--- a/src/cli.ts
++++ b/src/cli.ts
+@@ -409,7 +409,7 @@ async function runValidate(
+ ): Promise<number> {
+   const kind = args.shift();
+   const path = args.shift();
+-  if (!kind || !new Set(["report", "manifest", "bundle", "eval-rows", "decision-evidence"]).has(kind)) {
++  if (!kind || !new Set(["report", "manifest", "bundle", "eval-rows"]).has(kind)) {
+     throw new UsageError("validate requires report, manifest, bundle, eval-rows, or decision-evidence");
+   }
+   if (!path) throw new UsageError(`validate ${kind} requires a path`);

@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..911a7ad 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -697,7 +697,7 @@ export function validateDecisionEvidenceFile(
+   options: DecisionEvidenceValidateOptions = {},
+ ): DecisionEvidenceReport {
+   const problems: DecisionEvidenceProblem[] = [];
+-  const closeState = sidecarVerdict(jsonl, sidecar, options.allowUnclosed === true);
++  const closeState = { closed: "sidecar_match" } as ReturnType<typeof sidecarVerdict>;
+   let lines = countLines(jsonl);
+   let decisions = 0;
+   let aggregates = 0;

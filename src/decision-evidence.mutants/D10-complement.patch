@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..ce4edc4 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -440,7 +440,7 @@ function checkDecision(row: DecisionRow, report: Report): void {
+   if (row.latency_source.total !== "client") report("$.latency_source.total", "D10_latency_source", `total is client wall time, got source ${shown(row.latency_source.total)}`);
+ 
+   if (probabilities.vector_derivation === "binary_complement") {
+-    const complete = row.question.question_type === "binary" && probabilities.provenance === "native" && vector !== null && vector.length === 2 && sumScaled(vector) === SCALE;
++    const complete = row.question.question_type === "binary" && probabilities.provenance === "native" && vector !== null && vector.length === 2 && Math.abs(vector.reduce((sum, entry) => sum + Number(entry), 0) - 1) < 1e-6;
+     if (!complete) {
+       report("$.probabilities.vector_derivation", "D10_binary_complement", "binary_complement needs a binary question, provenance native and two vector entries that sum to exactly 1");
+     }

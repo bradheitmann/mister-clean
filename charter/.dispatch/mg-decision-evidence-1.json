@@ -1,0 +1,12 @@
+{
+  "accepted_unix_s": 1797443109,
+  "accepted_utc": "2026-12-16T17:45:09Z",
+  "base_commit": "769e797ede120878b9a4bbf0f1393ae66fa6051a",
+  "brief_sha256": null,
+  "done_sha256": "cb60458c48d652b513e12b849654e4ffd6c6a79914544158deff29f78fd88d6c",
+  "receipt": "qa/mg-decision-evidence-1/receipt.json",
+  "receipt_sha256": "4e9e078b51070794040caab0a3fc93e43cd51bcd6b342182e332caf8a5556718",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-decision-evidence-1",
+  "state": "accepted"
+}

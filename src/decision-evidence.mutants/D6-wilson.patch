@@ -1,0 +1,13 @@
+diff --git a/src/decision-evidence.ts b/src/decision-evidence.ts
+index de2dc8c..fa69541 100644
+--- a/src/decision-evidence.ts
++++ b/src/decision-evidence.ts
+@@ -43,7 +43,7 @@ export type Provenance = (typeof PROVENANCES)[number];
+ export type Scoring = (typeof SCORINGS)[number];
+ export type VectorDerivation = (typeof VECTOR_DERIVATIONS)[number];
+ 
+-export const WILSON_Z = 1.959964;
++export const WILSON_Z = 1.96;
+ export const AGGREGATE_TOLERANCE = 1e-7;
+ export const VECTOR_SUM_TOLERANCE_SCALED = 100n;
+ export const RAW_SUM_TOLERANCE_PER_LABEL_SCALED = 5000n;
