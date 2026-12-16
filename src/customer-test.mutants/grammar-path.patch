@@ -1,8 +1,8 @@
 diff --git a/src/customer-test.ts b/src/customer-test.ts
-index 03be94b..2b8087c 100644
+index 6820233..effe1d3 100644
 --- a/src/customer-test.ts
 +++ b/src/customer-test.ts
-@@ -65,7 +65,7 @@ export interface CustomerTestContext {
+@@ -72,7 +72,7 @@ export interface CustomerTestContext {
  const TEST_ID_PATTERN = "^[a-z0-9][a-z0-9-]*\\.[a-z0-9][a-z0-9-]*\\.[1-9][0-9]*$";
  const TEXT: Kind = { type: "string" };
  const NONEMPTY: Kind = { type: "pattern", pattern: "^[\\s\\S]+$", expected: "a non-empty string" };

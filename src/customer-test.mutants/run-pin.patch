@@ -1,8 +1,8 @@
 diff --git a/src/customer-test.ts b/src/customer-test.ts
-index 03be94b..d953eb7 100644
+index 6820233..a76aecb 100644
 --- a/src/customer-test.ts
 +++ b/src/customer-test.ts
-@@ -512,7 +512,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
+@@ -523,7 +523,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
      neutralControl: null,
      mutants: mutants.map((entry) => ({ ref: entry.ref, run: null, reason: entry.reason })),
    });

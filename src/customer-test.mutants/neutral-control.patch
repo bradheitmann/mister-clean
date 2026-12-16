@@ -1,8 +1,8 @@
 diff --git a/src/customer-test.ts b/src/customer-test.ts
-index 03be94b..8e9feb0 100644
+index 6820233..a2b9283 100644
 --- a/src/customer-test.ts
 +++ b/src/customer-test.ts
-@@ -868,15 +868,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
+@@ -873,15 +873,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
        passCurrent = outcome.exit === 0;
      }
  
@@ -10,7 +10,7 @@ index 03be94b..8e9feb0 100644
 -      const outcome = await step(plan.neutralControl, "neutral control");
 -      exits = { ...exits, neutral_control: outcome.exit };
 -      neutralPass = outcome.exit === 0;
--      if (!halted && !neutralPass) {
+-      if (!halted && !neutralPass && passPinned) {
 -        refusal ??= "hash_sensitive";
 -        halted = true;
 -      }

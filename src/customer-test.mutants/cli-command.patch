@@ -1,8 +1,8 @@
 diff --git a/src/cli.ts b/src/cli.ts
-index f8c03fb..709d154 100644
+index 51f42f8..6e860a5 100644
 --- a/src/cli.ts
 +++ b/src/cli.ts
-@@ -1057,7 +1057,7 @@ export async function runCli(
+@@ -1069,7 +1069,7 @@ export async function runCli(
    let lifecycleRunEventId: string | null = null;
    let terminalRecorded = false;
    try {

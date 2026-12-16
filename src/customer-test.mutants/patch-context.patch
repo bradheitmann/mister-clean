@@ -1,8 +1,8 @@
 diff --git a/src/customer-test.ts b/src/customer-test.ts
-index 03be94b..0afb49d 100644
+index 6820233..2aa27df 100644
 --- a/src/customer-test.ts
 +++ b/src/customer-test.ts
-@@ -402,7 +402,13 @@ export function applyUnifiedDiff(target: Uint8Array, patchText: string): PatchOu
+@@ -413,7 +413,13 @@ export function applyUnifiedDiff(target: Uint8Array, patchText: string): PatchOu
    const output: string[] = [];
    let cursor = 0;
    for (const [number, hunk] of parsed.hunks.entries()) {

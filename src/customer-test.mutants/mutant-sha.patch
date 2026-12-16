@@ -1,8 +1,8 @@
 diff --git a/src/customer-test.ts b/src/customer-test.ts
-index 03be94b..1ffbb58 100644
+index 6820233..7e6809e 100644
 --- a/src/customer-test.ts
 +++ b/src/customer-test.ts
-@@ -549,7 +549,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
+@@ -560,7 +560,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
      const patch = input.patches.get(ref);
      const outcome: PatchOutcome = patch === undefined ? { applied: false, reason: "the patch was not read" } : applyUnifiedDiff(input.pinnedBytes, patch);
      if (outcome.applied) {

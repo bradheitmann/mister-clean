@@ -1,8 +1,8 @@
 diff --git a/src/customer-test.ts b/src/customer-test.ts
-index 03be94b..40d1a2d 100644
+index 6820233..6070b62 100644
 --- a/src/customer-test.ts
 +++ b/src/customer-test.ts
-@@ -492,7 +492,7 @@ function scrubbedEnvironment(
+@@ -503,7 +503,7 @@ function scrubbedEnvironment(
    pin: string | null,
    temporaryDirectory: string,
  ): Record<string, string> {

@@ -1,8 +1,8 @@
 diff --git a/src/customer-test.ts b/src/customer-test.ts
-index 03be94b..12fb491 100644
+index 6820233..6da7a94 100644
 --- a/src/customer-test.ts
 +++ b/src/customer-test.ts
-@@ -537,7 +537,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
+@@ -548,7 +548,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
  
    const pinnedName = manifest.fixture ?? manifest.artifact.fetch;
    const pinned = build("pinned", null, pinnedName, input.pinnedBytes, true);
