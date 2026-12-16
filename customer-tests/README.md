@@ -4,7 +4,7 @@ Tests this repository keeps against artifacts other repositories publish, in the
 
 | Test | Focus | What this repository needs | Artifact |
 |---|---|---|---|
-| `model-atlas/registry-join` | the model-facts registry | Field-evaluation records cite registry records as `<id>@<export_version>` and agent cards bind a reasoning level: the export must keep its schema, give ref-safe unique record ids, and state each card's reasoning levels as a fact (a value or an explicit unknown). | `model-atlas.export/1` 2026.11.03-1 |
+| `model-atlas/registry-join` | the model-facts registry | Field-evaluation records cite registry records as `<id>@<export_version>` and agent cards bind a reasoning level: the export must keep its schema, give ref-safe unique record ids, and state each card's reasoning levels as a fact (a value or an explicit unknown). | `model-atlas.export/1` 2026.11.17-7 |
 
 Run one: `bun customer-tests/model-atlas/registry-join.ts customer-tests/model-atlas/fixtures/model-atlas.export-2026.11.17-7.json <sha256>`.
 
