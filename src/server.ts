@@ -93,7 +93,7 @@ const ValidateEvalRowsOutputSchema = z
     valid: z.boolean(),
     closed: z.enum(EVAL_ROW_CLOSED_STATES),
     lines: NonNegativeCountSchema,
-    versions: z.object({ "1": NonNegativeCountSchema, "2": NonNegativeCountSchema }).strict(),
+    versions: z.object({ "1": NonNegativeCountSchema, "2": NonNegativeCountSchema, "3": NonNegativeCountSchema }).strict(),
     problems: z.array(
       z
         .object({
@@ -227,7 +227,7 @@ function evalRowReportMarkdown(report: EvalRowReport): string {
     "",
     `Valid: ${report.valid ? "yes" : "no"}`,
     `Closed: ${report.closed}`,
-    `Lines: ${report.lines} (/1: ${report.versions["1"]}, /2: ${report.versions["2"]})`,
+    `Lines: ${report.lines} (/1: ${report.versions["1"]}, /2: ${report.versions["2"]}, /3: ${report.versions["3"]})`,
     `Results: ${report.summary.results}; not started: ${report.summary.not_started}`,
     ...shownProblems.map((problem) => `- ${problem.line === null ? "file" : `line ${problem.line}`} \`${problem.path}\` ${problem.code}: ${problem.detail}`),
     ...(report.problems.length > shownProblems.length ? [`- and ${report.problems.length - shownProblems.length} more`] : []),
@@ -402,7 +402,7 @@ export function createMisterCleanServer(options: MisterCleanServerOptions = {}):
     {
       title: "Validate mister-clean eval rows",
       description:
-        "Validate the text of one mister-clean.eval-row JSONL file (versions /1 and /2) and its sha256 sidecar text. Returns every problem with its line, field path and stable code, and counts not_started rows apart from results. This tool reads no path and changes nothing.",
+        "Validate the text of one mister-clean.eval-row JSONL file (versions /1, /2 and /3) and its sha256 sidecar text. Returns every problem with its line, field path and stable code, and counts not_started rows apart from results. This tool reads no path and changes nothing.",
       inputSchema: ValidateEvalRowsInputSchema,
       outputSchema: ValidateEvalRowsOutputSchema,
       annotations: {

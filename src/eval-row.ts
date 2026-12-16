@@ -2,13 +2,17 @@ import { canonicalSha256, sha256Bytes } from "./canonical-digest.js";
 import { canonicalJson } from "./canonical-json.js";
 import { isTimestamp, timestampMillis } from "./timestamp.js";
 
-export const EVAL_ROW_VERSIONS = ["1", "2"] as const;
+export const EVAL_ROW_VERSIONS = ["1", "2", "3"] as const;
 export type EvalRowVersion = (typeof EVAL_ROW_VERSIONS)[number];
 
 export const EVAL_ROW_SCHEMA_IDS: Readonly<Record<EvalRowVersion, string>> = {
   "1": "mister-clean.eval-row/1",
   "2": "mister-clean.eval-row/2",
+  "3": "mister-clean.eval-row/3",
 };
+
+const NOT_STARTED_VERSIONS: ReadonlySet<EvalRowVersion> = new Set<EvalRowVersion>(["2", "3"]);
+const EXECUTION_VERSIONS: ReadonlySet<EvalRowVersion> = new Set<EvalRowVersion>(["3"]);
 
 export const TASK_KINDS = ["writer", "judge", "other"] as const;
 export const IDENTITY_SOURCES = ["route_response", "harness_log", "config", "pane_title"] as const;
@@ -22,9 +26,12 @@ export const TIER_REGISTRY_VERSIONS = ["tier-drop.registry/1", "tier-drop.regist
 export const EVIDENCE_KINDS = ["harness_log", "answer", "gate_receipt", "judge_input"] as const;
 export const NOT_STARTED_KINDS = ["host_probe", "host_caps", "host_family_rule", "seat_start", "other"] as const;
 
+const GATE_OUTCOMES_V2 = ["accepted", "rejected", "not_judged", "error", "not_started"] as const;
+
 export const GATE_OUTCOMES: Readonly<Record<EvalRowVersion, readonly string[]>> = {
   "1": ["accepted", "rejected", "not_judged", "error"],
-  "2": ["accepted", "rejected", "not_judged", "error", "not_started"],
+  "2": GATE_OUTCOMES_V2,
+  "3": GATE_OUTCOMES_V2,
 };
 
 export const PHASE_SCOUT_LABEL_PREFIX = "isolated phase, stand-in inputs";
@@ -53,7 +60,7 @@ export type Kind =
   | { readonly type: "relative_path" }
   | { readonly type: "boolean" }
   | { readonly type: "true" }
-  | { readonly type: "integer"; readonly minimum: number }
+  | { readonly type: "integer"; readonly minimum?: number }
   | { readonly type: "enum"; readonly values: readonly string[] }
   | { readonly type: "object"; readonly fields: readonly Field[] }
   | { readonly type: "array"; readonly items: Kind; readonly minItems: number };
@@ -176,11 +183,24 @@ const VERSION_2_ADDITIONS: readonly Field[] = [
   field("label", TEXT, true),
 ];
 
+const FIELDS_V2: readonly Field[] = [
+  ...FIELDS_V1.map((base) => VERSION_2_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
+  ...VERSION_2_ADDITIONS,
+];
+
+const VERSION_3_REPLACEMENTS: readonly Field[] = [field("schema", enumOf([EVAL_ROW_SCHEMA_IDS["3"]]))];
+
+const VERSION_3_ADDITIONS: readonly Field[] = [
+  field("execution", { type: "object", fields: [field("exit_code", { type: "integer" }, true)] }),
+  field("artifact", { type: "object", fields: [field("checks_passed", COUNT), field("checks_total", COUNT)] }, true),
+];
+
 const DECLARATIONS: Readonly<Record<EvalRowVersion, readonly Field[]>> = {
   "1": FIELDS_V1,
-  "2": [
-    ...FIELDS_V1.map((base) => VERSION_2_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
-    ...VERSION_2_ADDITIONS,
+  "2": FIELDS_V2,
+  "3": [
+    ...FIELDS_V2.map((base) => VERSION_3_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
+    ...VERSION_3_ADDITIONS,
   ],
 };
 
@@ -225,7 +245,13 @@ export type EvalRowProblemCode =
   | "R9_duplicate_row_id"
   | "R10_sidecar_missing"
   | "R10_sidecar_malformed"
-  | "R10_sidecar_mismatch";
+  | "R10_sidecar_mismatch"
+  | "R11_exhausted_accepted"
+  | "R11_nonzero_exit_accepted"
+  | "R11_accepted_without_clean_exit"
+  | "R12_artifact_counts"
+  | "R12_not_started_execution"
+  | "R13_measured_output_tokens_null";
 
 export interface EvalRowProblem {
   readonly line: number | null;
@@ -238,7 +264,7 @@ export interface EvalRowReport {
   readonly valid: boolean;
   readonly closed: EvalRowClosedState;
   readonly lines: number;
-  readonly versions: { readonly "1": number; readonly "2": number };
+  readonly versions: Readonly<Record<EvalRowVersion, number>>;
   readonly problems: readonly EvalRowProblem[];
   readonly summary: {
     readonly results: number;
@@ -287,7 +313,7 @@ function expectation(kind: Kind): string {
     case "relative_path": return "a relative path string";
     case "boolean": return "a boolean";
     case "true": return "true or null";
-    case "integer": return `an integer of at least ${kind.minimum}`;
+    case "integer": return kind.minimum === undefined ? "an integer" : `an integer of at least ${kind.minimum}`;
     case "enum": return `one of ${kind.values.join(", ")}`;
     case "object": return "an object";
     case "array": return "an array";
@@ -339,7 +365,7 @@ function validateValue(value: unknown, kind: Kind, nullable: boolean, path: stri
     case "integer":
       if (typeof value !== "number" || !Number.isSafeInteger(value)) {
         report(path, "R4_wrong_type", `expected an integer, got ${typeof value === "number" ? shown(value) : typeName(value)}`);
-      } else if (value < kind.minimum) {
+      } else if (kind.minimum !== undefined && value < kind.minimum) {
         report(path, "R4_out_of_range", `expected ${expectation(kind)}, got ${value}`);
       }
       return;
@@ -396,6 +422,45 @@ export function computeEvalRowId(row: Row): string | undefined {
   }
 }
 
+function wholeCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function checkExecution(row: Row, outcome: string | undefined, report: Report): void {
+  const accepted = outcome === "accepted";
+  const notStarted = outcome === "not_started";
+  const execution = row.execution;
+  const exitCode = isRecord(execution) && Object.hasOwn(execution, "exit_code") ? execution.exit_code : undefined;
+  const exitCodeIsInteger = typeof exitCode === "number" && Number.isSafeInteger(exitCode);
+
+  if (accepted && exitCodeIsInteger && exitCode !== 0) {
+    report("$.execution.exit_code", "R11_nonzero_exit_accepted", `a run that exited ${exitCode} is never accepted`);
+  }
+  if (accepted && exitCode === null) {
+    report("$.execution.exit_code", "R11_accepted_without_clean_exit", "an accepted row needs exit_code 0, got null");
+  }
+
+  const artifact = row.artifact;
+  if (isRecord(artifact) && wholeCount(artifact.checks_passed) && wholeCount(artifact.checks_total) && artifact.checks_passed > artifact.checks_total) {
+    report("$.artifact.checks_passed", "R12_artifact_counts", `checks_passed ${artifact.checks_passed} exceeds checks_total ${artifact.checks_total}`);
+  }
+
+  if (notStarted) {
+    if (exitCode !== undefined && exitCode !== null) {
+      report("$.execution", "R12_not_started_execution", "a not_started row carries exit_code null");
+    }
+    if (Object.hasOwn(row, "artifact") && artifact !== null) {
+      report("$.artifact", "R12_not_started_execution", "a not_started row carries artifact null");
+    }
+  }
+
+  const tokens = row.tokens;
+  const measured = row.tokens_source === "route_usage" || row.tokens_source === "harness_log";
+  if (measured && !notStarted && isRecord(tokens) && tokens.output === null) {
+    report("$.tokens.output", "R13_measured_output_tokens_null", `tokens_source ${String(row.tokens_source)} measures output tokens; write 0 for a measured zero, never null`);
+  }
+}
+
 function checkDependencies(row: Row, version: EvalRowVersion, report: Report): void {
   const outcome = stringField(row, "gate_outcome");
   const outcomeKnown = outcome !== undefined && GATE_OUTCOMES[version].includes(outcome);
@@ -409,6 +474,10 @@ function checkDependencies(row: Row, version: EvalRowVersion, report: Report): v
         needsReceipt ? `gate_outcome ${outcome} requires a gate_receipt` : `gate_outcome ${outcome} requires gate_receipt null`,
       );
     }
+  }
+
+  if (outcome === "accepted" && isRecord(row.exhaustion) && row.exhaustion.exhausted === true) {
+    report("$.gate_outcome", "R11_exhausted_accepted", "a run that hit a limit is never accepted; exhaustion.exhausted is true");
   }
 
   const costSource = stringField(row, "cost_source");
@@ -459,7 +528,9 @@ function checkDependencies(row: Row, version: EvalRowVersion, report: Report): v
     }
   }
 
-  if (version === "2") {
+  if (EXECUTION_VERSIONS.has(version)) checkExecution(row, outcome, report);
+
+  if (NOT_STARTED_VERSIONS.has(version)) {
     if (outcomeKnown && Object.hasOwn(row, "not_started")) {
       const notStarted = outcome === "not_started";
       if (notStarted !== (row.not_started !== null)) {
@@ -484,7 +555,7 @@ function checkDependencies(row: Row, version: EvalRowVersion, report: Report): v
 }
 
 interface Tally {
-  readonly versions: { "1": number; "2": number };
+  readonly versions: Record<EvalRowVersion, number>;
   results: number;
   notStarted: number;
   readonly byOutcome: Map<string, number>;
@@ -547,7 +618,7 @@ function sidecarState(
 
 export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, options: EvalRowValidateOptions = {}): EvalRowReport {
   const problems: EvalRowProblem[] = [];
-  const tally: Tally = { versions: { "1": 0, "2": 0 }, results: 0, notStarted: 0, byOutcome: new Map() };
+  const tally: Tally = { versions: { "1": 0, "2": 0, "3": 0 }, results: 0, notStarted: 0, byOutcome: new Map() };
   const closeState = sidecarState(jsonl, sidecar, options.allowUnclosed === true);
   let lines = countLines(jsonl);
 
@@ -622,7 +693,7 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
     valid: problems.length === 0,
     closed: closeState.closed,
     lines,
-    versions: { "1": tally.versions["1"], "2": tally.versions["2"] },
+    versions: { "1": tally.versions["1"], "2": tally.versions["2"], "3": tally.versions["3"] },
     problems,
     summary: { results: tally.results, not_started: tally.notStarted, by_gate_outcome: byGateOutcome },
   };
@@ -649,7 +720,7 @@ function schemaFor(kind: Kind, nullable: boolean): JsonObject {
       };
     case "boolean": return { type: jsonType("boolean", nullable) };
     case "true": return { type: jsonType("boolean", nullable), enum: nullable ? [true, null] : [true] };
-    case "integer": return { type: jsonType("integer", nullable), minimum: kind.minimum };
+    case "integer": return kind.minimum === undefined ? { type: jsonType("integer", nullable) } : { type: jsonType("integer", nullable), minimum: kind.minimum };
     case "enum": return { type: jsonType("string", nullable), enum: nullable ? [...kind.values, null] : [...kind.values] };
     case "object":
       return {
