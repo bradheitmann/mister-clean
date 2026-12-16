@@ -49,6 +49,7 @@ export const PHASE_SCOUT_LABEL_PREFIX = "isolated phase, stand-in inputs";
 export const SHA256_PATTERN = "^[0-9a-f]{64}$";
 export const GIT_COMMIT_PATTERN = "^[0-9a-f]{40}$";
 export const DECIMAL_PATTERN = "^(0|[1-9][0-9]*)(\\.[0-9]{1,8})?$";
+export const SIGNED_DECIMAL_PATTERN = "^-?(0|[1-9][0-9]*)(\\.[0-9]{1,8})?$";
 export const TIMESTAMP_SHAPE_PATTERN = "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\\.[0-9]{3}Z$";
 export const RELATIVE_PATH_FORBIDDEN_PATTERNS = [
   "^[/\\\\~]",
@@ -59,6 +60,7 @@ export const RELATIVE_PATH_FORBIDDEN_PATTERNS = [
 const SHA256 = new RegExp(SHA256_PATTERN, "u");
 const GIT_COMMIT = new RegExp(GIT_COMMIT_PATTERN, "u");
 const DECIMAL = new RegExp(DECIMAL_PATTERN, "u");
+const SIGNED_DECIMAL = new RegExp(SIGNED_DECIMAL_PATTERN, "u");
 const FORBIDDEN_PATHS = RELATIVE_PATH_FORBIDDEN_PATTERNS.map((pattern) => new RegExp(pattern, "u"));
 
 export type Kind =
@@ -67,13 +69,15 @@ export type Kind =
   | { readonly type: "git_commit" }
   | { readonly type: "timestamp" }
   | { readonly type: "decimal" }
+  | { readonly type: "signed_decimal" }
+  | { readonly type: "pattern"; readonly pattern: string; readonly expected: string }
   | { readonly type: "relative_path" }
   | { readonly type: "boolean" }
   | { readonly type: "true" }
   | { readonly type: "integer"; readonly minimum?: number }
   | { readonly type: "enum"; readonly values: readonly string[] }
   | { readonly type: "object"; readonly fields: readonly Field[] }
-  | { readonly type: "array"; readonly items: Kind; readonly minItems: number };
+  | { readonly type: "array"; readonly items: Kind; readonly minItems: number; readonly nullableItems?: boolean };
 
 export interface Field {
   readonly name: string;
@@ -81,11 +85,11 @@ export interface Field {
   readonly nullable: boolean;
 }
 
-function field(name: string, kind: Kind, nullable = false): Field {
+export function field(name: string, kind: Kind, nullable = false): Field {
   return { name, kind, nullable };
 }
 
-function enumOf(values: readonly string[]): Kind {
+export function enumOf(values: readonly string[]): Kind {
   return { type: "enum", values };
 }
 
@@ -295,19 +299,19 @@ export interface EvalRowValidateOptions {
   readonly allowUnclosed?: boolean;
 }
 
-type Row = Readonly<Record<string, unknown>>;
+export type Row = Readonly<Record<string, unknown>>;
 type Report = (path: string, code: EvalRowProblemCode, detail: string) => void;
 
-function isRecord(value: unknown): value is Row {
+export function isRecord(value: unknown): value is Row {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function typeName(value: unknown): string {
+export function typeName(value: unknown): string {
   if (value === null) return "null";
   return Array.isArray(value) ? "array" : typeof value;
 }
 
-function shown(value: unknown): string {
+export function shown(value: unknown): string {
   const text = JSON.stringify(value) ?? String(value);
   return text.length > 48 ? `${text.slice(0, 45)}...` : text;
 }
@@ -328,6 +332,8 @@ function expectation(kind: Kind): string {
     case "git_commit": return "a string of 40 lowercase hex digits";
     case "timestamp": return "a UTC timestamp YYYY-MM-DDTHH:MM:SS.sssZ";
     case "decimal": return "a decimal string with at most 8 places";
+    case "signed_decimal": return "a decimal string with at most 8 places and an optional leading minus";
+    case "pattern": return kind.expected;
     case "relative_path": return "a relative path string";
     case "boolean": return "a boolean";
     case "true": return "true or null";
@@ -338,87 +344,122 @@ function expectation(kind: Kind): string {
   }
 }
 
-function validateString(value: unknown, kind: Kind, path: string, report: Report, accept: (text: string) => boolean, code: EvalRowProblemCode): void {
+export type ValueProblemRole =
+  | "wrong_type"
+  | "bad_format"
+  | "out_of_range"
+  | "not_in_set"
+  | "too_few_items"
+  | "path_not_relative"
+  | "unknown_key"
+  | "missing_key";
+
+export type ValueEmit = (path: string, role: ValueProblemRole, detail: string) => void;
+
+const EVAL_ROW_VALUE_CODES: Readonly<Record<ValueProblemRole, EvalRowProblemCode>> = {
+  wrong_type: "R4_wrong_type",
+  bad_format: "R4_bad_format",
+  out_of_range: "R4_out_of_range",
+  not_in_set: "R5_not_in_set",
+  too_few_items: "R7_too_few_items",
+  path_not_relative: "R7_path_not_relative",
+  unknown_key: "R2_unknown_key",
+  missing_key: "R3_missing_key",
+};
+
+function validateString(value: unknown, kind: Kind, path: string, emit: ValueEmit, accept: (text: string) => boolean): void {
   if (typeof value !== "string") {
-    report(path, "R4_wrong_type", `expected ${expectation(kind)}, got ${typeName(value)}`);
+    emit(path, "wrong_type", `expected ${expectation(kind)}, got ${typeName(value)}`);
   } else if (!accept(value)) {
-    report(path, code, `expected ${expectation(kind)}, got ${shown(value)}`);
+    emit(path, "bad_format", `expected ${expectation(kind)}, got ${shown(value)}`);
   }
 }
 
-function validateValue(value: unknown, kind: Kind, nullable: boolean, path: string, report: Report): void {
+export function validateKind(value: unknown, kind: Kind, nullable: boolean, path: string, emit: ValueEmit): void {
   if (value === null) {
-    if (!nullable) report(path, "R4_wrong_type", `expected ${expectation(kind)}, got null`);
+    if (!nullable) emit(path, "wrong_type", `expected ${expectation(kind)}, got null`);
     return;
   }
   switch (kind.type) {
     case "string":
-      if (typeof value !== "string") report(path, "R4_wrong_type", `expected a string, got ${typeName(value)}`);
+      if (typeof value !== "string") emit(path, "wrong_type", `expected a string, got ${typeName(value)}`);
       return;
     case "sha256":
-      validateString(value, kind, path, report, (text) => SHA256.test(text), "R4_bad_format");
+      validateString(value, kind, path, emit, (text) => SHA256.test(text));
       return;
     case "git_commit":
-      validateString(value, kind, path, report, (text) => GIT_COMMIT.test(text), "R4_bad_format");
+      validateString(value, kind, path, emit, (text) => GIT_COMMIT.test(text));
       return;
     case "timestamp":
-      validateString(value, kind, path, report, (text) => isTimestamp(text, "canonical_utc"), "R4_bad_format");
+      validateString(value, kind, path, emit, (text) => isTimestamp(text, "canonical_utc"));
       return;
     case "decimal":
-      validateString(value, kind, path, report, (text) => DECIMAL.test(text), "R4_bad_format");
+      validateString(value, kind, path, emit, (text) => DECIMAL.test(text));
       return;
+    case "signed_decimal":
+      validateString(value, kind, path, emit, (text) => SIGNED_DECIMAL.test(text));
+      return;
+    case "pattern": {
+      const accepted = new RegExp(kind.pattern, "u");
+      validateString(value, kind, path, emit, (text) => accepted.test(text));
+      return;
+    }
     case "relative_path":
-      if (typeof value !== "string") report(path, "R4_wrong_type", `expected a string, got ${typeName(value)}`);
+      if (typeof value !== "string") emit(path, "wrong_type", `expected a string, got ${typeName(value)}`);
       else if (value.length === 0 || FORBIDDEN_PATHS.some((forbidden) => forbidden.test(value))) {
-        report(path, "R7_path_not_relative", "a path must be non-empty, relative to the run folder, and have no .. segment");
+        emit(path, "path_not_relative", "a path must be non-empty, relative to the run folder, and have no .. segment");
       }
       return;
     case "boolean":
-      if (typeof value !== "boolean") report(path, "R4_wrong_type", `expected a boolean, got ${typeName(value)}`);
+      if (typeof value !== "boolean") emit(path, "wrong_type", `expected a boolean, got ${typeName(value)}`);
       return;
     case "true":
-      if (typeof value !== "boolean") report(path, "R4_wrong_type", `expected true or null, got ${typeName(value)}`);
-      else if (!value) report(path, "R4_bad_format", "expected true or null, got false");
+      if (typeof value !== "boolean") emit(path, "wrong_type", `expected true or null, got ${typeName(value)}`);
+      else if (!value) emit(path, "bad_format", "expected true or null, got false");
       return;
     case "integer":
       if (typeof value !== "number" || !Number.isSafeInteger(value)) {
-        report(path, "R4_wrong_type", `expected an integer, got ${typeof value === "number" ? shown(value) : typeName(value)}`);
+        emit(path, "wrong_type", `expected an integer, got ${typeof value === "number" ? shown(value) : typeName(value)}`);
       } else if (kind.minimum !== undefined && value < kind.minimum) {
-        report(path, "R4_out_of_range", `expected ${expectation(kind)}, got ${value}`);
+        emit(path, "out_of_range", `expected ${expectation(kind)}, got ${value}`);
       }
       return;
     case "enum":
-      if (typeof value !== "string") report(path, "R4_wrong_type", `expected a string, got ${typeName(value)}`);
-      else if (!kind.values.includes(value)) report(path, "R5_not_in_set", `expected ${expectation(kind)}, got ${shown(value)}`);
+      if (typeof value !== "string") emit(path, "wrong_type", `expected a string, got ${typeName(value)}`);
+      else if (!kind.values.includes(value)) emit(path, "not_in_set", `expected ${expectation(kind)}, got ${shown(value)}`);
       return;
     case "object": {
       if (!isRecord(value)) {
-        report(path, "R4_wrong_type", `expected an object, got ${typeName(value)}`);
+        emit(path, "wrong_type", `expected an object, got ${typeName(value)}`);
         return;
       }
       const declared = new Set(kind.fields.map((entry) => entry.name));
       for (const key of Object.keys(value)) {
-        if (!declared.has(key)) report(`${path}.${key}`, "R2_unknown_key", "key is not declared for this version");
+        if (!declared.has(key)) emit(`${path}.${key}`, "unknown_key", "key is not declared for this version");
       }
       for (const entry of kind.fields) {
         const entryPath = `${path}.${entry.name}`;
         if (!Object.hasOwn(value, entry.name)) {
-          report(entryPath, "R3_missing_key", entry.nullable ? "required key is absent; a nullable key carries null" : "required key is absent");
+          emit(entryPath, "missing_key", entry.nullable ? "required key is absent; a nullable key carries null" : "required key is absent");
         } else {
-          validateValue(value[entry.name], entry.kind, entry.nullable, entryPath, report);
+          validateKind(value[entry.name], entry.kind, entry.nullable, entryPath, emit);
         }
       }
       return;
     }
     case "array":
       if (!Array.isArray(value)) {
-        report(path, "R4_wrong_type", `expected an array, got ${typeName(value)}`);
+        emit(path, "wrong_type", `expected an array, got ${typeName(value)}`);
         return;
       }
-      if (value.length < kind.minItems) report(path, "R7_too_few_items", `expected at least ${kind.minItems} entries, got ${value.length}`);
-      value.forEach((item: unknown, index) => validateValue(item, kind.items, false, `${path}[${index}]`, report));
+      if (value.length < kind.minItems) emit(path, "too_few_items", `expected at least ${kind.minItems} entries, got ${value.length}`);
+      value.forEach((item: unknown, index) => validateKind(item, kind.items, kind.nullableItems === true, `${path}[${index}]`, emit));
       return;
   }
+}
+
+function validateValue(value: unknown, kind: Kind, nullable: boolean, path: string, report: Report): void {
+  validateKind(value, kind, nullable, path, (entryPath, role, detail) => report(entryPath, EVAL_ROW_VALUE_CODES[role], detail));
 }
 
 const ID_STRING_KEYS = ["run_id", "lineage_id", "task_id", "harness", "model_requested", "route", "reasoning"] as const;
@@ -591,7 +632,11 @@ function countRow(row: Row, version: EvalRowVersion, tally: Tally): void {
   tally.byOutcome.set(outcome, (tally.byOutcome.get(outcome) ?? 0) + 1);
 }
 
-function splitLines(text: string): { readonly rows: readonly string[]; readonly finalLf: boolean } {
+export const CRLF_DETAIL = "lines end with LF only, not CRLF";
+export const MISSING_FINAL_LF_DETAIL = "the last line does not end with LF";
+export const NOT_CANONICAL_DETAIL = "the line is not byte-equal to the canonical JSON (RFC 8785) of what it parses to";
+
+export function splitLines(text: string): { readonly rows: readonly string[]; readonly finalLf: boolean } {
   if (text.length === 0) return { rows: [], finalLf: true };
   const rows = text.split("\n");
   const finalLf = text.endsWith("\n");
@@ -599,39 +644,91 @@ function splitLines(text: string): { readonly rows: readonly string[]; readonly 
   return { rows, finalLf };
 }
 
-function countLines(bytes: Uint8Array): number {
+export function countLines(bytes: Uint8Array): number {
   let lines = 0;
   for (const byte of bytes) if (byte === 0x0a) lines += 1;
   return bytes.length > 0 && bytes[bytes.length - 1] !== 0x0a ? lines + 1 : lines;
 }
+
+export type RecordLineFaultKind = "blank" | "not_json" | "not_object";
+
+export interface RecordLineInspection {
+  readonly fault?: { readonly kind: RecordLineFaultKind; readonly detail: string };
+  readonly record: Row;
+  readonly canonical: string | undefined;
+}
+
+export function inspectRecordLine(content: string): RecordLineInspection {
+  if (content.trim().length === 0) {
+    return { fault: { kind: "blank", detail: "a blank or whitespace-only line is not a row" }, record: {}, canonical: undefined };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return { fault: { kind: "not_json", detail: "the line is not valid JSON" }, record: {}, canonical: undefined };
+  }
+  if (!isRecord(parsed)) {
+    return { fault: { kind: "not_object", detail: `expected an object, got ${typeName(parsed)}` }, record: {}, canonical: undefined };
+  }
+  let canonical: string | undefined;
+  try {
+    canonical = canonicalJson(parsed);
+  } catch {
+    canonical = undefined;
+  }
+  return { record: parsed, canonical };
+}
+
+const EVAL_ROW_LINE_FAULT_CODES: Readonly<Record<RecordLineFaultKind, EvalRowProblemCode>> = {
+  blank: "R9_blank_line",
+  not_json: "R9_not_json",
+  not_object: "R4_wrong_type",
+};
+
+export type SidecarFailureKind = "missing" | "malformed" | "mismatch";
+
+export interface SidecarVerdict {
+  readonly closed: EvalRowClosedState;
+  readonly failure?: { readonly kind: SidecarFailureKind; readonly detail: string };
+}
+
+export function sidecarVerdict(bytes: Uint8Array, sidecar: string | null, allowUnclosed: boolean): SidecarVerdict {
+  if (sidecar === null) {
+    if (allowUnclosed) return { closed: "unclosed" };
+    return {
+      closed: "sidecar_missing",
+      failure: { kind: "missing", detail: "the file has no sha256 sidecar; pass --no-sidecar to validate an unclosed file" },
+    };
+  }
+  const token = sidecar.trim().split(/\s+/u)[0] ?? "";
+  if (!SHA256.test(token)) {
+    return { closed: "sidecar_mismatch", failure: { kind: "malformed", detail: "the sidecar's first token must be 64 lowercase hex digits" } };
+  }
+  const digest = sha256Bytes(bytes);
+  if (token !== digest) {
+    return { closed: "sidecar_mismatch", failure: { kind: "mismatch", detail: `the sidecar names ${token} but the file's sha256 is ${digest}` } };
+  }
+  return { closed: "sidecar_match" };
+}
+
+const EVAL_ROW_SIDECAR_CODES: Readonly<Record<SidecarFailureKind, EvalRowProblemCode>> = {
+  missing: "R10_sidecar_missing",
+  malformed: "R10_sidecar_malformed",
+  mismatch: "R10_sidecar_mismatch",
+};
 
 function sidecarState(
   bytes: Uint8Array,
   sidecar: string | null,
   allowUnclosed: boolean,
 ): { readonly closed: EvalRowClosedState; readonly problem?: EvalRowProblem } {
-  if (sidecar === null) {
-    if (allowUnclosed) return { closed: "unclosed" };
-    return {
-      closed: "sidecar_missing",
-      problem: { line: null, path: "sidecar", code: "R10_sidecar_missing", detail: "the file has no sha256 sidecar; pass --no-sidecar to validate an unclosed file" },
-    };
-  }
-  const token = sidecar.trim().split(/\s+/u)[0] ?? "";
-  if (!SHA256.test(token)) {
-    return {
-      closed: "sidecar_mismatch",
-      problem: { line: null, path: "sidecar", code: "R10_sidecar_malformed", detail: "the sidecar's first token must be 64 lowercase hex digits" },
-    };
-  }
-  const digest = sha256Bytes(bytes);
-  if (token !== digest) {
-    return {
-      closed: "sidecar_mismatch",
-      problem: { line: null, path: "sidecar", code: "R10_sidecar_mismatch", detail: `the sidecar names ${token} but the file's sha256 is ${digest}` },
-    };
-  }
-  return { closed: "sidecar_match" };
+  const verdict = sidecarVerdict(bytes, sidecar, allowUnclosed);
+  if (verdict.failure === undefined) return { closed: verdict.closed };
+  return {
+    closed: verdict.closed,
+    problem: { line: null, path: "sidecar", code: EVAL_ROW_SIDECAR_CODES[verdict.failure.kind], detail: verdict.failure.detail },
+  };
 }
 
 export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, options: EvalRowValidateOptions = {}): EvalRowReport {
@@ -659,27 +756,12 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
         report("$", "R9_crlf", "lines end with LF only, not CRLF");
         content = content.slice(0, -1);
       }
-      if (!split.finalLf && line === split.rows.length) report("$", "R9_missing_final_lf", "the last line does not end with LF");
-      if (content.trim().length === 0) {
-        report("$", "R9_blank_line", "a blank or whitespace-only line is not a row");
+      if (!split.finalLf && line === split.rows.length) report("$", "R9_missing_final_lf", MISSING_FINAL_LF_DETAIL);
+      const inspected = inspectRecordLine(content);
+      const { record: parsed, canonical } = inspected;
+      if (inspected.fault !== undefined) {
+        report("$", EVAL_ROW_LINE_FAULT_CODES[inspected.fault.kind], inspected.fault.detail);
         return;
-      }
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(content);
-      } catch {
-        report("$", "R9_not_json", "the line is not valid JSON");
-        return;
-      }
-      if (!isRecord(parsed)) {
-        report("$", "R4_wrong_type", `expected an object, got ${typeName(parsed)}`);
-        return;
-      }
-      let canonical: string | undefined;
-      try {
-        canonical = canonicalJson(parsed);
-      } catch {
-        canonical = undefined;
       }
       if (canonical !== content) report("$", "R9_not_canonical", "the line is not byte-equal to the canonical JSON (RFC 8785) of what it parses to");
 
@@ -730,6 +812,8 @@ function schemaFor(kind: Kind, nullable: boolean): JsonObject {
     case "git_commit": return { type: jsonType("string", nullable), pattern: GIT_COMMIT_PATTERN };
     case "timestamp": return { type: jsonType("string", nullable), pattern: TIMESTAMP_SHAPE_PATTERN };
     case "decimal": return { type: jsonType("string", nullable), pattern: DECIMAL_PATTERN };
+    case "signed_decimal": return { type: jsonType("string", nullable), pattern: SIGNED_DECIMAL_PATTERN };
+    case "pattern": return { type: jsonType("string", nullable), pattern: kind.pattern };
     case "relative_path":
       return {
         type: jsonType("string", nullable),
@@ -747,7 +831,7 @@ function schemaFor(kind: Kind, nullable: boolean): JsonObject {
         required: kind.fields.map((entry) => entry.name).sort(),
         additionalProperties: false,
       };
-    case "array": return { type: "array", items: schemaFor(kind.items, false), minItems: kind.minItems };
+    case "array": return { type: "array", items: schemaFor(kind.items, kind.nullableItems === true), minItems: kind.minItems };
   }
 }
 

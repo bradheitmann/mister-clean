@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import { canonicalJson } from "./canonical-json.js";
 import { validateDecisionEvidenceFile, type DecisionEvidenceReport } from "./decision-evidence.js";
+import { validateEvalRowFile } from "./eval-row.js";
 
 type Line = Record<string, unknown>;
 type Edit = (line: Line) => void;
@@ -687,5 +688,37 @@ describe("file form and sidecar", () => {
   it("accepts an empty file with a matching sidecar", () => {
     const bytes = new Uint8Array();
     expect(validateDecisionEvidenceFile(bytes, sha256(bytes))).toMatchObject({ valid: true, closed: "sidecar_match", lines: 0, summary: { decisions: 0, aggregates: 0, groups: 0 } });
+  });
+});
+
+describe("file form messages", () => {
+  const detailFor = (problems: ReadonlyArray<{ readonly code: string; readonly detail: string }>, code: string): string | undefined =>
+    problems.find((problem) => problem.code === code)?.detail;
+
+  it("words every file-form and sidecar problem exactly as eval-row words it", () => {
+    const cases: ReadonlyArray<readonly [string, string, string]> = [
+      ["{}\r\n", "R9_crlf", "D9_crlf"],
+      ["{}", "R9_missing_final_lf", "D9_missing_final_lf"],
+      ["\n", "R9_blank_line", "D9_blank_line"],
+      ["{\n", "R9_not_json", "D9_not_json"],
+      ["[]\n", "R4_wrong_type", "D1_type"],
+      ["{ }\n", "R9_not_canonical", "D9_not_canonical"],
+    ];
+    for (const [text, evalRowCode, code] of cases) {
+      const bytes = new TextEncoder().encode(text);
+      const evalRow = validateEvalRowFile(bytes, sha256(bytes));
+      const decisionEvidence = validateDecisionEvidenceFile(bytes, sha256(bytes));
+      expect(detailFor(evalRow.problems, evalRowCode)).toBeDefined();
+      expect(detailFor(decisionEvidence.problems, code)).toBe(detailFor(evalRow.problems, evalRowCode));
+    }
+    const bytes = new TextEncoder().encode("{}\n");
+    const sidecars: ReadonlyArray<readonly [string | null, string, string]> = [
+      [null, "R10_sidecar_missing", "D9_sidecar_missing"],
+      ["short", "R10_sidecar_malformed", "D9_sidecar_malformed"],
+      ["0".repeat(64), "R10_sidecar_mismatch", "D9_sidecar_mismatch"],
+    ];
+    for (const [sidecar, evalRowCode, code] of sidecars) {
+      expect(detailFor(validateDecisionEvidenceFile(bytes, sidecar).problems, code)).toBe(detailFor(validateEvalRowFile(bytes, sidecar).problems, evalRowCode));
+    }
   });
 });
