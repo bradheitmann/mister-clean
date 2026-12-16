@@ -1,0 +1,13 @@
+diff --git a/src/drift-canary.ts b/src/drift-canary.ts
+index 99e6e32..9540398 100644
+--- a/src/drift-canary.ts
++++ b/src/drift-canary.ts
+@@ -484,7 +484,7 @@ function atlasBreaches(route: CanaryRoute, atlas: CanaryAtlas, now: Instant): {
+   const breaches: CanaryBreach[] = [];
+   if (matched.status === "superseded") breaches.push(breach("route_superseded", null, matched.status, null));
+   const age = now.day - (dayNumber(matched.last_verified) as number);
+-  if (age > matched.freshness_days) breaches.push(breach("route_expired", matched.last_verified, now.date, String(matched.freshness_days)));
++  if (age >= matched.freshness_days) breaches.push(breach("route_expired", matched.last_verified, now.date, String(matched.freshness_days)));
+   return { breaches, matched };
+ }
+ 

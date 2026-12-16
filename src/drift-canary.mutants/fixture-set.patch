@@ -1,0 +1,13 @@
+diff --git a/src/drift-canary.ts b/src/drift-canary.ts
+index 99e6e32..ffc2011 100644
+--- a/src/drift-canary.ts
++++ b/src/drift-canary.ts
+@@ -494,7 +494,7 @@ function driftBreaches(base: CanaryRoute, candidate: CanaryRoute | undefined, po
+   const breaches: CanaryBreach[] = [];
+   const baseInputs = fingerprint(base.inputs);
+   const candidateInputs = fingerprint(candidate.inputs);
+-  if (baseInputs !== candidateInputs) breaches.push(breach("fixture_mismatch", baseInputs, candidateInputs, null));
++  if (base.inputs.length !== candidate.inputs.length) breaches.push(breach("fixture_mismatch", baseInputs, candidateInputs, null));
+   const fell = (code: BreachCode, before: string | null, after: string | null, limit: string): void => {
+     if (before !== null && after !== null && scaled(before) - scaled(after) > scaled(limit)) breaches.push(breach(code, before, after, limit));
+   };
