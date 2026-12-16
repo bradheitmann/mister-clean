@@ -455,6 +455,16 @@ describe("customer-test mutant", () => {
     expect(result.pass).toBe(false);
   });
 
+  it("whose executable does not exist is an ordinary failure, never hash_sensitive", async () => {
+    const result = await runScenario(scenario({ argv: ["no-such-executable-for-customer-test", "{artifact}"] }));
+    expect(result.refusal).toBeNull();
+    expect(result.pass).toBe(false);
+    expect(result.pass_pinned).toBe(false);
+    expect(result.neutral_control_pass).toBe(false);
+    expect(result.exit).toEqual({ pinned: null, current: null, neutral_control: null });
+    expect(result.mutants).toEqual([{ ref: "customer-tests/demo/mutants/field-change.patch", red: false, exit: null }]);
+  });
+
   it("list of two reports both, each on its own content", async () => {
     const result = await runScenario(scenario({ mutants: ["field-change.patch", "unchecked-field.patch"] }));
     expect(result.mutants).toEqual([

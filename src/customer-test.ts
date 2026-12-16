@@ -871,7 +871,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
       const outcome = await step(plan.neutralControl, "neutral control");
       exits = { ...exits, neutral_control: outcome.exit };
       neutralPass = outcome.exit === 0;
-      if (!halted && !neutralPass) {
+      if (!halted && !neutralPass && passPinned) {
         refusal ??= "hash_sensitive";
         halted = true;
       }
