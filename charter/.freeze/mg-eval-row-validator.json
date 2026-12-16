@@ -1,5 +1,5 @@
 {
-  "commit": "f96e13099d74fab4719231e29c6efcbf913978d7",
+  "commit": "b157d2911fa47d49932cf2207578ba32b57a0999",
   "entries": [
     {
       "mode": "100644",
@@ -94,9 +94,9 @@
     },
     {
       "mode": "100644",
-      "object": "3a040b73da2515e77350267ba039b756be95597b",
+      "object": "712cd6f3860a218435659518337487c5118c7e79",
       "path": "MANIFEST.sha256",
-      "sha256": "5f890f725ff32f46acf4f0d522cbe9a57adb49e6fddffa1c57d2d237850a6ba8",
+      "sha256": "e39031bf8326cc3a376cd1e8b6d356713e355c7e6d5c6014840c6c476e98cda8",
       "type": "blob"
     },
     {
@@ -332,9 +332,9 @@
     },
     {
       "mode": "100644",
-      "object": "b6d54271de88194d56707b8378610a037a75d21f",
+      "object": "3f6c531535a056f8bd41402cf8380c82ac180670",
       "path": "bin/mister-clean.js",
-      "sha256": "f89c83ba9b1842ce3efd2186bfed2a1abe7123dceb3e1d5be4adf686c17951bb",
+      "sha256": "61ca37a459be9decb79187f8b0ac8d6cb95e22d1b8f72f9ebe40deb3046299c6",
       "type": "blob"
     },
     {
@@ -423,16 +423,16 @@
     },
     {
       "mode": "100644",
-      "object": "7da2d0055d16ce34d74380851cb772aa4be08c64",
+      "object": "c194df547de2cae1f8f38d70d4c01b30660fe6df",
       "path": "charter/.dispatch/mg-eval-row-validator.json",
-      "sha256": "b2253afc4d5e8b3c7adad2a2ccda2722d88fb28d15a9eab26873bc598c8be4b0",
+      "sha256": "031642e9f582a6d31066e92411194b3bb394851be0afa3dcab7ff2737c13dd2f",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "92a5d218f1821850bc2df272cef0e6fcdb1c2203",
+      "object": "4c5204807c6daf97471e070ba7c95deff504d127",
       "path": "charter/.dispatch/mg-eval-row-validator.sha256",
-      "sha256": "3f2411960268f8ff96c49860cdd9749ebb72ee95d5b9d1cdbd872b296664794e",
+      "sha256": "3b6c4c04977af99ae659403286dd774ea14300ef67a03a48b32bb05f2e97ad8e",
       "type": "blob"
     },
     {
@@ -696,9 +696,9 @@
     },
     {
       "mode": "100644",
-      "object": "dbd0e573a301ea419fa80d2d5614966c89219a50",
+      "object": "713e7205028a310ea5aaac694d3b37d24b8d3103",
       "path": "charter/DONE/mg-eval-row-validator.md",
-      "sha256": "8e757583e99865bc90e0323daddd9fc2373eb49c37c9eccd6166f7afcb5687e2",
+      "sha256": "1728c3850991b0919897efac87e8a29c49cca5f547f109e96c2b8144db7e0c8d",
       "type": "blob"
     },
     {
@@ -3958,72 +3958,72 @@
     },
     {
       "mode": "100644",
-      "object": "50b4c276fba2aa7952e7409f486be6f43b7cc364",
+      "object": "e4057982610fcf59c53decd910e2fad81984abb2",
       "path": "src/eval-row.fixtures/negative-crlf.jsonl",
-      "sha256": "2cbe705dd53e58fe655bcd0f9ee7f87c83e84902c2530eb57717b272bc8dfbab",
+      "sha256": "6aaffc29e42476ac5ca14ba975b28eadb075b23f34e16428aa547a90233c39a9",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "0dab3e5c3beb5acaa4245a95fb0c58221862ca1f",
+      "object": "b55bc357a0bb740566599a37b3e2b0e8a075f81b",
       "path": "src/eval-row.fixtures/negative-crlf.sha256",
-      "sha256": "96e767c70dd2e77dd69c3af67f0617960c4fdad6d41de94be8db04efcdb9c129",
+      "sha256": "4a63a6028dab0dee43fa36d2be94109c4cd5c3cc232f0e81a1cde15c53bb49b3",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "36eca716ac7a20cc42085c19877e949b57b8aa61",
+      "object": "731bd65453d7fc8dd22d56152d27ca58733c443b",
       "path": "src/eval-row.fixtures/negative-duplicate-row-id.jsonl",
-      "sha256": "40dda349d92fecbc01bddb8538bd35cf96ae343984eeb460dbe83ceb156a131c",
+      "sha256": "219675484204b71a915b380574e9cdbb7320c1041c440b6852add4bdf124db62",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "46d52e39e8ebec9c5b960c3637ceeb8b3ed40485",
+      "object": "1c2f22841f33d3c96145e08fc60943fff0c75024",
       "path": "src/eval-row.fixtures/negative-duplicate-row-id.sha256",
-      "sha256": "59f11907a6e4b2c27b9e40e9990649f03b45e758e7876d16d96912d413b1e4eb",
+      "sha256": "5ab7c7ff6a05b5fbb7d8c86fafb9570277f8d809f6b44a947071a733c13f5c81",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "15dc1bfd8294c59fd0d08b77444a1f8bcd4598a9",
+      "object": "260feb8285baca46010fc9d3f0aeb4529b9161bf",
       "path": "src/eval-row.fixtures/negative-not-canonical.jsonl",
-      "sha256": "31e9d890108e56939d9f8946ae8fd1c6b4f6eecf0d6ddbbb97f93afce36362e7",
+      "sha256": "0135cb3bb650720edc5a76ee2085d2f7d4fe77ea2ba4702b93d5a4c8798cb6d4",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "59a683330cf796da53ae4b1b8bf2f67cbcf44b67",
+      "object": "331fd2bc883225a8d2b3571b630f06fb01b0ffab",
       "path": "src/eval-row.fixtures/negative-not-canonical.sha256",
-      "sha256": "38ff559232459244b0a6d54d44d229c3368a0de6d2213566be83fc135dc150f5",
+      "sha256": "794648bab3c18c262c9c06234b1f02707391fbebbd6a2b19e4312a10008dbfdc",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "dbc39ba3a22b9153cd3765572f5a587b4b30ef29",
+      "object": "85f4270afe63bb0ee01041f00f6e157dc8492f02",
       "path": "src/eval-row.fixtures/negative-unknown-key.jsonl",
-      "sha256": "48b914468fad300361e9e5e3fdefc5e2c344bb161d5d61706383f88b4810b837",
+      "sha256": "d75f53f017b2cfbb51086353268aae7df57592ccd6a88f6c08b1d6a2b8b3d588",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "6599023e57423531830a78a03dcef1558b2aec34",
+      "object": "bd9f029e30fdb0cab4e297a2c4117832eecc94fd",
       "path": "src/eval-row.fixtures/negative-unknown-key.sha256",
-      "sha256": "82098a40ca2ef741a42dbe8e26806ecf9dbc838f5fb681263365af6bfea8f2dd",
+      "sha256": "d4daa1f677bb802b44f7c2accd49245332194d57559a71ecfd13db7f98e26ea2",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "5926f0ba3105f43645ec3b84f2b68fee0a794096",
+      "object": "527d009c4ffe9e1f548d13b52e77b4ce0077b74e",
       "path": "src/eval-row.fixtures/valid-1.jsonl",
-      "sha256": "4f31cf327dafe54e40870ce8c480cfc53f2bef47e966b709ecec123a2f930462",
+      "sha256": "02bab76d07ee3489eb5370a14f982656db77ebe5806b1c56e76af68df38575e3",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "a768bb9279e1df045e724c67eda8f800dcb8911c",
+      "object": "68db0c1bf66309defe4991a135845d4ddb355197",
       "path": "src/eval-row.fixtures/valid-1.sha256",
-      "sha256": "b463a5f7712e7178fb36eece607fdd60d14f9cd9abd79ca533fbe3abe7f663ae",
+      "sha256": "aeef04cf8d300db6d8d7481ac14c24364c33a2f8b138de1b23bf087f723c2648",
       "type": "blob"
     },
     {
@@ -4042,86 +4042,86 @@
     },
     {
       "mode": "100644",
-      "object": "7ed78e1cb2d68236559867b080cc377dc9f5f27a",
+      "object": "bf4c407599baf44b91d7bdf49146d3d7ed7cdbe5",
       "path": "src/eval-row.mutants/R1.patch",
-      "sha256": "2163457c60ca6907cb25961b34d04b9bd5a96f3b309fa364a55619599e23bec3",
+      "sha256": "3cc2da6c838a503021b75413b60989f625954005539ee085016b655fa0b4ec37",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "4ca900904f203c6f8fa5e6e53bc0d24d0f7928a5",
+      "object": "2312dd93028c4f218151b4d14581049f6965378e",
       "path": "src/eval-row.mutants/R10.patch",
-      "sha256": "7f4458475e3440704d8cf237904d5b64a1a88c89009f39cbf9278c0e1e4d646b",
+      "sha256": "843cab05f9dd532e5572d415738c319c865ab917c7f42116cd5b458a2bbb03ff",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "8ad838950fe2e93203a7f096c957051451f6120a",
+      "object": "8b39e1d0eb9badea2bc72e2d35ac3e49306db697",
       "path": "src/eval-row.mutants/R2.patch",
-      "sha256": "7bb462b2e38cc56400f6e25cec7f5961f148b169adbebfc23f3b87a9d299dcf8",
+      "sha256": "941319bfcc4c7a31d425e054a5c321ba7c38fe87afb469e5ba47339941962a2b",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "3a2ac268deae6d95533eedc6cc2134580a156493",
+      "object": "ccaeef1d6be347d9b4218a48318438d44d2f3385",
       "path": "src/eval-row.mutants/R3.patch",
-      "sha256": "12062ffd5c56d2c5c5fb7218e1063632e0241577b62a2e9b10e92350e4857481",
+      "sha256": "c4a99e43c14d6b1bfe360a00c83ea07e878073157ef369ca9df6abb9c1d74b6b",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "234e8097d99ec91d7099f91203dccf546a07f69d",
+      "object": "e8b275079daa01924468c3f45b28af8224254faa",
       "path": "src/eval-row.mutants/R4.patch",
-      "sha256": "ad65b2ec1cad56910e056361ced8d85879390baa85361ba6069ca1ecd946e350",
+      "sha256": "65088eea2a8bafc0109c6203bb3aeb52dc98df1969b226574be02de35ddaf3b9",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "619130ee460a54e58d9553ae614311a98dd3d247",
+      "object": "b98a97a105e6ce6a777126ebdcca701bb4af2829",
       "path": "src/eval-row.mutants/R5.patch",
-      "sha256": "46e69d3f08e6e978ed9854208486d37be2a1c577df6b7c8fc7a9b4c8833a54b1",
+      "sha256": "283568028e6ffa81f824166fcbb00be8d0176add6bdddefa45bdd88feb966161",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "511ea445bf37181cdf281e7f1acd845deb35bf03",
+      "object": "01f1ad921bc969eaa5583090abed4575cca3b817",
       "path": "src/eval-row.mutants/R6.patch",
-      "sha256": "d67415a6db48f3827eec049319c8366d9303995ab2d2a19665cd026de4c4d6bf",
+      "sha256": "7d79049c3aa0a69e164a6ea8ae67a67b2974289db0a218bf25e4b28f844abded",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "8b22706ce4f90ffb5bac96ce21a8cdba8883ce01",
+      "object": "251f1a80b6180ac446ca0828a743a20c7c80697c",
       "path": "src/eval-row.mutants/R7.patch",
-      "sha256": "3d785171da29e4f69da709a600e512faa164541ef95faa570d6a0381035bd095",
+      "sha256": "a4fb911f363a328e23ac0778bd7d3df723572c12f099a9acfa6718bf45a41703",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "17ec4cd563f8f83a971c32cba6f24eb541d2599f",
+      "object": "7f46c6bc7ddeaa6216b2af9b8868b14e8dc10eef",
       "path": "src/eval-row.mutants/R8.patch",
-      "sha256": "74c538c2bd71aad32382493d4865adc06270931b06692645fab7a9b7788126f2",
+      "sha256": "7cd34a6ff0a31ef8815725164d9e03d151f315babaf6031a756c1c2d1e58cdc2",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "1bc55c3594ba7e1bc53ec3dabdec6f7b476b0ac7",
+      "object": "620e028dcbc19efa65c6f2394acec7bb2bc5cbd3",
       "path": "src/eval-row.mutants/R9.patch",
-      "sha256": "555a59ac387ce8f5a1b8b74dcea10749bcdda3ae32b4a268161d040ec25d522e",
+      "sha256": "de4992cf4778c52de20b261bd13c153df5f0405ce28fe9701ae4c00ede2bb03f",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "b07cd4e850bb53cfbd015a9e772bbf3ee7b644d9",
+      "object": "ad057e9592a5c23f82c11f6d9760474d75107e4d",
       "path": "src/eval-row.test.ts",
-      "sha256": "05414a2c83981d0abe9ea1dfc152c6ffba506b99730ad32998a225328551f375",
+      "sha256": "cca5023d0e16fcac2f7038523a727edde4fcfae9b40207817c0a8465445f2585",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "31c67bb9e6d20b1919f6612adca78082196de1d5",
+      "object": "61e6a2897312dcc151ffae96c93c0cb5d29cb521",
       "path": "src/eval-row.ts",
-      "sha256": "9820855e6efd12c94ea42a2aa9a3bf7609b0d74b66f4dd75fb28973956c87e21",
+      "sha256": "a96be240651907c9cc14bd6788e1efcb04d2047954d19d8a04fd48e0b4e3e9e1",
       "type": "blob"
     },
     {
@@ -4518,11 +4518,11 @@
     }
   ],
   "entry_count": 645,
-  "head": "f96e13099d74fab4719231e29c6efcbf913978d7",
+  "head": "b157d2911fa47d49932cf2207578ba32b57a0999",
   "kind": "git-commit-tree",
-  "manifest_sha256": "89e608e2175a3b3bfe3728529117b80c243ed05ee2a85ad6476cf0cdea7b7c24",
+  "manifest_sha256": "ca083695b8052bdad7dbf2592adfe08811cb7221f855128d284a98a647b63aac",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-eval-row-validator",
-  "tree": "92424e24bce179bf43767d470482a64b688627a8"
+  "tree": "936de8779d4df48dd1c2113277edcc9d1a0617ad"
 }
