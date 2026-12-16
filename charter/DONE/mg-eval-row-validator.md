@@ -1,0 +1,57 @@
+# DONE: mg-eval-row-validator (the eval-row contract in the repository, with a validator)
+Slice: mister-clean owns the record `mister-clean.eval-row`, versions /1 and /2, which other repositories write for every eval attempt of an agent (owner's order of 2026-12-15; ownership table in ~/local-llm/research/handoffs/2026-12-15-ORDER-COMMON.md). Until now the contract existed only as a private file (`~/.local/share/agent-private/model-atlas/closeout-20261118/EVAL-ROW-FORMAT.md`, sha256 recorded in the dispatch brief). This slice puts it in the repository as one data declaration with a strict-TypeScript validator, reachable from the command line and from the MCP server, and a JSON Schema generated from that declaration for readers in other languages.
+
+What is built:
+- src/eval-row.ts: the declaration of both versions (every field, its type, which fields may be null, every closed set of values) and `validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null)`, which returns a typed report: the version of each line, every problem with its line number, field path and a stable code, and a summary in which `not_started` rows are counted apart and never enter the result counts.
+- `mister-clean validate eval-rows <file.jsonl> [--sidecar <file.sha256> | --no-sidecar] [--json]`: reads the file and, by default, the sidecar beside it (same name, extension .sha256). Exit 0 when the file is valid, 1 when it has problems (every problem printed), 2 on a usage error. `--json` prints the report.
+- MCP tool `mister_clean_validate_eval_rows`: takes the file's text and the sidecar's text (or null) and returns the same report. It reads no path, so it works the same in the stdio server and the Worker.
+- assets/eval-row.schema.json: a JSON Schema (draft 2020-12) of both versions, generated from src/eval-row.ts by `bun scripts/generate_eval_row_schema.ts`; `--check` fails when the committed file differs. It is listed in package.json `files`.
+- New code carries no comments (the owner's rule for first-party code).
+
+Rules the validator enforces, each with a refusal code and a negative control:
+- R1 schema: `schema` is exactly `mister-clean.eval-row/1` or `/2`; any other value is refused.
+- R2 unknown keys: a key that the line's version does not declare is refused, at every level (`emitter`, `exhaustion`, `tokens`, `price_ref`, `tier_registry`, `gate_receipt`, `not_started`, `evidence[]`, `finding_classes[]`). A /2-only key (`not_started`, `label`) on a /1 row is refused.
+- R3 required keys: every declared key is present; a nullable key carries null, never an absent key.
+- R4 types and formats: 64-hex digests in lowercase; timestamps `YYYY-MM-DDTHH:MM:SS.sssZ` that are real UTC instants (through src/timestamp.ts); integers where integers are declared (`attempt` ≥ 1, `wall_time_ms` ≥ 0, token counts ≥ 0 or null, `count` ≥ 1); `emitter.commit` 40-hex; `cost_usd` a decimal string with at most 8 places, never a number.
+- R5 closed sets: `task_kind`, `identity_source`, `data_retention`, `gate_outcome` (with `not_started` on /2 only), `selection`, `exhaustion.kind`, `tokens_source`, `cost_source`, `tier` (the five ids owned by model-tier-drop), `tier_registry.schema_version`, `evidence[].kind`, `not_started.kind`.
+- R6 row id: `row_id` is the sha256 of the RFC 8785 canonical JSON (src/canonical-json.ts) of the object {run_id, lineage_id, task_id, harness, model_requested, route, reasoning, attempt}.
+- R7 dependencies: `gate_receipt` non-null exactly when `gate_outcome` is `accepted` or `rejected`; `price_ref` non-null when `cost_source` is `computed_from_price`; `cost_usd` is `"0"` when `cost_source` is `free` and null when it is `unpriced`; `tier_registry` non-null exactly when `tier` is a string; `finding_classes` sorted by class with no repeated class; `evidence` has at least one entry; every path in `evidence`, `gate_receipt` and `not_started.operation_record` is relative and has no `..` segment.
+- R8 not_started (/2): `not_started` is non-null exactly when `gate_outcome` is `not_started`; such a row has `selection` null and `finding_classes` empty; a `label` that begins `isolated phase, stand-in inputs` never goes with `gate_outcome` `accepted`. The summary excludes `not_started` rows from every result count and reports them in a separate tally.
+- R9 file form: UTF-8, LF line ends, no blank line, no trailing whitespace line; each line is byte-equal to the canonical JSON of what it parses to; no two lines share a `row_id`.
+- R10 sidecar: the file is refused when its sidecar is missing (unless the caller states there is none, which the report then marks `unclosed`) or when the sidecar's first token is not the lowercase sha256 of the file's bytes.
+
+Base: main 8b3aaf8. Repair cycles: 1. QA attempts: 2. Review families: 2. Seats (the owner's condition of 2026-12-15: separate DEV and adversarial QA, on a different model and a different reasoning level, identities recorded): DEV is a Claude Code subagent on claude-sonnet-5-5 at effort high; QA is pi on zai/glm-5.3-flash at thinking xhigh. Each seat's identity is recorded from its own session log with `charter seat-evidence`, not from a label. A second QA rejection goes to the owner under S5.
+
+Shell: every reopen and mutant below runs from the root of a checkout of the frozen head as `bash --noprofile --norc -e -o pipefail -c '<command>'`, with `~/.local/share/mise/installs/bun/1.4.0/bin` first on PATH, after `pnpm install --frozen-lockfile --ignore-scripts` and `bun run build:materials`. `V` stands for `MISTER_CLEAN_SOURCE_DEVELOPMENT=1 node ./node_modules/vitest/vitest.mjs run --allowOnly=false --no-file-parallelism --maxWorkers=1 --testTimeout=120000`. Hosted CI runs the same test files inside its capsule step (no `shell:` line); the `V` commands have no pipe.
+
+Proofs (each re-openable before acceptance):
+1. Every rule refuses its negative control and the valid fixtures pass.
+   - reopen: `V src/eval-row.test.ts` passes. For each of R1 to R10 it has at least one test that feeds a fixture breaking only that rule and asserts the rule's code at the right line and path, and tests that feed valid /1 and /2 fixture files (with sidecars) and assert no problem.
+   - mutant: for each of the files in src/eval-row.mutants/ (one patch per rule R1 to R10): `git apply <patch>`, then `V src/eval-row.test.ts` fails and names that rule's test (RED); `git apply -R <patch>` restores.
+2. The row id is the canonical digest, computed independently.
+   - reopen: `V src/eval-row.test.ts -t "row id oracle"` passes: for every row of the valid fixtures, the test recomputes the digest with node's crypto over a canonical JSON string written by hand in the test (the eight keys in sorted order, numbers and strings as RFC 8785 writes them), not through src/canonical-json.ts, and compares it with both the fixture's `row_id` and the validator's computation.
+   - mutant: R6's patch from proof 1.
+3. The command line reports and exits as declared.
+   - reopen: `V src/cli.test.ts -t "validate eval-rows"` passes: a valid file exits 0; a file with a problem exits 1 and prints the problem's code and line; a missing argument exits 2; a missing sidecar is refused unless `--no-sidecar` is given, which marks the report `unclosed`; `--json` prints a report that parses.
+   - mutant: make the command exit 0 when problems are found; the command fails (RED).
+4. The MCP tool returns the same report as the library.
+   - reopen: `V src/server.test.ts -t "validate eval rows"` passes: for one valid and one invalid fixture, the tool's structured output equals `validateEvalRowFile` on the same bytes; the tool is registered with `readOnlyHint: true`.
+   - mutant: drop the sidecar argument inside the tool; the command fails (RED).
+5. The JSON Schema is generated from the declaration and agrees with the validator.
+   - reopen: `bun scripts/generate_eval_row_schema.ts --check` exits 0, and `V src/eval-row.test.ts -t "schema agreement"` passes: for both versions, the schema's required keys, nullable keys and enum sets equal the declaration's, and `additionalProperties` is false at every object level.
+   - mutant: add a value to `task_kind` in assets/eval-row.schema.json by hand; both commands fail (RED).
+6. The contract's text is honoured where it is easy to drift.
+   - reopen: `V src/eval-row.test.ts -t "contract"` passes: the five tier ids are exactly `system_one`, `specialised`, `cheap_generalist`, `frontier`, `tailored`; `/1` rejects `gate_outcome` `not_started`; a `not_run:<check>` finding class with count 1 and blocking false is accepted; a `free` row with cost `"0"` and an `unpriced` row with cost null are accepted and their swaps refused.
+   - mutant: allow `not_started` on /1; the command fails (RED).
+7. Nothing else changes, and the release surface is regenerated, not hand-edited.
+   - reopen, each exits 0: `pnpm exec tsc --noEmit`; `bun run sync:cli:check`; `bun run manifest:package:check`; `pnpm run audit:public` in a checkout where `bun run build:raw` has written dist/ (it prints PASS with the file count the base prints built the same way, plus the one new packaged schema file); `bun run build:materials` (the base count plus one, for the new asset); `V src/closeout/inspection.test.ts -t "keeps the prospective public source tree free of private identifiers"`, 1 passed; `V src/skill-contract.test.ts src/server.test.ts src/cli.test.ts src/worker.test.ts src/materials.test.ts`, every test passed; `node ~/.claude/skills/mister-clean/bin/mister-clean.js audit planning . --json` prints status pass.
+   - reopen: `git diff --name-only 8b3aaf8 <frozen head>` lists only: src/eval-row.ts, src/eval-row.test.ts, files under src/eval-row.fixtures/ and src/eval-row.mutants/, src/cli.ts, src/cli.test.ts, src/server.ts, src/server.test.ts, scripts/generate_eval_row_schema.ts, assets/eval-row.schema.json, package.json (the `files` entry and a script entry only), tsconfig.json (if the script must be listed), bin/mister-clean.js, MANIFEST.sha256, this DONE list and its dispatch record. `grep -n -E '^\s*(//|/\*|\*)' src/eval-row.ts scripts/generate_eval_row_schema.ts || echo none` prints `none`.
+   - mutant: n/a (regression set).
+8. Hosted CI `verify` is green on the tip that holds the freeze record.
+   - reopen: `gh run view -R bradheitmann/mister-clean <run id> --json headSha,jobs`; `headSha` is the pushed tip and the job named `verify` has conclusion `success`. The non-required `charter` job is expected red as NOT CHECKED, the known baseline.
+   - mutant: n/a (hosted observation).
+9. The installed release judges the candidate and finds no new class of debt.
+   - reopen: the pre-merge self-judge by the installed 7.5.1 in the judge container on the pushed tip: `prepare` exits 0 and its debts are only the recorded baseline classes (the four file-scheme instances, the semantic re-attestation, and DEBT-NATIVE-GATE-17ED5EBED7B18D8C). The run folder is named in the receipt.
+   - mutant: n/a (observation by the installed release).
+
+Out of scope (recorded obligations): validating llm-serve's first real eval-row/2 file and ruling on its field choices (the next slice, which uses this validator); a field-eval migration to eval-row/2; usage-ledger's answer on the token and cost fields (still unanswered; the fields stay as written); any change to the contract's meaning. The contract's prose stays in the private file; this repository keeps the declaration, the schema and the tests, with no new Markdown beyond this DONE list.
