@@ -31445,20 +31445,28 @@ var nodeCloseoutEngine = {
 };
 
 // src/eval-row.ts
-var EVAL_ROW_VERSIONS = ["1", "2", "3"];
+var EVAL_ROW_VERSIONS = ["1", "2", "3", "4"];
 var EVAL_ROW_SCHEMA_IDS = {
   "1": "mister-clean.eval-row/1",
   "2": "mister-clean.eval-row/2",
-  "3": "mister-clean.eval-row/3"
+  "3": "mister-clean.eval-row/3",
+  "4": "mister-clean.eval-row/4"
 };
-var NOT_STARTED_VERSIONS = /* @__PURE__ */ new Set(["2", "3"]);
-var EXECUTION_VERSIONS = /* @__PURE__ */ new Set(["3"]);
+var NOT_STARTED_VERSIONS = /* @__PURE__ */ new Set(["2", "3", "4"]);
+var EXECUTION_VERSIONS = /* @__PURE__ */ new Set(["3", "4"]);
 var TASK_KINDS = ["writer", "judge", "other"];
 var IDENTITY_SOURCES = ["route_response", "harness_log", "config", "pane_title"];
 var DATA_RETENTIONS = ["may_retain_or_train", "no_train", "unknown"];
 var SELECTIONS = ["cheapest_accepted", "best_unaccepted"];
 var EXHAUSTION_KINDS = ["none", "context", "output_tokens", "time", "rate_limit", "credit", "other"];
 var TOKENS_SOURCES = ["route_usage", "harness_log", "none"];
+var TOKENS_SOURCES_V4 = ["route_usage", "harness_log", "server_log", "none"];
+var MEASURED_TOKENS_SOURCES = {
+  "1": /* @__PURE__ */ new Set(),
+  "2": /* @__PURE__ */ new Set(),
+  "3": /* @__PURE__ */ new Set(["route_usage", "harness_log"]),
+  "4": /* @__PURE__ */ new Set(["route_usage", "harness_log", "server_log"])
+};
 var COST_SOURCES = ["route_reported", "computed_from_price", "free", "unpriced"];
 var TIERS = ["system_one", "specialised", "cheap_generalist", "frontier", "tailored"];
 var TIER_REGISTRY_VERSIONS = ["tier-drop.registry/1", "tier-drop.registry/2"];
@@ -31468,7 +31476,8 @@ var GATE_OUTCOMES_V2 = ["accepted", "rejected", "not_judged", "error", "not_star
 var GATE_OUTCOMES = {
   "1": ["accepted", "rejected", "not_judged", "error"],
   "2": GATE_OUTCOMES_V2,
-  "3": GATE_OUTCOMES_V2
+  "3": GATE_OUTCOMES_V2,
+  "4": GATE_OUTCOMES_V2
 };
 var PHASE_SCOUT_LABEL_PREFIX = "isolated phase, stand-in inputs";
 var SHA256_PATTERN = "^[0-9a-f]{64}$";
@@ -31597,13 +31606,19 @@ var VERSION_3_ADDITIONS = [
   field2("execution", { type: "object", fields: [field2("exit_code", { type: "integer" }, true)] }),
   field2("artifact", { type: "object", fields: [field2("checks_passed", COUNT), field2("checks_total", COUNT)] }, true)
 ];
+var FIELDS_V3 = [
+  ...FIELDS_V2.map((base) => VERSION_3_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
+  ...VERSION_3_ADDITIONS
+];
+var VERSION_4_REPLACEMENTS = [
+  field2("schema", enumOf([EVAL_ROW_SCHEMA_IDS["4"]])),
+  field2("tokens_source", enumOf(TOKENS_SOURCES_V4))
+];
 var DECLARATIONS = {
   "1": FIELDS_V1,
   "2": FIELDS_V2,
-  "3": [
-    ...FIELDS_V2.map((base) => VERSION_3_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
-    ...VERSION_3_ADDITIONS
-  ]
+  "3": FIELDS_V3,
+  "4": FIELDS_V3.map((base) => VERSION_4_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base)
 };
 function isRecord2(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -31752,7 +31767,7 @@ function computeEvalRowId(row) {
 function wholeCount(value) {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
-function checkExecution(row, outcome, report) {
+function checkExecution(row, version, outcome, report) {
   const accepted = outcome === "accepted";
   const notStarted = outcome === "not_started";
   const execution = row.execution;
@@ -31777,7 +31792,7 @@ function checkExecution(row, outcome, report) {
     }
   }
   const tokens = row.tokens;
-  const measured = row.tokens_source === "route_usage" || row.tokens_source === "harness_log";
+  const measured = typeof row.tokens_source === "string" && MEASURED_TOKENS_SOURCES[version].has(row.tokens_source);
   if (measured && !notStarted && isRecord2(tokens) && tokens.output === null) {
     report("$.tokens.output", "R13_measured_output_tokens_null", `tokens_source ${String(row.tokens_source)} measures output tokens; write 0 for a measured zero, never null`);
   }
@@ -31842,7 +31857,7 @@ function checkDependencies(row, version, report) {
       report("$.wall_time_ms", "R7_wall_time_mismatch", `wall_time_ms is finished_at minus started_at, ${finished - started}, got ${row.wall_time_ms}`);
     }
   }
-  if (EXECUTION_VERSIONS.has(version)) checkExecution(row, outcome, report);
+  if (EXECUTION_VERSIONS.has(version)) checkExecution(row, version, outcome, report);
   if (NOT_STARTED_VERSIONS.has(version)) {
     if (outcomeKnown && Object.hasOwn(row, "not_started")) {
       const notStarted = outcome === "not_started";
@@ -31915,7 +31930,7 @@ function sidecarState(bytes2, sidecar, allowUnclosed) {
 }
 function validateEvalRowFile(jsonl, sidecar, options = {}) {
   const problems = [];
-  const tally = { versions: { "1": 0, "2": 0, "3": 0 }, results: 0, notStarted: 0, byOutcome: /* @__PURE__ */ new Map() };
+  const tally = { versions: { "1": 0, "2": 0, "3": 0, "4": 0 }, results: 0, notStarted: 0, byOutcome: /* @__PURE__ */ new Map() };
   const closeState = sidecarState(jsonl, sidecar, options.allowUnclosed === true);
   let lines2 = countLines(jsonl);
   let text3;
@@ -31986,7 +32001,7 @@ function validateEvalRowFile(jsonl, sidecar, options = {}) {
     valid: problems.length === 0,
     closed: closeState.closed,
     lines: lines2,
-    versions: { "1": tally.versions["1"], "2": tally.versions["2"], "3": tally.versions["3"] },
+    versions: { "1": tally.versions["1"], "2": tally.versions["2"], "3": tally.versions["3"], "4": tally.versions["4"] },
     problems,
     summary: { results: tally.results, not_started: tally.notStarted, by_gate_outcome: byGateOutcome }
   };
