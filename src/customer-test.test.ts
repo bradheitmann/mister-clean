@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -183,6 +183,37 @@ describe("customer-test manifest grammar", () => {
       ["$.writes", "missing_key"],
       ["$.run.timeout_s", "out_of_range"],
       ["$.mutant[1].ref", "path_not_relative"],
+    ]);
+  });
+
+  it("refuses a fixture, a run.cwd and a mutant ref whose symlink leads outside the consumer, and accepts one that stays inside", () => {
+    const setup = scenario();
+    const focus = join(setup.consumer, "customer-tests", "demo");
+    const outsideFile = join(setup.root, "outside.patch");
+    const outsideFixture = join(setup.root, "outside.json");
+    const outsideDirectory = join(setup.root, "outside-directory");
+    copyFileSync(join(FIXTURES, "field-change.patch"), outsideFile);
+    copyFileSync(join(FIXTURES, PINNED_FIXTURE), outsideFixture);
+    mkdirSync(outsideDirectory);
+    symlinkSync(outsideFile, join(focus, "mutants", "outside.patch"));
+    symlinkSync("field-change.patch", join(focus, "mutants", "inside.patch"));
+    symlinkSync(outsideFixture, join(focus, "fixtures", "outside.json"));
+    symlinkSync(outsideDirectory, join(focus, "outside-directory"));
+    const context = { directoryName: "demo", present: presenceIn(setup.consumer) };
+    expect(validateCustomerTestManifest(setup.manifest, context).problems).toEqual([]);
+    const linked = {
+      ...setup.manifest,
+      fixture: "customer-tests/demo/fixtures/outside.json",
+      run: { ...(setup.manifest.run as Json), cwd: "customer-tests/demo/outside-directory" },
+      mutant: [
+        { kind: "artifact_patch", ref: "customer-tests/demo/mutants/outside.patch", expect: "fail" },
+        { kind: "artifact_patch", ref: "customer-tests/demo/mutants/inside.patch", expect: "fail" },
+      ],
+    };
+    expect(validateCustomerTestManifest(linked, context).problems.map((problem) => [problem.path, problem.code])).toEqual([
+      ["$.run.cwd", "path_outside_checkout"],
+      ["$.mutant[0].ref", "path_outside_checkout"],
+      ["$.fixture", "path_outside_checkout"],
     ]);
   });
 

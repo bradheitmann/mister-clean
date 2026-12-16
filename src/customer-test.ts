@@ -46,7 +46,10 @@ export type CustomerTestProblemCode =
   | "placeholder_unknown"
   | "placeholder_executable"
   | "not_present"
+  | "path_outside_checkout"
   | "reserved_env_name";
+
+export type PathState = "present" | "absent" | "outside";
 
 const RESERVED_ENV_NAMES: readonly string[] = ["PATH", "HOME", "TMPDIR"];
 
@@ -63,7 +66,7 @@ export interface CustomerTestValidation {
 
 export interface CustomerTestContext {
   readonly directoryName: string;
-  readonly present: (path: string, type: "file" | "directory") => boolean;
+  readonly present: (path: string, type: "file" | "directory") => PathState;
 }
 
 const TEST_ID_PATTERN = "^[a-z0-9][a-z0-9-]*\\.[a-z0-9][a-z0-9-]*\\.[1-9][0-9]*$";
@@ -127,6 +130,13 @@ function placeholderProblem(text: string): { readonly code: CustomerTestProblemC
 
 type Emit = (path: string, code: CustomerTestProblemCode, detail: string) => void;
 
+function checkPresent(context: CustomerTestContext, path: unknown, type: "file" | "directory", jsonPath: string, emit: Emit): void {
+  if (!isRelativePath(path)) return;
+  const state = context.present(path, type);
+  if (state === "absent") emit(jsonPath, "not_present", `${shown(path)} is not a ${type} in the consumer checkout`);
+  else if (state === "outside") emit(jsonPath, "path_outside_checkout", `${shown(path)} resolves outside the consumer checkout`);
+}
+
 export function validateCustomerTestManifest(value: unknown, context: CustomerTestContext): CustomerTestValidation {
   const problems: CustomerTestProblem[] = [];
   const emit: Emit = (path, code, detail) => {
@@ -164,9 +174,7 @@ export function validateCustomerTestManifest(value: unknown, context: CustomerTe
     if (segment !== focus) emit("$.id", "id_focus_mismatch", `the focus segment of the id must equal focus ${shown(focus)}, got ${shown(segment)}`);
   }
   const fixture = value.fixture;
-  if (isRelativePath(fixture) && !context.present(fixture, "file")) {
-    emit("$.fixture", "not_present", `${shown(fixture)} is not a file in the consumer checkout`);
-  }
+  checkPresent(context, fixture, "file", "$.fixture", emit);
 
   return { valid: problems.length === 0, problems };
 }
@@ -199,9 +207,7 @@ function validateRun(value: unknown, emit: Emit, context: CustomerTestContext): 
 
   if (Object.hasOwn(value, "cwd")) {
     validateKind(value.cwd, PATH, false, "$.run.cwd", emit);
-    if (isRelativePath(value.cwd) && !context.present(value.cwd, "directory")) {
-      emit("$.run.cwd", "not_present", `${shown(value.cwd)} is not a directory in the consumer checkout`);
-    }
+    checkPresent(context, value.cwd, "directory", "$.run.cwd", emit);
   }
 
   if (Object.hasOwn(value, "timeout_s")) {
@@ -233,9 +239,7 @@ function validateRun(value: unknown, emit: Emit, context: CustomerTestContext): 
 function validateMutants(value: unknown, emit: Emit, context: CustomerTestContext): void {
   const check = (entry: unknown, path: string): void => {
     validateKind(entry, MUTANT_KIND, false, path, emit);
-    if (isRecord(entry) && isRelativePath(entry.ref) && !context.present(entry.ref, "file")) {
-      emit(`${path}.ref`, "not_present", `${shown(entry.ref)} is not a file in the consumer checkout`);
-    }
+    if (isRecord(entry)) checkPresent(context, entry.ref, "file", `${path}.ref`, emit);
   };
   if (Array.isArray(value)) {
     if (value.length === 0) emit("$.mutant", "too_few_items", "expected at least 1 entries, got 0");
@@ -291,9 +295,11 @@ export function presenceIn(root: string): CustomerTestContext["present"] {
   return (path, type) => {
     try {
       const entry = statSync(join(root, path));
-      return type === "file" ? entry.isFile() : entry.isDirectory();
+      if (!(type === "file" ? entry.isFile() : entry.isDirectory())) return "absent";
+      const within = relative(realpathSync(root), realpathSync(join(root, path)));
+      return within === ".." || within.startsWith(`..${sep}`) || isAbsolute(within) ? "outside" : "present";
     } catch {
-      return false;
+      return "absent";
     }
   };
 }
