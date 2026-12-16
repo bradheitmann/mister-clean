@@ -1,0 +1,7 @@
+{
+  "base_commit": "e1a26bcc66d2b2238337ed404ae970ca835310b3",
+  "brief_sha256": null,
+  "done_sha256": "fe09d1d7ac3df9a8115c20f8f20961fb1306abc5feae338e1e011b97e601e3c5",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-eval-row-server-log-tokens"
+}
