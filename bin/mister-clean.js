@@ -7361,7 +7361,7 @@ var require_dist = __commonJS({
 });
 
 // src/cli.ts
-import { existsSync as existsSync18, readFileSync as readFileSync22, realpathSync as realpathSync12, statSync as statSync8, writeFileSync as writeFileSync10 } from "fs";
+import { appendFileSync as appendFileSync3, existsSync as existsSync18, readFileSync as readFileSync22, realpathSync as realpathSync12, statSync as statSync8, writeFileSync as writeFileSync10 } from "fs";
 import { basename as basename15, dirname as dirname20, extname as extname6, isAbsolute as isAbsolute24, join as join23, relative as relative20, resolve as resolve29, sep as sep20 } from "path";
 import { fileURLToPath as fileURLToPath3, pathToFileURL } from "url";
 
@@ -8828,7 +8828,7 @@ function validateReport(data, allowPlaceholders = false, bundleContext = false) 
     if (!DEBT_STATES.has(String(debt.state))) errors.push(`${path}.state: unsupported value ${JSON.stringify(debt.state)}`);
     if (debt.detector_finding_fingerprints !== void 0) {
       const fingerprints = array(debt.detector_finding_fingerprints);
-      if (!fingerprints || fingerprints.some((fingerprint2) => typeof fingerprint2 !== "string" || !/^[0-9a-f]{64}$/.test(fingerprint2))) {
+      if (!fingerprints || fingerprints.some((fingerprint3) => typeof fingerprint3 !== "string" || !/^[0-9a-f]{64}$/.test(fingerprint3))) {
         errors.push(`${path}.detector_finding_fingerprints: expected lowercase SHA-256 array`);
       } else if (new Set(fingerprints).size !== fingerprints.length) {
         errors.push(`${path}.detector_finding_fingerprints: duplicates are forbidden`);
@@ -16956,9 +16956,9 @@ function findingFingerprintsFromAudit(detectorId, value) {
   const fingerprints = [];
   for (const finding4 of rows) {
     if (!finding4 || typeof finding4 !== "object" || Array.isArray(finding4)) return void 0;
-    const fingerprint2 = source.fingerprint(finding4);
-    if (fingerprint2 === void 0) return void 0;
-    fingerprints.push(fingerprint2);
+    const fingerprint3 = source.fingerprint(finding4);
+    if (fingerprint3 === void 0) return void 0;
+    fingerprints.push(fingerprint3);
   }
   return sortedUnique(fingerprints);
 }
@@ -19054,7 +19054,7 @@ async function gitBytesWithInput(repository, args, input, timeoutMs = SNAPSHOT_G
     const stderr = [];
     let stdoutBytes = 0;
     let stderrBytes = 0;
-    let failure;
+    let failure2;
     let settled = false;
     const kill = () => {
       try {
@@ -19063,12 +19063,12 @@ async function gitBytesWithInput(repository, args, input, timeoutMs = SNAPSHOT_G
       }
     };
     const timer = setTimeout(() => {
-      failure ??= new NativeGateGitTimeoutError(args, timeoutMs);
+      failure2 ??= new NativeGateGitTimeoutError(args, timeoutMs);
       kill();
     }, timeoutMs);
     const collect = (chunks, used, chunk, stream) => {
       if (used + chunk.length > MAX_GIT_OUTPUT_BYTES2) {
-        failure ??= new Error(`git ${args.join(" ")} ${stream} exceeded ${String(MAX_GIT_OUTPUT_BYTES2)} bytes`);
+        failure2 ??= new Error(`git ${args.join(" ")} ${stream} exceeded ${String(MAX_GIT_OUTPUT_BYTES2)} bytes`);
         kill();
         return used;
       }
@@ -19083,13 +19083,13 @@ async function gitBytesWithInput(repository, args, input, timeoutMs = SNAPSHOT_G
     });
     child.stdin.on("error", () => void 0);
     child.once("error", (error) => {
-      failure ??= new Error(`git ${args.join(" ")} failed: ${errorMessage2(error)}`);
+      failure2 ??= new Error(`git ${args.join(" ")} failed: ${errorMessage2(error)}`);
     });
     child.once("close", (status, signal) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
-      if (failure) rejectBytes(failure);
+      if (failure2) rejectBytes(failure2);
       else if (status !== 0) rejectBytes(gitFailure(args, status, signal, Buffer.concat(stderr)));
       else resolveBytes(Buffer.concat(stdout));
     });
@@ -21317,11 +21317,11 @@ var nodeGitPort = {
       }
       return { code: 0, stdout: result.stdout.trim(), stderr: result.stderr.trim() };
     } catch (error) {
-      const failure = error;
+      const failure2 = error;
       const result = {
-        code: typeof failure.code === "number" ? failure.code : 128,
-        stdout: (failure.stdout ?? "").trim(),
-        stderr: (failure.stderr ?? failure.message ?? "").trim()
+        code: typeof failure2.code === "number" ? failure2.code : 128,
+        stdout: (failure2.stdout ?? "").trim(),
+        stderr: (failure2.stderr ?? failure2.message ?? "").trim()
       };
       if (!allowed.includes(result.code)) throw new Error(result.stderr || `git ${args.join(" ")} exited ${result.code}`);
       return result;
@@ -22289,9 +22289,9 @@ function detectorRootProjections(detectorId, value, repoId) {
     debt_key: canonicalRootDebtKey({ repo_id: repoId, normalizer, cause_key: causeKey }),
     normalizer,
     cause_key: causeKey,
-    observation_ids: sortedUnique(fingerprints.map((fingerprint2) => canonicalObservationId({
+    observation_ids: sortedUnique(fingerprints.map((fingerprint3) => canonicalObservationId({
       source_id: sourceId,
-      source_native_fingerprint: fingerprint2
+      source_native_fingerprint: fingerprint3
     })))
   }));
 }
@@ -22713,14 +22713,14 @@ async function validateDetectorCoverage(record5, report, base, files, clean, all
       if (!derived) {
         errors.push(`${executionPath}.result_ref: does not contain the registered detector's complete canonical result (${shapeErrors.join("; ")})`);
       }
-      const reported = array2(execution.finding_fingerprints).filter((fingerprint2) => typeof fingerprint2 === "string");
-      if (!Array.isArray(execution.finding_fingerprints) || reported.length !== array2(execution.finding_fingerprints).length || reported.some((fingerprint2) => !HEX643.test(fingerprint2)) || !stableEqual2(reported, sortedUnique(reported))) {
+      const reported = array2(execution.finding_fingerprints).filter((fingerprint3) => typeof fingerprint3 === "string");
+      if (!Array.isArray(execution.finding_fingerprints) || reported.length !== array2(execution.finding_fingerprints).length || reported.some((fingerprint3) => !HEX643.test(fingerprint3)) || !stableEqual2(reported, sortedUnique(reported))) {
         errors.push(`${executionPath}.finding_fingerprints: required sorted unique lowercase SHA-256 array`);
       }
       if (derived && !stableEqual2(reported, derived)) {
         errors.push(`${executionPath}.finding_fingerprints: must equal the exact result-derived fingerprint set`);
       }
-      for (const fingerprint2 of reported) executionFingerprints.add(fingerprint2);
+      for (const fingerprint3 of reported) executionFingerprints.add(fingerprint3);
     } catch (error) {
       errors.push(`${executionPath}.result_ref: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -22728,8 +22728,8 @@ async function validateDetectorCoverage(record5, report, base, files, clean, all
   if (!stableEqual2(executionIds, registryIds)) {
     errors.push(`${path}.executions: must exactly cover every policy-required detector once, in registry order`);
   }
-  const reportedUnion = array2(coverage.finding_fingerprints).filter((fingerprint2) => typeof fingerprint2 === "string");
-  if (!Array.isArray(coverage.finding_fingerprints) || reportedUnion.length !== array2(coverage.finding_fingerprints).length || reportedUnion.some((fingerprint2) => !HEX643.test(fingerprint2)) || !stableEqual2(reportedUnion, sortedUnique(reportedUnion))) {
+  const reportedUnion = array2(coverage.finding_fingerprints).filter((fingerprint3) => typeof fingerprint3 === "string");
+  if (!Array.isArray(coverage.finding_fingerprints) || reportedUnion.length !== array2(coverage.finding_fingerprints).length || reportedUnion.some((fingerprint3) => !HEX643.test(fingerprint3)) || !stableEqual2(reportedUnion, sortedUnique(reportedUnion))) {
     errors.push(`${path}.finding_fingerprints: required sorted unique lowercase SHA-256 array`);
   }
   const derivedUnion = sortedUnique([...executionFingerprints, ...comparatorFingerprints]);
@@ -22740,16 +22740,16 @@ async function validateDetectorCoverage(record5, report, base, files, clean, all
   for (const [index, rawDebt] of array2(report.completion_debts).entries()) {
     const debt = object5(rawDebt);
     if (!debt || debt.detector_finding_fingerprints === void 0) continue;
-    const fingerprints = array2(debt.detector_finding_fingerprints).filter((fingerprint2) => typeof fingerprint2 === "string");
-    for (const fingerprint2 of fingerprints) {
-      if (!derivedUnion.includes(fingerprint2)) {
+    const fingerprints = array2(debt.detector_finding_fingerprints).filter((fingerprint3) => typeof fingerprint3 === "string");
+    for (const fingerprint3 of fingerprints) {
+      if (!derivedUnion.includes(fingerprint3)) {
         errors.push(`$.report.completion_debts[${index}].detector_finding_fingerprints: fingerprint is absent from detector coverage`);
       }
-      linked.add(fingerprint2);
+      linked.add(fingerprint3);
     }
   }
-  for (const fingerprint2 of derivedUnion) {
-    if (!linked.has(fingerprint2)) errors.push(`${path}.finding_fingerprints: ${fingerprint2} is not mapped to a completion debt`);
+  for (const fingerprint3 of derivedUnion) {
+    if (!linked.has(fingerprint3)) errors.push(`${path}.finding_fingerprints: ${fingerprint3} is not mapped to a completion debt`);
   }
 }
 async function validateRegressionComparatorEvidence(check, checkPath, input) {
@@ -22914,15 +22914,15 @@ async function validateRegressionComparatorEvidence(check, checkPath, input) {
         )?.detector;
         const target = expectedPhase === "before" ? beforeObservationIds : expectedPhase === "after" ? afterObservationIds : intermediateObservationIds;
         if (sourceId) {
-          for (const fingerprint2 of fingerprints) {
-            if (!HEX643.test(fingerprint2)) continue;
+          for (const fingerprint3 of fingerprints) {
+            if (!HEX643.test(fingerprint3)) continue;
             const observationId2 = canonicalObservationId({
               source_id: sourceId,
-              source_native_fingerprint: fingerprint2
+              source_native_fingerprint: fingerprint3
             });
             target.add(observationId2);
             typedComparatorObservationIds.add(observationId2);
-            typedComparatorObservationByFamily.set(`${registeredDetectorId}\0${fingerprint2}`, observationId2);
+            typedComparatorObservationByFamily.set(`${registeredDetectorId}\0${fingerprint3}`, observationId2);
             addObservationEvidenceRef(observationId2, observation.result_ref);
             if (expectedPhase !== "before") {
               const actionRefs = actionObservationEvidenceRefs.get(String(check.action_id)) ?? /* @__PURE__ */ new Map();
@@ -22983,17 +22983,17 @@ async function validateRegressionComparatorEvidence(check, checkPath, input) {
           errors.push(`${observationPath}.result_ref: ${error instanceof Error ? error.message : String(error)}`);
         }
       }
-      for (const fingerprint2 of fingerprints) comparatorFindingFingerprints.add(fingerprint2);
+      for (const fingerprint3 of fingerprints) comparatorFindingFingerprints.add(fingerprint3);
       fingerprintsByObservation.push(new Set(fingerprints));
     }
     if (fingerprintsByObservation.length === observations.length && observations.length >= 2) {
       const before = fingerprintsByObservation[0] ?? /* @__PURE__ */ new Set();
       const after = fingerprintsByObservation.at(-1) ?? /* @__PURE__ */ new Set();
       const introduced = new Set(fingerprintsByObservation.flatMap((set) => [...set]).filter((item) => !before.has(item)));
-      for (const fingerprint2 of introduced) {
-        const namespaced = `${comparatorId}\0${fingerprint2}`;
+      for (const fingerprint3 of introduced) {
+        const namespaced = `${comparatorId}\0${fingerprint3}`;
         derivedIntroduced.add(namespaced);
-        if (after.has(fingerprint2)) derivedOpen.add(namespaced);
+        if (after.has(fingerprint3)) derivedOpen.add(namespaced);
         else derivedPaid.add(namespaced);
       }
     }
@@ -23838,17 +23838,17 @@ async function validateModernRegressionClosure(context, state) {
       }
     }
     if (debt.detector_finding_fingerprints !== void 0) {
-      const fingerprints = array2(debt.detector_finding_fingerprints).filter((fingerprint2) => typeof fingerprint2 === "string" && HEX643.test(fingerprint2));
+      const fingerprints = array2(debt.detector_finding_fingerprints).filter((fingerprint3) => typeof fingerprint3 === "string" && HEX643.test(fingerprint3));
       const detectorFamily = String(object5(debt.cause_key)?.detector_family ?? "");
       const sourceId = detectorById(detectorFamily, registryVersion)?.detector;
       if (!sourceId) {
         errors.push(`${debtPath}.cause_key.detector_family: must identify the canonical source of detector fingerprints`);
       } else {
-        const expectedIds = sortedUnique(fingerprints.map((fingerprint2) => canonicalObservationId({
+        const expectedIds = sortedUnique(fingerprints.map((fingerprint3) => canonicalObservationId({
           source_id: sourceId,
-          source_native_fingerprint: fingerprint2
+          source_native_fingerprint: fingerprint3
         })));
-        if (fingerprints.some((fingerprint2) => detectorObservationByFamily.get(`${detectorFamily}\0${fingerprint2}`) !== canonicalObservationId({ source_id: sourceId, source_native_fingerprint: fingerprint2 }))) {
+        if (fingerprints.some((fingerprint3) => detectorObservationByFamily.get(`${detectorFamily}\0${fingerprint3}`) !== canonicalObservationId({ source_id: sourceId, source_native_fingerprint: fingerprint3 }))) {
           errors.push(`${debtPath}.detector_finding_fingerprints: family/fingerprint pair is absent from bound detector evidence`);
         }
         if (!stableEqual2(observationIds, expectedIds)) {
@@ -25980,7 +25980,7 @@ async function runNativeGates(repository, discovery, evidenceDirectory, runOptio
   const root = realpathSync6(resolve16(repository));
   const now = runOptions.now ?? (() => /* @__PURE__ */ new Date());
   const lease = runOptions.execution_lease ?? acquireRepositoryVerificationLease(root, now);
-  let failure;
+  let failure2;
   let partial;
   try {
     const integrityErrors = validateDiscoveryIntegrity(discovery);
@@ -26055,18 +26055,18 @@ async function runNativeGates(repository, discovery, evidenceDirectory, runOptio
       executions
     };
   } catch (error) {
-    failure = error;
+    failure2 = error;
   }
   let executionLease;
   try {
     executionLease = lease.release();
   } catch (releaseError) {
-    if (failure !== void 0) {
-      throw new AggregateError([failure, releaseError], "native gate execution and execution-lease release both failed");
+    if (failure2 !== void 0) {
+      throw new AggregateError([failure2, releaseError], "native gate execution and execution-lease release both failed");
     }
     throw releaseError;
   }
-  if (failure !== void 0) throw failure;
+  if (failure2 !== void 0) throw failure2;
   if (!partial) throw new Error("native gate execution ended without coverage");
   const record5 = { ...partial, execution_lease: executionLease };
   return { ...record5, coverage_sha256: identity2(record5) };
@@ -27500,9 +27500,9 @@ async function validateLiveDetectors(report, bundlePath, repo, coverage, files, 
       }
     }
     const detectorFamily = String(object5(debt.cause_key)?.detector_family ?? "");
-    for (const fingerprint2 of array2(debt.detector_finding_fingerprints)) {
-      if (typeof fingerprint2 === "string" && HEX643.test(fingerprint2)) {
-        acceptedDetectorFindings.add(`${detectorFamily}\0${fingerprint2}`);
+    for (const fingerprint3 of array2(debt.detector_finding_fingerprints)) {
+      if (typeof fingerprint3 === "string" && HEX643.test(fingerprint3)) {
+        acceptedDetectorFindings.add(`${detectorFamily}\0${fingerprint3}`);
       }
     }
   }
@@ -27559,7 +27559,7 @@ async function validateLiveDetectors(report, bundlePath, repo, coverage, files, 
       errors.push(`$.live_detector_coverage.${detectorId}: fresh registered detector result was not canonical`);
       continue;
     }
-    const payable = fingerprints.filter((fingerprint2) => !acceptedDetectorFindings.has(`${detectorId}\0${fingerprint2}`));
+    const payable = fingerprints.filter((fingerprint3) => !acceptedDetectorFindings.has(`${detectorId}\0${fingerprint3}`));
     if (payable.length !== 0) {
       errors.push(`$.live_detector_coverage.${detectorId}: CLEAN requires zero payable findings after owner-signed exceptions (got ${payable.length})`);
     }
@@ -29108,7 +29108,7 @@ function assemblePrepareReport(context) {
         observed_at: now,
         evidence_ref: planningAuditRef
       }]
-    }, "mister-clean/planning-root@1", causeKey, nativeFingerprints.map((fingerprint2) => observationId(detectorById("planning_graph")?.detector ?? "mister-clean/planning_graph@2", fingerprint2)));
+    }, "mister-clean/planning-root@1", causeKey, nativeFingerprints.map((fingerprint3) => observationId(detectorById("planning_graph")?.detector ?? "mister-clean/planning_graph@2", fingerprint3)));
   });
   const semanticCommand = options.semanticEvidencePackagePath !== void 0 ? "mister-clean audit semantic . --evidence-package semantic-evidence-package.json --trust-policy semantic-trust-policy.json --json" : options.semanticManifestPath === void 0 ? "mister-clean audit semantic . --json" : `mister-clean audit semantic . --manifest semantic-probe-manifest.json${options.executeSemanticProbes ? " --execute" : ""} --json`;
   const publicSafetyCommand = `mister-clean audit public-safety . --tracked${publicSafetyInputRef === void 0 ? "" : " --denylist-file public-safety-denylist.txt"} --json`;
@@ -29169,7 +29169,7 @@ function assemblePrepareReport(context) {
       detector_family: "semantic_boundary",
       candidate_set_sha256: semanticAudit.candidate_set_sha256,
       code: "semantic_probe_unassigned"
-    }, fingerprints.map((fingerprint2) => observationId("mister-clean/semantic_boundary@1", fingerprint2))));
+    }, fingerprints.map((fingerprint3) => observationId("mister-clean/semantic_boundary@1", fingerprint3))));
   }
   const publicSafetyDebts = publicSafetyExemptions.findings.map((finding4) => baselineDebt(repoId, {
     id: `DEBT-PUBLIC-SAFETY-${finding4.fingerprint.slice(0, 16).toUpperCase()}`,
@@ -29255,7 +29255,7 @@ function assemblePrepareReport(context) {
       detector_family: "github_actions",
       path: first.path,
       rule: first.rule
-    }, fingerprints.map((fingerprint2) => observationId(githubActionsDetector, fingerprint2)));
+    }, fingerprints.map((fingerprint3) => observationId(githubActionsDetector, fingerprint3)));
   });
   const languagePolicyCommand = "mister-clean audit language-policy . --json";
   const languagePolicyDetector = detectorById("language_policy")?.detector;
@@ -29285,7 +29285,7 @@ function assemblePrepareReport(context) {
   }, [observationId(languagePolicyDetector, finding4.fingerprint)]));
   const nativeGateDebts = nativeGateFailureObservations(nativeGateDiscovery, nativeGateCoverage).map((projection) => {
     const { gate, execution } = projection;
-    const failure = gate.disposition === "absent" ? `required native gate is absent (${gate.basis})` : `native gate ended ${execution?.state ?? "without execution"}: ${execution?.failure_reason ?? "no passing evidence"}`;
+    const failure2 = gate.disposition === "absent" ? `required native gate is absent (${gate.basis})` : `native gate ended ${execution?.state ?? "without execution"}: ${execution?.failure_reason ?? "no passing evidence"}`;
     return baselineDebt(repoId, {
       id: `DEBT-NATIVE-GATE-${projection.source_native_fingerprint.slice(0, 16).toUpperCase()}`,
       class: gate.disposition === "absent" ? "native_gate_absent" : `native_gate_${execution?.state ?? "unexecuted"}`,
@@ -29299,7 +29299,7 @@ function assemblePrepareReport(context) {
         kind: "gate_result",
         object: baselineRepositoryObject.sha256,
         command: execution ? nativeGateCommand(execution.command.executable, execution.command.argv, execution.command.cwd) : "mister-clean native gate discovery",
-        result: failure,
+        result: failure2,
         observed_at: execution?.finished_at ?? now,
         evidence_ref: {
           path: "native-gate-validation.json",
@@ -30022,8 +30022,8 @@ function auditRepositoryBoundaries(rootInput) {
       findings.push(finding3("prototype_bearing_parsed_map", surface.path, `dynamic parsed map ${name} must use a null prototype and reject __proto__, constructor, and prototype`));
     }
     if (surface.shapes.includes("custom")) {
-      const fingerprint2 = parserFingerprint(source);
-      if (fingerprint2) duplicateGroups.set(fingerprint2, [...duplicateGroups.get(fingerprint2) ?? [], surface.path]);
+      const fingerprint3 = parserFingerprint(source);
+      if (fingerprint3) duplicateGroups.set(fingerprint3, [...duplicateGroups.get(fingerprint3) ?? [], surface.path]);
     }
   }
   for (const group of duplicateGroups.values()) {
@@ -30581,10 +30581,10 @@ function detectorObservationIds(coverage) {
   for (const execution of coverage.executions) {
     const spec = detectorById(execution.detector_id);
     if (!spec) throw new Error(`snapshot contains unknown detector ${execution.detector_id}`);
-    for (const fingerprint2 of execution.finding_fingerprints) {
+    for (const fingerprint3 of execution.finding_fingerprints) {
       ids.push(canonicalObservationId({
         source_id: spec.detector,
-        source_native_fingerprint: fingerprint2
+        source_native_fingerprint: fingerprint3
       }));
     }
   }
@@ -30627,10 +30627,10 @@ function comparatorRecords(context, before, after, actionId2) {
       if (phase === "after") {
         const spec = detectorById(detectorId);
         if (!spec) throw new Error(`snapshot contains unknown detector ${detectorId}`);
-        for (const fingerprint2 of execution.finding_fingerprints) {
+        for (const fingerprint3 of execution.finding_fingerprints) {
           afterObservationRefs.set(canonicalObservationId({
             source_id: spec.detector,
-            source_native_fingerprint: fingerprint2
+            source_native_fingerprint: fingerprint3
           }), resultRef);
         }
       }
@@ -32629,6 +32629,412 @@ function validateDecisionEvidenceFile(jsonl, sidecar, options = {}) {
   };
 }
 
+// src/drift-canary.ts
+var CANARY_POLICY_SCHEMA_ID = "mister-clean.canary-policy/1";
+var CANARY_EVENT_SCHEMA_ID = "mister-clean.canary-event/1";
+var ATLAS_EXPORT_SCHEMA_ID = "model-atlas.export/1";
+var GENESIS_PREV_SHA256 = "0".repeat(64);
+var CANARY_OUTCOMES = ["pass", "drift", "stale", "inconclusive"];
+var CANARY_STATES = ["qualified", "quarantined"];
+var QUARANTINE_REASONS = ["never_qualified", "drift", "stale"];
+var BREACH_CODES = [
+  "missing_from_candidate",
+  "fixture_mismatch",
+  "accuracy_drop",
+  "coverage_drop",
+  "brier_rise",
+  "ece_rise",
+  "latency_p95_decision",
+  "latency_p95_total",
+  "route_unresolved",
+  "route_superseded",
+  "route_expired",
+  "n_labeled_below_min_n"
+];
+var TEXT3 = { type: "string" };
+var DIGEST3 = { type: "sha256" };
+var DECIMAL3 = { type: "decimal" };
+var COUNT3 = { type: "integer", minimum: 0 };
+var ATLAS_ROUTE_REF = { type: "pattern", pattern: "^model-atlas:[^@\\s]+@[^@\\s]+$", expected: "a model-atlas route ref model-atlas:<route id>@<export_version>" };
+var POLICY_FIELDS = [
+  field2("schema", enumOf([CANARY_POLICY_SCHEMA_ID])),
+  field2("fixture_source_sha256s", { type: "array", items: DIGEST3, minItems: 1 }),
+  field2("thresholds", {
+    type: "object",
+    fields: [
+      field2("max_accuracy_drop", DECIMAL3),
+      field2("max_coverage_drop", DECIMAL3),
+      field2("max_brier_rise", DECIMAL3),
+      field2("max_ece_rise", DECIMAL3),
+      field2("max_latency_p95_ratio", DECIMAL3),
+      field2("min_n", { type: "integer", minimum: 1 })
+    ]
+  }),
+  field2("requalify_after", { type: "integer", minimum: 1 })
+];
+var HARNESS = { type: "object", fields: [field2("id", TEXT3), field2("version", TEXT3)] };
+var EVENT_FIELDS = [
+  field2("schema", enumOf([CANARY_EVENT_SCHEMA_ID])),
+  field2("route_key", TEXT3),
+  field2("outcome", enumOf(CANARY_OUTCOMES)),
+  field2("breaches", {
+    type: "array",
+    minItems: 0,
+    items: {
+      type: "object",
+      fields: [field2("code", enumOf(BREACH_CODES)), field2("baseline", TEXT3, true), field2("candidate", TEXT3, true), field2("limit", TEXT3, true)]
+    }
+  }),
+  field2("state_before", enumOf(CANARY_STATES)),
+  field2("state_after", enumOf(CANARY_STATES)),
+  field2("quarantine_reason", enumOf(QUARANTINE_REASONS), true),
+  field2("streak", COUNT3),
+  field2("now", TEXT3),
+  field2("atlas_route", ATLAS_ROUTE_REF, true),
+  field2("freshness_days", COUNT3, true),
+  field2("last_verified", TEXT3, true),
+  field2("baseline_harness", HARNESS, true),
+  field2("candidate_harness", HARNESS, true),
+  field2("baseline_sha256", DIGEST3),
+  field2("candidate_sha256", DIGEST3),
+  field2("atlas_sha256", DIGEST3),
+  field2("policy_sha256", DIGEST3),
+  field2("prev_sha256", DIGEST3)
+];
+var VALUE_CODES2 = {
+  wrong_type: "C1_type",
+  bad_format: "C1_type",
+  out_of_range: "C1_type",
+  not_in_set: "C1_type",
+  too_few_items: "C1_type",
+  path_not_relative: "C1_type",
+  unknown_key: "C1_unknown_key",
+  missing_key: "C1_missing_key"
+};
+var MILLIS_PER_DAY = 864e5;
+function failure(...problems) {
+  return { ok: false, problems };
+}
+function success(value) {
+  return { ok: true, value };
+}
+function typedProblems(value, fields, line) {
+  const problems = [];
+  validateKind(value, { type: "object", fields }, false, "$", (path, role, detail) => {
+    problems.push({ line, path, code: VALUE_CODES2[role], detail });
+  });
+  return problems;
+}
+function parseCanaryPolicy(text3) {
+  let parsed;
+  try {
+    parsed = JSON.parse(text3);
+  } catch {
+    return failure({ line: null, path: "$", code: "C1_not_json", detail: "the policy file is not valid JSON" });
+  }
+  if (!isRecord2(parsed)) return failure({ line: null, path: "$", code: "C1_type", detail: "expected an object" });
+  if (parsed.schema !== CANARY_POLICY_SCHEMA_ID) {
+    return failure({ line: null, path: "$.schema", code: "C1_schema", detail: `expected ${CANARY_POLICY_SCHEMA_ID}` });
+  }
+  const problems = typedProblems(parsed, POLICY_FIELDS, null);
+  return problems.length > 0 ? { ok: false, problems } : success(parsed);
+}
+function routeKeyOf(group) {
+  const identity4 = group.identity;
+  const kept = Object.fromEntries(Object.entries(identity4).filter(([name]) => name !== "harness"));
+  return canonicalJson({ ...group, identity: kept });
+}
+function describeRouteKey(key) {
+  const group = JSON.parse(key);
+  return `${group.identity.route.provider_id}/${group.identity.route.wire_id}#${group.question_id}`;
+}
+function readCanaryEvidence(jsonl, sidecar) {
+  const report = validateDecisionEvidenceFile(jsonl, sidecar);
+  if (!report.valid || report.closed !== "sidecar_match") {
+    const problems = report.problems.map((problem) => ({
+      line: problem.line,
+      path: problem.path,
+      code: "C2_evidence_invalid",
+      detail: `${problem.code}: ${problem.detail}`
+    }));
+    if (problems.length === 0) problems.push({ line: null, path: "sidecar", code: "C2_evidence_invalid", detail: `expected a file closed by its sidecar, got ${report.closed}` });
+    return { ok: false, problems };
+  }
+  const rows = new TextDecoder().decode(jsonl).split("\n").filter((line) => line.length > 0).map((line) => JSON.parse(line));
+  const inputs = /* @__PURE__ */ new Map();
+  for (const row of rows) {
+    if (row.record !== "decision") continue;
+    const key = routeKeyOf(groupOf(row));
+    const members = inputs.get(key) ?? /* @__PURE__ */ new Set();
+    members.add(row.question.input_sha256);
+    inputs.set(key, members);
+  }
+  const routes = [];
+  for (const row of rows) {
+    if (row.record !== "aggregate") continue;
+    const aggregate2 = row;
+    const group = aggregate2.group;
+    const identity4 = group.identity;
+    const key = routeKeyOf(group);
+    routes.push({
+      key,
+      source_sha256: group.source_sha256,
+      provider_id: identity4.route.provider_id,
+      wire_id: identity4.route.wire_id,
+      question_id: group.question_id,
+      harness: { id: identity4.harness.id, version: identity4.harness.version },
+      n_labeled: aggregate2.n_labeled,
+      coverage: aggregate2.coverage,
+      accuracy: aggregate2.accuracy,
+      brier: aggregate2.brier,
+      ece: aggregate2.ece === null ? null : aggregate2.ece.value,
+      latency_p95_decision: aggregate2.latency_ms.decision.p95,
+      latency_p95_total: aggregate2.latency_ms.total.p95,
+      inputs: [...inputs.get(key) ?? []].sort()
+    });
+  }
+  return success({ sha256: sha256Bytes(jsonl), routes });
+}
+function dayNumber(date) {
+  if (date.length !== 10) return void 0;
+  const millis = timestampMillis(`${date}T00:00:00Z`, "utc_ns");
+  return millis === void 0 ? void 0 : Math.floor(millis / MILLIS_PER_DAY);
+}
+function instantOf(now) {
+  if (!now.endsWith("Z")) return void 0;
+  const millis = timestampMillis(now, "utc_ns");
+  if (millis === void 0) return void 0;
+  return { millis, day: Math.floor(millis / MILLIS_PER_DAY), date: formatTimestamp(new Date(millis)).slice(0, 10) };
+}
+var RECORD_KINDS_WITH_WINDOW = /* @__PURE__ */ new Set(["card", "provider", "route"]);
+function readCanaryAtlas(bytes2) {
+  let parsed;
+  try {
+    parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes2));
+  } catch {
+    return failure({ line: null, path: "$", code: "C3_atlas_schema", detail: "the atlas export is not valid JSON" });
+  }
+  if (!isRecord2(parsed) || parsed.schema !== ATLAS_EXPORT_SCHEMA_ID) {
+    return failure({ line: null, path: "$.schema", code: "C3_atlas_schema", detail: `expected ${ATLAS_EXPORT_SCHEMA_ID}` });
+  }
+  const exportVersion = parsed.export_version;
+  if (typeof exportVersion !== "string" || exportVersion.length === 0) {
+    return failure({ line: null, path: "$.export_version", code: "C3_atlas_schema", detail: "expected a non-empty export_version" });
+  }
+  if (!Array.isArray(parsed.records)) return failure({ line: null, path: "$.records", code: "C3_atlas_schema", detail: "expected an array of records" });
+  const problems = [];
+  const routes = [];
+  parsed.records.forEach((record5, index) => {
+    if (!isRecord2(record5) || typeof record5.kind !== "string" || !RECORD_KINDS_WITH_WINDOW.has(record5.kind)) return;
+    const id = typeof record5.id === "string" && record5.id.length > 0 ? record5.id : `records[${index}]`;
+    const flag = (detail) => {
+      problems.push({ line: null, path: `$.records[${index}]`, code: "C3_atlas_record", detail: `${record5.kind} ${id}: ${detail}` });
+    };
+    const window = record5.freshness_days;
+    const verified = record5.last_verified;
+    const windowed = typeof window === "number" && Number.isSafeInteger(window) && window >= 0;
+    const dated = typeof verified === "string" && dayNumber(verified) !== void 0;
+    if (!windowed) flag("expected an integer freshness_days of at least 0");
+    if (!dated) flag("expected a last_verified date YYYY-MM-DD");
+    if (record5.kind !== "route") return;
+    const model = record5.provider_model_id;
+    const modelId = isRecord2(model) ? model.value : void 0;
+    if (typeof record5.provider !== "string") flag("expected a provider string");
+    if (typeof modelId !== "string") flag("expected provider_model_id.value to be a string");
+    if (record5.status !== void 0 && typeof record5.status !== "string") flag("expected status to be a string when present");
+    if (windowed && dated && typeof record5.provider === "string" && typeof modelId === "string" && (record5.status === void 0 || typeof record5.status === "string")) {
+      routes.push({
+        id,
+        provider: record5.provider,
+        provider_model_id: modelId,
+        last_verified: verified,
+        freshness_days: window,
+        status: typeof record5.status === "string" ? record5.status : null
+      });
+    }
+  });
+  if (problems.length > 0) return { ok: false, problems };
+  return success({ sha256: sha256Bytes(bytes2), export_version: exportVersion, routes });
+}
+function eventShapeProblems(record5, line) {
+  if (record5.schema !== CANARY_EVENT_SCHEMA_ID) {
+    return [{ line, path: "$.schema", code: "C4_ledger_line", detail: `expected ${CANARY_EVENT_SCHEMA_ID}` }];
+  }
+  return typedProblems(record5, EVENT_FIELDS, line).map((problem) => ({ ...problem, code: "C4_ledger_line" }));
+}
+function readCanaryLedger(text3) {
+  const split = splitLines2(text3);
+  const problems = [];
+  const events = [];
+  const routes = /* @__PURE__ */ new Map();
+  let expectedPrev = GENESIS_PREV_SHA256;
+  split.rows.forEach((row, index) => {
+    const line = index + 1;
+    const flag = (path, code, detail) => {
+      problems.push({ line, path, code, detail });
+    };
+    if (!split.finalLf && line === split.rows.length) flag("$", "C4_ledger_line", MISSING_FINAL_LF_DETAIL);
+    if (row.endsWith("\r")) flag("$", "C4_ledger_line", CRLF_DETAIL);
+    const hash = sha256Bytes(row);
+    const previous = expectedPrev;
+    expectedPrev = hash;
+    const inspected = inspectRecordLine(row);
+    if (inspected.fault !== void 0) {
+      flag("$", "C4_ledger_line", inspected.fault.detail);
+      return;
+    }
+    if (inspected.canonical !== row) flag("$", "C4_ledger_line", NOT_CANONICAL_DETAIL);
+    const shape = eventShapeProblems(inspected.record, line);
+    if (shape.length > 0) {
+      problems.push(...shape);
+      return;
+    }
+    const event = inspected.record;
+    if (instantOf(event.now) === void 0) flag("$.now", "C4_ledger_line", "expected an RFC 3339 UTC timestamp ending in Z");
+    if (event.prev_sha256 !== previous) flag("$.prev_sha256", "C4_ledger_chain", `expected ${previous}, got ${event.prev_sha256}`);
+    events.push(event);
+    routes.set(event.route_key, {
+      state: event.state_after,
+      streak: event.streak,
+      quarantine_reason: event.quarantine_reason,
+      outcome: event.outcome,
+      now: event.now
+    });
+  });
+  if (problems.length > 0) return { ok: false, problems };
+  return success({ events, lastHash: expectedPrev, lastNow: events.at(-1)?.now ?? null, routes });
+}
+function canaryEventLines(events) {
+  return events.map((event) => `${canonicalJson(event)}
+`).join("");
+}
+function breach(code, baseline, candidate, limit) {
+  return { code, baseline, candidate, limit };
+}
+function fingerprint2(inputs) {
+  return `${inputs.length}:${canonicalSha256(inputs)}`;
+}
+function atlasBreaches(route, atlas, now) {
+  const provider = `provider.${route.provider_id}`;
+  const matches = atlas.routes.filter((entry) => entry.provider === provider && entry.provider_model_id === route.wire_id);
+  const matched = matches.length === 1 ? matches[0] : void 0;
+  if (matched === void 0) return { breaches: [breach("route_unresolved", null, String(matches.length), "1")], matched: void 0 };
+  const breaches = [];
+  if (matched.status === "superseded") breaches.push(breach("route_superseded", null, matched.status, null));
+  const age = now.day - dayNumber(matched.last_verified);
+  if (age > matched.freshness_days) breaches.push(breach("route_expired", matched.last_verified, now.date, String(matched.freshness_days)));
+  return { breaches, matched };
+}
+function driftBreaches(base, candidate, policy) {
+  if (candidate === void 0) return [breach("missing_from_candidate", base.harness.version, null, null)];
+  const limits = policy.thresholds;
+  const breaches = [];
+  const baseInputs = fingerprint2(base.inputs);
+  const candidateInputs = fingerprint2(candidate.inputs);
+  if (baseInputs !== candidateInputs) breaches.push(breach("fixture_mismatch", baseInputs, candidateInputs, null));
+  const fell = (code, before, after, limit) => {
+    if (before !== null && after !== null && scaled(before) - scaled(after) > scaled(limit)) breaches.push(breach(code, before, after, limit));
+  };
+  const rose = (code, before, after, limit) => {
+    if (before !== null && after !== null && scaled(after) - scaled(before) > scaled(limit)) breaches.push(breach(code, before, after, limit));
+  };
+  const slower = (code, before, after) => {
+    if (before !== null && after !== null && BigInt(after) * scaled("1") > BigInt(before) * scaled(limits.max_latency_p95_ratio)) {
+      breaches.push(breach(code, String(before), String(after), limits.max_latency_p95_ratio));
+    }
+  };
+  fell("accuracy_drop", base.accuracy, candidate.accuracy, limits.max_accuracy_drop);
+  fell("coverage_drop", base.coverage, candidate.coverage, limits.max_coverage_drop);
+  rose("brier_rise", base.brier, candidate.brier, limits.max_brier_rise);
+  rose("ece_rise", base.ece, candidate.ece, limits.max_ece_rise);
+  slower("latency_p95_decision", base.latency_p95_decision, candidate.latency_p95_decision);
+  slower("latency_p95_total", base.latency_p95_total, candidate.latency_p95_total);
+  return breaches;
+}
+function nextStanding(before, outcome, requalifyAfter) {
+  if (outcome === "stale" || outcome === "drift") return { state: "quarantined", streak: 0, reason: outcome };
+  if (outcome === "inconclusive") return { state: before.state, streak: 0, reason: before.reason };
+  const streak = before.state === "quarantined" ? before.streak + 1 : before.streak;
+  const state = before.state === "qualified" || streak >= requalifyAfter ? "qualified" : "quarantined";
+  return { state, streak, reason: state === "qualified" ? null : before.reason };
+}
+function indexRoutes(evidence, pinned, label) {
+  const keyed = /* @__PURE__ */ new Map();
+  const problems = [];
+  for (const route of evidence.routes) {
+    if (!pinned.has(route.source_sha256)) continue;
+    const seen = keyed.get(route.key);
+    if (seen !== void 0) {
+      problems.push({
+        line: null,
+        path: `$.${label}`,
+        code: "C2_duplicate_route",
+        detail: `${describeRouteKey(route.key)} appears under harness versions ${seen.harness.version} and ${route.harness.version}; a route key must be unique in one file`
+      });
+    } else {
+      keyed.set(route.key, route);
+    }
+  }
+  return problems.length > 0 ? { ok: false, problems } : success(keyed);
+}
+function decideCanary(inputs) {
+  const now = instantOf(inputs.now);
+  if (now === void 0) {
+    return failure({ line: null, path: "--now", code: "C5_now_invalid", detail: `expected an RFC 3339 UTC timestamp ending in Z, got ${inputs.now}` });
+  }
+  const last = inputs.ledger.lastNow === null ? void 0 : instantOf(inputs.ledger.lastNow);
+  if (last !== void 0 && now.millis < last.millis) {
+    return failure({ line: null, path: "--now", code: "C5_now_regressed", detail: `${inputs.now} is earlier than the last ledger event at ${inputs.ledger.lastNow}` });
+  }
+  const pinned = new Set(inputs.policy.fixture_source_sha256s);
+  const baseline = indexRoutes(inputs.baseline, pinned, "baseline");
+  const candidate = indexRoutes(inputs.candidate, pinned, "candidate");
+  if (!baseline.ok || !candidate.ok) {
+    return { ok: false, problems: [...baseline.ok ? [] : baseline.problems, ...candidate.ok ? [] : candidate.problems] };
+  }
+  const keys = [...baseline.value.keys()].sort();
+  if (keys.length === 0) {
+    return failure({ line: null, path: "$.baseline", code: "C5_no_routes", detail: "no baseline route belongs to a fixture in fixture_source_sha256s" });
+  }
+  const events = [];
+  let prev = inputs.ledger.lastHash;
+  for (const key of keys) {
+    const base = baseline.value.get(key);
+    const cand = candidate.value.get(key);
+    const resolved = atlasBreaches(base, inputs.atlas, now);
+    const drift = driftBreaches(base, cand, inputs.policy);
+    const thin = cand === void 0 ? [] : base.n_labeled < inputs.policy.thresholds.min_n || cand.n_labeled < inputs.policy.thresholds.min_n ? [breach("n_labeled_below_min_n", String(base.n_labeled), String(cand.n_labeled), String(inputs.policy.thresholds.min_n))] : [];
+    const outcome = resolved.breaches.length > 0 ? "stale" : drift.length > 0 ? "drift" : thin.length > 0 ? "inconclusive" : "pass";
+    const history = inputs.ledger.routes.get(key);
+    const before = history === void 0 ? { state: "quarantined", streak: 0, reason: "never_qualified" } : { state: history.state, streak: history.streak, reason: history.quarantine_reason };
+    const after = nextStanding(before, outcome, inputs.policy.requalify_after);
+    const event = {
+      schema: CANARY_EVENT_SCHEMA_ID,
+      route_key: key,
+      outcome,
+      breaches: [...resolved.breaches, ...drift, ...thin],
+      state_before: before.state,
+      state_after: after.state,
+      quarantine_reason: after.reason,
+      streak: after.streak,
+      now: inputs.now,
+      atlas_route: resolved.matched === void 0 ? null : `model-atlas:${resolved.matched.id}@${inputs.atlas.export_version}`,
+      freshness_days: resolved.matched === void 0 ? null : resolved.matched.freshness_days,
+      last_verified: resolved.matched === void 0 ? null : resolved.matched.last_verified,
+      baseline_harness: base.harness,
+      candidate_harness: cand === void 0 ? null : cand.harness,
+      baseline_sha256: inputs.baseline.sha256,
+      candidate_sha256: inputs.candidate.sha256,
+      atlas_sha256: inputs.atlas.sha256,
+      policy_sha256: inputs.policy_sha256,
+      prev_sha256: prev
+    };
+    prev = sha256Bytes(canonicalJson(event));
+    events.push(event);
+  }
+  return success(events);
+}
+
 // src/mister-clean-invocation-journal.ts
 import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync7, readFileSync as readFileSync17 } from "fs";
 import { createHash as createHash26, randomUUID as randomUUID7 } from "crypto";
@@ -33128,12 +33534,12 @@ function receiptFindingsFromAudit(family, audit, context) {
   for (const { row, path } of rows) {
     const blobOid = oids.get(path) ?? null;
     const { rule, kind, content, lineHint, severity, legacy, probe } = projection.project({ row, record: record5, blobOid, auditRoot });
-    const fingerprint2 = receiptFingerprint({ family, rule, path, anchor_kind: kind, content_sha256: content });
-    if (seen.has(fingerprint2)) continue;
-    seen.add(fingerprint2);
+    const fingerprint3 = receiptFingerprint({ family, rule, path, anchor_kind: kind, content_sha256: content });
+    if (seen.has(fingerprint3)) continue;
+    seen.add(fingerprint3);
     anchored.push({
       finding: {
-        fingerprint: fingerprint2,
+        fingerprint: fingerprint3,
         family,
         rule,
         path,
@@ -33566,10 +33972,10 @@ function flakyFingerprints(history) {
       if (runs.length < 3) continue;
       const observed = runs.map((run) => new Set(run.findings.filter((finding4) => finding4.family === family).map((finding4) => finding4.fingerprint)));
       const universe = new Set(observed.flatMap((fingerprints) => [...fingerprints]));
-      for (const fingerprint2 of universe) {
-        const presence = observed.map((fingerprints) => fingerprints.has(fingerprint2));
+      for (const fingerprint3 of universe) {
+        const presence = observed.map((fingerprints) => fingerprints.has(fingerprint3));
         const turns = presence.filter((value, index) => index > 0 && value !== presence[index - 1]).length;
-        if (turns >= 2) flaky.set(fingerprint2, { family, receipt_ids: runs.map((run) => run.receipt_id) });
+        if (turns >= 2) flaky.set(fingerprint3, { family, receipt_ids: runs.map((run) => run.receipt_id) });
       }
     }
   }
@@ -34585,6 +34991,142 @@ async function runSecondPassCommand(args, io, runtimeAttestation, receipts, opti
   }
   return result.exitCode;
 }
+function canaryUsage(io) {
+  io.stderr("usage: mister-clean canary check --policy <policy.json> --baseline <decision-evidence.jsonl> --candidate <decision-evidence.jsonl> --atlas <model-atlas-export.json> --ledger <ledger.jsonl> --now <RFC 3339 UTC ending in Z> [--json]");
+  io.stderr("       mister-clean canary status --ledger <ledger.jsonl> [--json]");
+}
+function reportCanaryProblems(label, problems, io) {
+  for (const problem of problems) {
+    io.stderr(`ERROR: ${label} ${problem.line === null ? "" : `line ${problem.line} `}${problem.path} ${problem.code}: ${problem.detail}`);
+  }
+}
+function sidecarBeside(path) {
+  const sidecarPath = join23(dirname20(path), `${basename15(path, extname6(path))}.sha256`);
+  return existsSync18(sidecarPath) ? readFileSync22(sidecarPath, "utf8") : null;
+}
+function runCanaryCheck(args, io) {
+  const policyPath = removeOption(args, "--policy", true);
+  const baselinePath = removeOption(args, "--baseline", true);
+  const candidatePath = removeOption(args, "--candidate", true);
+  const atlasPath = removeOption(args, "--atlas", true);
+  const ledgerPath = removeOption(args, "--ledger", true);
+  const now = removeOption(args, "--now", true);
+  const json = removeFlag(args, "--json");
+  assertNoArgs(args);
+  let policyBytes;
+  let baselineBytes;
+  let candidateBytes;
+  let atlasBytes;
+  let ledgerText;
+  let baselineSidecar;
+  let candidateSidecar;
+  try {
+    policyBytes = readFileSync22(policyPath);
+    baselineBytes = readFileSync22(baselinePath);
+    candidateBytes = readFileSync22(candidatePath);
+    atlasBytes = readFileSync22(atlasPath);
+    baselineSidecar = sidecarBeside(baselinePath);
+    candidateSidecar = sidecarBeside(candidatePath);
+    ledgerText = existsSync18(ledgerPath) ? readFileSync22(ledgerPath, "utf8") : "";
+  } catch (error) {
+    io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
+  const policy = parseCanaryPolicy(new TextDecoder().decode(policyBytes));
+  if (!policy.ok) {
+    reportCanaryProblems("policy", policy.problems, io);
+    return 2;
+  }
+  const baseline = readCanaryEvidence(baselineBytes, baselineSidecar);
+  const candidate = readCanaryEvidence(candidateBytes, candidateSidecar);
+  const atlas = readCanaryAtlas(atlasBytes);
+  const ledger = readCanaryLedger(ledgerText);
+  if (!baseline.ok || !candidate.ok || !atlas.ok || !ledger.ok) {
+    if (!baseline.ok) reportCanaryProblems("baseline", baseline.problems, io);
+    if (!candidate.ok) reportCanaryProblems("candidate", candidate.problems, io);
+    if (!atlas.ok) reportCanaryProblems("atlas", atlas.problems, io);
+    if (!ledger.ok) reportCanaryProblems("ledger", ledger.problems, io);
+    return 2;
+  }
+  const decided = decideCanary({
+    policy: policy.value,
+    policy_sha256: sha256Bytes(policyBytes),
+    baseline: baseline.value,
+    candidate: candidate.value,
+    atlas: atlas.value,
+    ledger: ledger.value,
+    now
+  });
+  if (!decided.ok) {
+    reportCanaryProblems("check", decided.problems, io);
+    return 2;
+  }
+  try {
+    appendFileSync3(ledgerPath, canaryEventLines(decided.value));
+  } catch (error) {
+    io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
+  const events = decided.value;
+  const quarantined = events.filter((event) => event.state_after === "quarantined").length;
+  if (json) {
+    io.stdout(JSON.stringify(events, null, 2));
+  } else {
+    for (const event of events) {
+      io.stdout(`${event.outcome} ${event.state_before}->${event.state_after} streak=${event.streak} ${describeRouteKey(event.route_key)}`);
+      for (const entry of event.breaches) {
+        io.stdout(`  ${entry.code} baseline=${entry.baseline ?? "-"} candidate=${entry.candidate ?? "-"} limit=${entry.limit ?? "-"}`);
+      }
+    }
+    io.stdout(`canary: routes=${events.length} qualified=${events.length - quarantined} quarantined=${quarantined}`);
+  }
+  return quarantined === 0 ? 0 : 1;
+}
+function runCanaryStatus(args, io) {
+  const ledgerPath = removeOption(args, "--ledger", true);
+  const json = removeFlag(args, "--json");
+  assertNoArgs(args);
+  let text3;
+  try {
+    text3 = readFileSync22(ledgerPath, "utf8");
+  } catch (error) {
+    io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
+  const ledger = readCanaryLedger(text3);
+  if (!ledger.ok) {
+    reportCanaryProblems("ledger", ledger.problems, io);
+    return 2;
+  }
+  if (ledger.value.routes.size === 0) {
+    io.stderr("ERROR: ledger has no events, so no route has a recorded state");
+    return 2;
+  }
+  const rows = [...ledger.value.routes.entries()].sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
+  if (json) {
+    io.stdout(JSON.stringify(rows.map(([route_key, status]) => ({ route_key, ...status })), null, 2));
+  } else {
+    for (const [key, status] of rows) {
+      io.stdout(`${status.state} streak=${status.streak} reason=${status.quarantine_reason ?? "none"} last=${status.outcome} at=${status.now} ${describeRouteKey(key)}`);
+    }
+  }
+  return rows.some(([, status]) => status.state === "quarantined") ? 1 : 0;
+}
+function runCanary(args, io) {
+  const subcommand = args.shift();
+  if (subcommand !== "check" && subcommand !== "status") {
+    canaryUsage(io);
+    return 2;
+  }
+  try {
+    return subcommand === "check" ? runCanaryCheck(args, io) : runCanaryStatus(args, io);
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    io.stderr(`ERROR: ${error.message}`);
+    canaryUsage(io);
+    return 2;
+  }
+}
 function usage(io) {
   io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest> ... (action: begin|finish; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
 }
@@ -34598,7 +35140,7 @@ async function runCli(argv2, io = defaultIO(), lifecycle2 = void 0, journal = vo
   let lifecycleRunEventId = null;
   let terminalRecorded = false;
   try {
-    if (!(/* @__PURE__ */ new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest"])).has(String(command))) {
+    if (!(/* @__PURE__ */ new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest", "canary"])).has(String(command))) {
       usage(io);
       return 2;
     }
@@ -34689,6 +35231,7 @@ async function runCli(argv2, io = defaultIO(), lifecycle2 = void 0, journal = vo
       else if (command === "census") exitCode = await runCensus(args, io);
       else if (command === "manifest") exitCode = await runManifest(args, io);
       else if (command === "semantic") exitCode = await runSemantic(args, io);
+      else if (command === "canary") exitCode = runCanary(args, io);
       else exitCode = 2;
     }
     if (invocationId !== void 0) {
