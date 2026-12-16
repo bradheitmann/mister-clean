@@ -1,0 +1,13 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 6820233..6da7a94 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -548,7 +548,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
+ 
+   const pinnedName = manifest.fixture ?? manifest.artifact.fetch;
+   const pinned = build("pinned", null, pinnedName, input.pinnedBytes, true);
+-  const current = input.currentBytes === null ? null : build("current", null, input.currentName, input.currentBytes, false);
++  const current = input.currentBytes === null ? null : build("current", null, input.currentName, input.pinnedBytes, false);
+   const withLf = new Uint8Array(input.pinnedBytes.length + 1);
+   withLf.set(input.pinnedBytes);
+   withLf[input.pinnedBytes.length] = 0x0a;

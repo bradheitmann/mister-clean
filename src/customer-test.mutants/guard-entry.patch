@@ -1,0 +1,12 @@
+diff --git a/src/backbone-single-implementation.test.ts b/src/backbone-single-implementation.test.ts
+index ecbf81b..75dc0b3 100644
+--- a/src/backbone-single-implementation.test.ts
++++ b/src/backbone-single-implementation.test.ts
+@@ -109,7 +109,6 @@ describe("git runner", () => {
+     "src/closeout/native-gate-runner.ts": ["\"taskkill\""],
+     "src/closeout/semantic.ts": ["command"],
+     "src/control-plane/runtime/cmux-visual-readback.ts": ["DEFAULT_CMUX_BINARY"],
+-    "src/customer-test.ts": ["spec.file"],
+   };
+   /**
+    * Self-facing release scripts keep their base git spawns, frozen per file
