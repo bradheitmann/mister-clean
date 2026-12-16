@@ -29,7 +29,7 @@ b32333bbd5e144d2e2c736df9ce0cd977f73ed50d53c57bcee7051e9ad8c7ce6  ./assets/codeb
 2b280962cfe5fdaf4513877c3d65184c8f71ddadb75f000f8b52b7a40bf57ada  ./assets/codebase-state-dashboard/tsconfig.scorecard.json
 c26b4ed9fdf5d6b8bbefad292e8f1ca403742179423653fd00e22d8c14766b34  ./assets/eval-row.schema.json
 ad4137f8e86b7ff051d650ee37a6c33757154a5698c798526ce0fa47b9d91e46  ./assets/regression-delta.json
-c147e73873ef4ecf4f30b80bc4ff61ff8afb03acb53e25c06f697eb168396c3e  ./bin/mister-clean.js
+cabb4c372f523c9ee37697c646195f3fdc206a043318e1affed223a25ddd0f25  ./bin/mister-clean.js
 a512a7f3940e1d875ebe4485a8e676e557c6279305b9d55c3529c6ddcd5752cf  ./dist/control-plane.d.ts
 02fdc24e1adafbe21680df652d6715cf318afc3da6a7de729ff60afa8449dd1b  ./dist/control-plane.js
 20afd4527ea2b6486b48ff858e84a93c847f7fbfb5ea3022e79585657272c2f8  ./dist/control-plane/assets/CormorantGaramond-Medium-B9HO_40Y.ttf
@@ -48,9 +48,9 @@ d6a0e9f6ba6378ccd2a2c8711ce39bbdc64af8db35d3dc2456e25d9ecd601d03  ./dist/control
 20c2f4014c2b14c6076d6b4f63ed0b112df7d08b5abd98e631c0a548db5f5220  ./dist/planning.d.ts
 ddff86007a591c88943c08c7236b1a94e973d72a5642623e50a9de01e78ce388  ./dist/planning.js
 3ae6b5a0a37ccefb99acb0e1413da1780ba64e1b52792e7ab36328eaf83b77ce  ./dist/public.d.ts
-628ecce9528f520d60e76ff3bc9fb70d7774a71c610b6aa2ed57989b7afc78a0  ./dist/public.js
+a05391178ec210bbe392a0c2ccff4cffdb63c972db8b93cd64e0dc64db8dbe9b  ./dist/public.js
 a59c47872b71f12589942892464e764c0db350c20b72228645615cc36e0a0725  ./dist/stdio.d.ts
-43d0fa472728753c4d365fd0419726a2c7ec49d88dcb0fa5d27881e4e4306d43  ./dist/stdio.js
+27c67d5ccf941f6fde871623178eaf4ce60bd545dc8b044ece2a123935a34c8e  ./dist/stdio.js
 e8e97602b346a6684009cb9764e366a10efeba6d898523ae4f206237fd6df33d  ./evals/blind-run-contract.md
 2b675b478c452464d4a084711205e7c296b2439a1b27234c107a5f9c47b7e9d6  ./evals/mcp-evaluation.xml
 56bed76717fced81c8ae3da5eabb5bfc95f821905ffc212d113a590938b0b4a1  ./evals/model-hygiene-trial.md

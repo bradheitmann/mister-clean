@@ -7713,14 +7713,14 @@ async function walkFiles(root) {
     const entries2 = await readdir(directory, { withFileTypes: true });
     for (const entry of entries2) {
       if (PACKAGE_MANIFEST_EXCLUDED_DIRS.has(entry.name)) continue;
-      const absolute = resolve(directory, entry.name);
-      const rel = toPosix(relative(absoluteRoot, absolute));
+      const absolute2 = resolve(directory, entry.name);
+      const rel = toPosix(relative(absoluteRoot, absolute2));
       if (entry.isSymbolicLink()) {
-        files.push({ absolute, relative: rel, symlink: true });
+        files.push({ absolute: absolute2, relative: rel, symlink: true });
       } else if (entry.isDirectory()) {
-        await visit(absolute);
+        await visit(absolute2);
       } else if (entry.isFile()) {
-        files.push({ absolute, relative: rel, symlink: false });
+        files.push({ absolute: absolute2, relative: rel, symlink: false });
       } else {
         throw new Error(`package surface rejects special filesystem entry: ${rel}`);
       }
@@ -8111,12 +8111,12 @@ async function capturePass(repositoryRoot, roots, exclusions) {
   const entries2 = [];
   const direct = /* @__PURE__ */ new Set();
   const seen = /* @__PURE__ */ new Set();
-  async function captureFile(absolute, isDirect) {
-    const path = portablePath(relative2(repositoryRoot, absolute));
+  async function captureFile(absolute2, isDirect) {
+    const path = portablePath(relative2(repositoryRoot, absolute2));
     validateRelativePath(path, "census entry");
     if (excluded(path, exclusions)) return;
     if (seen.has(path)) throw new Error(`overlapping census roots produced duplicate entry: ${path}`);
-    const bytes2 = await readStableRegularFile(absolute);
+    const bytes2 = await readStableRegularFile(absolute2);
     seen.add(path);
     if (isDirect) direct.add(path);
     entries2.push({ path, byte_length: bytes2.byteLength, sha256: sha2562(bytes2) });
@@ -8125,28 +8125,28 @@ async function capturePass(repositoryRoot, roots, exclusions) {
     const children = await readdir2(directory, { withFileTypes: true });
     children.sort((left, right) => compareCodePoints2(left.name, right.name));
     for (const child of children) {
-      const absolute = resolve2(directory, child.name);
-      const path = portablePath(relative2(repositoryRoot, absolute));
+      const absolute2 = resolve2(directory, child.name);
+      const path = portablePath(relative2(repositoryRoot, absolute2));
       validateRelativePath(path, "census entry");
       if (excluded(path, exclusions)) continue;
       if (child.isSymbolicLink()) throw new Error(`census rejects symbolic link: ${path}`);
-      if (child.isDirectory()) await visit(absolute, rootDirectory);
-      else if (child.isFile()) await captureFile(absolute, directory === rootDirectory);
+      if (child.isDirectory()) await visit(absolute2, rootDirectory);
+      else if (child.isFile()) await captureFile(absolute2, directory === rootDirectory);
       else throw new Error(`census rejects special filesystem entry: ${path}`);
     }
   }
   for (const root of roots) {
     validateRelativePath(root, "census root");
-    const absolute = resolve2(repositoryRoot, ...root.split("/"));
-    if (!isInside(repositoryRoot, absolute)) throw new Error(`census root escapes repository: ${root}`);
-    const canonical2 = await realpath2(absolute);
-    if (canonical2 !== absolute || !isInside(repositoryRoot, canonical2)) {
+    const absolute2 = resolve2(repositoryRoot, ...root.split("/"));
+    if (!isInside(repositoryRoot, absolute2)) throw new Error(`census root escapes repository: ${root}`);
+    const canonical2 = await realpath2(absolute2);
+    if (canonical2 !== absolute2 || !isInside(repositoryRoot, canonical2)) {
       throw new Error(`census root resolves through a symbolic-link path: ${root}`);
     }
-    const info = await lstat2(absolute);
+    const info = await lstat2(absolute2);
     if (info.isSymbolicLink()) throw new Error(`census rejects symbolic-link root: ${root}`);
-    if (info.isFile()) await captureFile(absolute, true);
-    else if (info.isDirectory()) await visit(absolute, absolute);
+    if (info.isFile()) await captureFile(absolute2, true);
+    else if (info.isDirectory()) await visit(absolute2, absolute2);
     else throw new Error(`census rejects special root: ${root}`);
   }
   entries2.sort((left, right) => compareCodePoints2(left.path, right.path));
@@ -10723,7 +10723,7 @@ function loadPlanningConfig(repository) {
   let roots;
   if (declared !== void 0) {
     for (const rootText of declared) {
-      const absolute = join3(root, ...rootText.split("/"));
+      const absolute2 = join3(root, ...rootText.split("/"));
       if (isPlanningPathExcluded(rootText, exclude)) throw invalid(`root ${JSON.stringify(rootText)} is inside an exclude`);
       if (isHarnessDefinitionPath(rootText)) throw invalid(`root ${JSON.stringify(rootText)} is a harness-definition path`);
       const segments = rootText.split("/");
@@ -10735,12 +10735,12 @@ function loadPlanningConfig(repository) {
       }
       let rootStat;
       try {
-        rootStat = lstatSync(absolute);
+        rootStat = lstatSync(absolute2);
       } catch {
         throw invalid(`root ${JSON.stringify(rootText)} does not exist`);
       }
       if (rootStat.isSymbolicLink()) throw invalid(`root ${JSON.stringify(rootText)} is a symbolic link`);
-      if (!insideRepository(repositoryReal, realpathSync(absolute))) {
+      if (!insideRepository(repositoryReal, realpathSync(absolute2))) {
         throw invalid(`root ${JSON.stringify(rootText)} resolves outside the repository`);
       }
     }
@@ -11193,13 +11193,13 @@ function assertFilesystemCoverage(repository, entries2) {
       const pathBytes = parentPathBytes.length === 0 ? nameBytes : Buffer.concat([parentPathBytes, Buffer.from("/", "ascii"), nameBytes]);
       const path = decodePath(pathBytes, "filesystem traversal");
       if (parentPathBytes.length === 0 && path === ".git") continue;
-      const absolute = join4(repository, ...path.split("/"));
-      const stat3 = tryLstat(absolute);
+      const absolute2 = join4(repository, ...path.split("/"));
+      const stat3 = tryLstat(absolute2);
       if (!stat3) throw new Error(`repository changed during filesystem traversal: ${JSON.stringify(path)}`);
       if (stat3.isDirectory()) {
         if (known.has(path)) continue;
         if (!directoryPrefixes.has(path) && gitCheckIgnored(repository, path, true)) continue;
-        walk(absolute, pathBytes);
+        walk(absolute2, pathBytes);
         continue;
       }
       if (stat3.isFile() || stat3.isSymbolicLink()) {
@@ -11238,8 +11238,8 @@ function stableStat(left, right) {
 }
 function assertNoSymlinkAncestor(repository, path) {
   const segments = path.split("/");
-  const absolute = join4(repository, ...segments);
-  const relation = relative4(repository, absolute);
+  const absolute2 = join4(repository, ...segments);
+  const relation = relative4(repository, absolute2);
   if (!relation || relation === ".." || relation.startsWith(`..${sep4}`) || isAbsolute4(relation)) {
     throw new Error(`repository path escapes its root: ${JSON.stringify(path)}`);
   }
@@ -11253,9 +11253,9 @@ function assertNoSymlinkAncestor(repository, path) {
     }
     if (!stat3.isDirectory()) break;
   }
-  return absolute;
+  return absolute2;
 }
-function hashRegularFile(hash, absolute, path, before, captureBytes) {
+function hashRegularFile(hash, absolute2, path, before, captureBytes) {
   if (before.size > BigInt(Number.MAX_SAFE_INTEGER)) {
     throw new Error(`regular file exceeds the supported size range: ${JSON.stringify(path)}`);
   }
@@ -11266,7 +11266,7 @@ function hashRegularFile(hash, absolute, path, before, captureBytes) {
   const noFollow = typeof constants2.O_NOFOLLOW === "number" ? constants2.O_NOFOLLOW : 0;
   let descriptor;
   try {
-    descriptor = openSync(absolute, constants2.O_RDONLY | noFollow);
+    descriptor = openSync(absolute2, constants2.O_RDONLY | noFollow);
   } catch (error) {
     throw new Error(`unstable regular file ${JSON.stringify(path)}: ${errorMessage(error)}`);
   }
@@ -11293,20 +11293,20 @@ function hashRegularFile(hash, absolute, path, before, captureBytes) {
   } finally {
     closeSync(descriptor);
   }
-  const after = tryLstat(absolute);
+  const after = tryLstat(absolute2);
   if (!after || !after.isFile() || !stableStat(before, after)) {
     throw new Error(`unstable regular file changed after read: ${JSON.stringify(path)}`);
   }
   return chunks === void 0 ? void 0 : Buffer.concat(chunks, Number(before.size));
 }
-function hashSymlink(hash, absolute, path, before) {
+function hashSymlink(hash, absolute2, path, before) {
   let target;
   try {
-    target = readlinkSync(absolute, { encoding: "buffer" });
+    target = readlinkSync(absolute2, { encoding: "buffer" });
   } catch (error) {
     throw new Error(`unstable symlink ${JSON.stringify(path)}: ${errorMessage(error)}`);
   }
-  const after = tryLstat(absolute);
+  const after = tryLstat(absolute2);
   if (!after || !after.isSymbolicLink() || !stableStat(before, after)) {
     throw new Error(`unstable symlink changed during capture: ${JSON.stringify(path)}`);
   }
@@ -11322,8 +11322,8 @@ function hashEntry(hash, repository, entry, visited, projection) {
     field(hash, "index_mode", entry.tracked.mode);
     field(hash, "index_oid", entry.tracked.oid);
   }
-  const absolute = assertNoSymlinkAncestor(repository, entry.path);
-  const before = tryLstat(absolute);
+  const absolute2 = assertNoSymlinkAncestor(repository, entry.path);
+  const before = tryLstat(absolute2);
   if (!before) {
     if (!entry.tracked) throw new Error(`unstable untracked path disappeared: ${JSON.stringify(entry.path)}`);
     const kind = entry.tracked.mode === "160000" ? "missing_gitlink" : "missing_tracked_entry";
@@ -11335,9 +11335,9 @@ function hashEntry(hash, repository, entry, visited, projection) {
     if (!before.isDirectory()) {
       throw new Error(`unsupported gitlink worktree entry at ${JSON.stringify(entry.path)}`);
     }
-    if (!tryLstat(join4(absolute, ".git"))) {
-      const children = readdirSync2(absolute, { encoding: "buffer" });
-      const after2 = tryLstat(absolute);
+    if (!tryLstat(join4(absolute2, ".git"))) {
+      const children = readdirSync2(absolute2, { encoding: "buffer" });
+      const after2 = tryLstat(absolute2);
       if (!after2 || !after2.isDirectory() || !stableStat(before, after2)) {
         throw new Error(`unstable gitlink changed during capture: ${JSON.stringify(entry.path)}`);
       }
@@ -11348,8 +11348,8 @@ function hashEntry(hash, repository, entry, visited, projection) {
       projection?.push({ path: entry.path, tracked: entry.tracked, kind: "uninitialized_gitlink" });
       return;
     }
-    const submodule = captureStable(absolute, visited);
-    const after = tryLstat(absolute);
+    const submodule = captureStable(absolute2, visited);
+    const after = tryLstat(absolute2);
     if (!after || !after.isDirectory() || !stableStat(before, after)) {
       throw new Error(`unstable gitlink changed during capture: ${JSON.stringify(entry.path)}`);
     }
@@ -11366,7 +11366,7 @@ function hashEntry(hash, repository, entry, visited, projection) {
     return;
   }
   if (before.isFile()) {
-    const bytes2 = hashRegularFile(hash, absolute, entry.path, before, projection !== void 0);
+    const bytes2 = hashRegularFile(hash, absolute2, entry.path, before, projection !== void 0);
     if (projection && bytes2) {
       projection.push({
         path: entry.path,
@@ -11379,7 +11379,7 @@ function hashEntry(hash, repository, entry, visited, projection) {
     return;
   }
   if (before.isSymbolicLink()) {
-    const target = hashSymlink(hash, absolute, entry.path, before);
+    const target = hashSymlink(hash, absolute2, entry.path, before);
     projection?.push({ path: entry.path, tracked: entry.tracked ?? null, kind: "symlink", target });
     return;
   }
@@ -14744,8 +14744,8 @@ ${path}`)) continue;
 }
 function insidePortablePath(root, cwd, token) {
   if (!token || token === "." || token === ".." || token.includes("://") || token.includes("\0")) return void 0;
-  const absolute = resolve7(root, cwd === "." ? "" : cwd, token);
-  const relation = relative6(root, absolute);
+  const absolute2 = resolve7(root, cwd === "." ? "" : cwd, token);
+  const relation = relative6(root, absolute2);
   if (relation === ".." || relation.startsWith(`..${sep6}`) || isAbsolute5(relation)) return void 0;
   return relation.split(sep6).join("/") || ".";
 }
@@ -15201,21 +15201,21 @@ function semanticWorkingTreeSha256FromPaths(repository, paths, excludedPath) {
   const excluded2 = excludedPath ? resolve7(excludedPath) : void 0;
   const hash = createHash8("sha256");
   for (const portablePath3 of paths) {
-    const absolute = resolve7(root, portablePath3);
-    if (excluded2 && absolute === excluded2) continue;
+    const absolute2 = resolve7(root, portablePath3);
+    if (excluded2 && absolute2 === excluded2) continue;
     hash.update(`${portablePath3.length}:`);
     hash.update(portablePath3);
-    if (!existsSync3(absolute)) {
+    if (!existsSync3(absolute2)) {
       hash.update("\0missing\0");
       continue;
     }
-    const stat3 = lstatSync4(absolute);
+    const stat3 = lstatSync4(absolute2);
     if (stat3.isSymbolicLink()) {
       hash.update("\0symlink\0");
-      hash.update(readlinkSync2(absolute));
+      hash.update(readlinkSync2(absolute2));
     } else if (stat3.isFile()) {
       hash.update("\0file\0");
-      hash.update(readFileSync3(absolute));
+      hash.update(readFileSync3(absolute2));
     } else {
       hash.update("\0other\0");
     }
@@ -15406,13 +15406,13 @@ function discoverSemanticProbeCandidates(repository, boundRepositoryPaths) {
   const planningRoots = discoverPlanningRoots(root);
   const planningPaths = repositoryPaths.filter((path) => TEXT_EXTENSIONS2.has(extname4(path).toLocaleLowerCase("und")) && planningRoots.some((planningRoot) => path === planningRoot || path.startsWith(`${planningRoot}/`)));
   for (const path of planningPaths) {
-    const absolute = resolve7(root, path);
+    const absolute2 = resolve7(root, path);
     if (!repositoryPathSet.has(path)) continue;
-    const stat3 = lstatSync4(absolute);
+    const stat3 = lstatSync4(absolute2);
     if (!stat3.isFile() || stat3.isSymbolicLink()) continue;
     let content;
     try {
-      content = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync3(absolute));
+      content = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync3(absolute2));
     } catch {
       continue;
     }
@@ -15453,12 +15453,12 @@ function discoverSemanticProbeCandidates(repository, boundRepositoryPaths) {
   for (const path of repositoryPaths) {
     const extension = extname4(path).toLocaleLowerCase("und");
     if (!TEXT_EXTENSIONS2.has(extension) && !SOURCE_EXTENSIONS.has(extension) && extension !== ".sh") continue;
-    const absolute = resolve7(root, path);
+    const absolute2 = resolve7(root, path);
     let content = "";
     try {
-      const stat3 = lstatSync4(absolute);
+      const stat3 = lstatSync4(absolute2);
       if (!stat3.isFile() || stat3.isSymbolicLink() || stat3.size > 1048576) continue;
-      content = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync3(absolute));
+      content = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync3(absolute2));
     } catch {
       continue;
     }
@@ -15590,12 +15590,12 @@ function discoverSemanticProbeCandidates(repository, boundRepositoryPaths) {
   }
   for (const path of repositoryPaths) {
     if (!SOURCE_EXTENSIONS.has(extname4(path).toLocaleLowerCase("und")) || /(?:^|\/)(?:__fixtures__|__tests__|dist|fixtures?|generated|node_modules|test|tests|vendor)(?:\/|$)/i.test(path) || /\.(?:spec|test)\.[^.]+$/i.test(path)) continue;
-    const absolute = resolve7(root, path);
+    const absolute2 = resolve7(root, path);
     let content = "";
     try {
-      const stat3 = lstatSync4(absolute);
+      const stat3 = lstatSync4(absolute2);
       if (!stat3.isFile() || stat3.isSymbolicLink() || stat3.size > 1048576) continue;
-      content = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync3(absolute));
+      content = new TextDecoder("utf-8", { fatal: true }).decode(readFileSync3(absolute2));
     } catch {
       continue;
     }
@@ -17809,11 +17809,11 @@ function scanLocks(directory) {
   const visit = (current, prefix) => {
     for (const name of readdirSync4(current).sort(compare2)) {
       if (!prefix && LOCK_SCAN_EXCLUSIONS.has(name)) continue;
-      const absolute = resolve9(current, name);
+      const absolute2 = resolve9(current, name);
       const rel = prefix ? `${prefix}/${name}` : name;
-      const stat3 = lstatSync5(absolute);
+      const stat3 = lstatSync5(absolute2);
       if (name.endsWith(".lock")) rows.push(rel);
-      if (stat3.isDirectory() && !stat3.isSymbolicLink()) visit(absolute, rel);
+      if (stat3.isDirectory() && !stat3.isSymbolicLink()) visit(absolute2, rel);
     }
   };
   visit(directory, "");
@@ -17827,9 +17827,9 @@ function captureControls(worktrees) {
     const commonRaw = gitLine2(worktree.path, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
     const commonDirectory = realpathSync3(isAbsolute7(commonRaw) ? commonRaw : resolve9(worktree.path, commonRaw));
     for (const [path, operation] of OPERATION_PATHS) {
-      const absolute = resolve9(gitDirectory, path);
-      if (!existsSync4(absolute)) continue;
-      const evidence = entryEvidence(absolute);
+      const absolute2 = resolve9(gitDirectory, path);
+      if (!existsSync4(absolute2)) continue;
+      const evidence = entryEvidence(absolute2);
       rows.push({
         scope: "worktree",
         worktree: worktree.path,
@@ -20051,12 +20051,12 @@ async function validateOutputRef(value, label, evidenceRoot) {
   } catch (error) {
     return [`${label}.path: ${errorMessage2(error)}`];
   }
-  const absolute = resolve12(evidenceRoot, raw.path);
+  const absolute2 = resolve12(evidenceRoot, raw.path);
   try {
-    repositoryRelation(evidenceRoot, absolute);
-    const stat3 = await lstat4(absolute);
+    repositoryRelation(evidenceRoot, absolute2);
+    const stat3 = await lstat4(absolute2);
     if (!stat3.isFile() || stat3.isSymbolicLink()) return [`${label}.path: must reference a regular non-symlink file`];
-    const actual = await realpath4(absolute);
+    const actual = await realpath4(absolute2);
     repositoryRelation(evidenceRoot, actual);
     if (!Number.isSafeInteger(raw.byte_count) || Number(raw.byte_count) < 0) errors.push(`${label}.byte_count: invalid`);
     else if (stat3.size !== raw.byte_count) errors.push(`${label}.byte_count: does not match evidence bytes`);
@@ -21274,14 +21274,14 @@ var nodeFilePort = {
       const entries2 = await readdir4(directory, { withFileTypes: true });
       for (const entry of entries2) {
         if (options.mode !== "exact_package" && IGNORED_WALK.has(entry.name)) continue;
-        const absolute = resolve13(directory, entry.name);
-        const rel = posix(relative10(rootPath, absolute));
-        if (entry.isSymbolicLink()) rows.push({ absolute, relative: rel, kind: "symlink" });
+        const absolute2 = resolve13(directory, entry.name);
+        const rel = posix(relative10(rootPath, absolute2));
+        if (entry.isSymbolicLink()) rows.push({ absolute: absolute2, relative: rel, kind: "symlink" });
         else if (entry.isDirectory()) {
-          rows.push({ absolute, relative: rel, kind: "directory" });
-          if (!isNestedCheckout(rootPath, absolute)) await visit(absolute);
-        } else if (entry.isFile()) rows.push({ absolute, relative: rel, kind: "file" });
-        else rows.push({ absolute, relative: rel, kind: "other" });
+          rows.push({ absolute: absolute2, relative: rel, kind: "directory" });
+          if (!isNestedCheckout(rootPath, absolute2)) await visit(absolute2);
+        } else if (entry.isFile()) rows.push({ absolute: absolute2, relative: rel, kind: "file" });
+        else rows.push({ absolute: absolute2, relative: rel, kind: "other" });
       }
     }
     await visit(rootPath);
@@ -24286,13 +24286,13 @@ function referencedLocalSourceText(repository, run) {
   for (const match of run.matchAll(pattern)) {
     const candidate = match[1];
     if (!candidate) continue;
-    const absolute = resolve14(repository, candidate);
-    const relation = relative11(repository, absolute);
+    const absolute2 = resolve14(repository, candidate);
+    const relation = relative11(repository, absolute2);
     if (isAbsolute13(relation) || relation === ".." || relation.startsWith("../")) continue;
     try {
-      const metadata = lstatSync8(absolute);
+      const metadata = lstatSync8(absolute2);
       if (!metadata.isFile() || metadata.isSymbolicLink() || metadata.size > 1048576) continue;
-      sources.push(readFileSync8(absolute, "utf8"));
+      sources.push(readFileSync8(absolute2, "utf8"));
     } catch {
     }
   }
@@ -24607,13 +24607,13 @@ function auditGitHubActionsRepository(root) {
   let sensitiveWorkflowCount = 0;
   const audits = [];
   for (const path of paths) {
-    const absolute = join10(repository, path);
-    const metadata = lstatSync8(absolute);
+    const absolute2 = join10(repository, path);
+    const metadata = lstatSync8(absolute2);
     if (!metadata.isFile()) {
       findings.push(finding2(path, "workflow_unparseable", "P1", "Tracked workflow is not a regular file.", [path]));
       continue;
     }
-    const result = auditWorkflow(repository, path, readFileSync8(absolute, "utf8"));
+    const result = auditWorkflow(repository, path, readFileSync8(absolute2, "utf8"));
     audits.push(result);
     if (result.sensitive) sensitiveWorkflowCount += 1;
     findings.push(...result.findings);
@@ -24767,14 +24767,14 @@ async function walkFiles2(root, excluded2) {
     const entries2 = await readdir5(directory, { withFileTypes: true });
     for (const entry of entries2) {
       if (excluded2.has(entry.name)) continue;
-      const absolute = resolve15(directory, entry.name);
-      const rel = toPosix2(relative12(absoluteRoot, absolute));
+      const absolute2 = resolve15(directory, entry.name);
+      const rel = toPosix2(relative12(absoluteRoot, absolute2));
       if (entry.isSymbolicLink()) {
-        files.push({ absolute, relative: rel, symlink: true });
+        files.push({ absolute: absolute2, relative: rel, symlink: true });
       } else if (entry.isDirectory()) {
-        await visit(absolute);
+        await visit(absolute2);
       } else if (entry.isFile()) {
-        files.push({ absolute, relative: rel, symlink: false });
+        files.push({ absolute: absolute2, relative: rel, symlink: false });
       }
     }
   }
@@ -24787,11 +24787,11 @@ function walkFilesSync(root, excluded2) {
   function visit(directory) {
     for (const entry of readdirSync6(directory, { withFileTypes: true })) {
       if (excluded2.has(entry.name)) continue;
-      const absolute = resolve15(directory, entry.name);
-      const rel = toPosix2(relative12(absoluteRoot, absolute));
-      if (entry.isSymbolicLink()) files.push({ absolute, relative: rel, symlink: true });
-      else if (entry.isDirectory()) visit(absolute);
-      else if (entry.isFile()) files.push({ absolute, relative: rel, symlink: false });
+      const absolute2 = resolve15(directory, entry.name);
+      const rel = toPosix2(relative12(absoluteRoot, absolute2));
+      if (entry.isSymbolicLink()) files.push({ absolute: absolute2, relative: rel, symlink: true });
+      else if (entry.isDirectory()) visit(absolute2);
+      else if (entry.isFile()) files.push({ absolute: absolute2, relative: rel, symlink: false });
     }
   }
   visit(absoluteRoot);
@@ -24935,16 +24935,16 @@ function scanSelectedPublicSafetyFilesSync(root, selectedPaths, customTerms, pro
       unassessed.push(publicSafetyUnassessed(path || "<empty>", "unsupported_tracked_entry"));
       continue;
     }
-    const absolute = resolve15(absoluteRoot, path);
-    const rel = relative12(absoluteRoot, absolute);
+    const absolute2 = resolve15(absoluteRoot, path);
+    const rel = relative12(absoluteRoot, absolute2);
     if (rel === ".." || rel.startsWith(`..${sep11}`)) {
       unassessed.push(publicSafetyUnassessed(path, "unsupported_tracked_entry"));
       continue;
     }
     try {
-      const stat3 = lstatSync9(absolute);
+      const stat3 = lstatSync9(absolute2);
       if (stat3.isFile() || stat3.isSymbolicLink()) {
-        files.push({ absolute, relative: toPosix2(rel), symlink: stat3.isSymbolicLink() });
+        files.push({ absolute: absolute2, relative: toPosix2(rel), symlink: stat3.isSymbolicLink() });
       } else {
         unassessed.push(publicSafetyUnassessed(toPosix2(rel), "unsupported_tracked_entry"));
       }
@@ -26218,15 +26218,15 @@ function sourceRef2(repository, rawRef) {
   if (!rawPath || isAbsolute15(rawPath) || rawPath === ".." || rawPath.startsWith("../")) {
     throw new Error(`semantic source reference is not repository-relative: ${rawRef}`);
   }
-  const absolute = resolve17(repository, rawPath);
-  if (!isInside2(resolve17(repository), absolute) || !existsSync8(absolute) || !lstatSync11(absolute).isFile() || lstatSync11(absolute).isSymbolicLink()) {
+  const absolute2 = resolve17(repository, rawPath);
+  if (!isInside2(resolve17(repository), absolute2) || !existsSync8(absolute2) || !lstatSync11(absolute2).isFile() || lstatSync11(absolute2).isSymbolicLink()) {
     throw new Error(`semantic source reference is missing, non-file, symlinked, or outside the repository: ${rawRef}`);
   }
   const lineMatch = /^line-(\d+)$/u.exec(fragment);
   return {
     ...lineMatch ? { line: Number(lineMatch[1]) } : {},
     path: rawPath.replaceAll("\\", "/"),
-    sha256: sha256Bytes(readFileSync10(absolute))
+    sha256: sha256Bytes(readFileSync10(absolute2))
   };
 }
 function directChecker(kind) {
@@ -26269,11 +26269,11 @@ function evidenceRefsIn(value) {
 function walkEvidenceFiles(root, directory = root) {
   const result = [];
   for (const entry of readdirSync7(directory, { withFileTypes: true })) {
-    const absolute = resolve17(directory, entry.name);
-    if (entry.isSymbolicLink()) throw new Error(`semantic evidence root rejects symlink: ${relative14(root, absolute)}`);
-    if (entry.isDirectory()) result.push(...walkEvidenceFiles(root, absolute));
-    else if (entry.isFile()) result.push(relative14(root, absolute).split(sep13).join("/"));
-    else throw new Error(`semantic evidence root rejects special entry: ${relative14(root, absolute)}`);
+    const absolute2 = resolve17(directory, entry.name);
+    if (entry.isSymbolicLink()) throw new Error(`semantic evidence root rejects symlink: ${relative14(root, absolute2)}`);
+    if (entry.isDirectory()) result.push(...walkEvidenceFiles(root, absolute2));
+    else if (entry.isFile()) result.push(relative14(root, absolute2).split(sep13).join("/"));
+    else throw new Error(`semantic evidence root rejects special entry: ${relative14(root, absolute2)}`);
   }
   return result.sort();
 }
@@ -26301,12 +26301,12 @@ function verifyEvidenceRefs(evidenceRoot, refs) {
       errors.push(`semantic evidence reference is malformed: ${ref.path || "<blank>"}`);
       continue;
     }
-    const absolute = resolve17(root, ref.path);
-    if (!isInside2(root, absolute) || !existsSync8(absolute) || !lstatSync11(absolute).isFile() || lstatSync11(absolute).isSymbolicLink()) {
+    const absolute2 = resolve17(root, ref.path);
+    if (!isInside2(root, absolute2) || !existsSync8(absolute2) || !lstatSync11(absolute2).isFile() || lstatSync11(absolute2).isSymbolicLink()) {
       errors.push(`semantic evidence reference is missing, symlinked, or outside the evidence root: ${ref.path}`);
       continue;
     }
-    if (sha256Bytes(readFileSync10(absolute)) !== ref.sha256) errors.push(`semantic evidence reference digest mismatch: ${ref.path}`);
+    if (sha256Bytes(readFileSync10(absolute2)) !== ref.sha256) errors.push(`semantic evidence reference digest mismatch: ${ref.path}`);
   }
   return errors;
 }
@@ -28212,14 +28212,14 @@ function isUnder(subject, root) {
   return subject === root || subject.startsWith(`${root}/`);
 }
 function censusInputPaths(repository, directory) {
-  const absolute = join13(repository, directory);
-  if (!existsSync9(absolute) || !statSync2(absolute).isDirectory()) return [];
-  return readdirSync8(absolute).filter((name) => name.endsWith(".json")).sort().map((name) => `${directory}/${name}`);
+  const absolute2 = join13(repository, directory);
+  if (!existsSync9(absolute2) || !statSync2(absolute2).isDirectory()) return [];
+  return readdirSync8(absolute2).filter((name) => name.endsWith(".json")).sort().map((name) => `${directory}/${name}`);
 }
 function readJsonRecord(repository, relativePath, refusals) {
-  const absolute = join13(repository, relativePath);
+  const absolute2 = join13(repository, relativePath);
   try {
-    const parsed = JSON.parse(readFileSync11(absolute, "utf8"));
+    const parsed = JSON.parse(readFileSync11(absolute2, "utf8"));
     const record5 = object5(parsed);
     if (!record5) refusals.push(`${relativePath}: expected a JSON object`);
     return record5;
@@ -28228,8 +28228,8 @@ function readJsonRecord(repository, relativePath, refusals) {
     return void 0;
   }
 }
-function sha256FileBytes(absolute) {
-  return createHash20("sha256").update(readFileSync11(absolute)).digest("hex");
+function sha256FileBytes(absolute2) {
+  return createHash20("sha256").update(readFileSync11(absolute2)).digest("hex");
 }
 function readRetirements(repository) {
   const refusals = [];
@@ -28313,9 +28313,9 @@ function readRetirements(repository) {
   if (refusals.length > 0) throw new CensusInputRefused(refusals);
   return records;
 }
-function isUnderText(absolute, root) {
+function isUnderText(absolute2, root) {
   const normalizedRoot = root.endsWith(sep15) ? root : `${root}${sep15}`;
-  return absolute === root || absolute.startsWith(normalizedRoot);
+  return absolute2 === root || absolute2.startsWith(normalizedRoot);
 }
 function applyRetirements(debts, records) {
   const refusals = [];
@@ -30130,27 +30130,27 @@ function digestBytes(value) {
 function readJson2(path) {
   return object6(JSON.parse(readFileSync14(path, "utf8")), path);
 }
-function portablePath2(base, absolute) {
-  return relative16(base, absolute).split(sep16).join("/");
+function portablePath2(base, absolute2) {
+  return relative16(base, absolute2).split(sep16).join("/");
 }
 function resolveContained(base, candidate, label) {
   const path = text2(candidate, label);
   if (isAbsolute20(path) || path.split(/[\\/]/).includes("..")) throw new Error(`${label}: must be bundle-relative`);
-  const absolute = resolve24(base, path);
-  const relation = relative16(base, absolute);
+  const absolute2 = resolve24(base, path);
+  const relation = relative16(base, absolute2);
   if (relation === ".." || relation.startsWith(`..${sep16}`) || isAbsolute20(relation)) {
     throw new Error(`${label}: resolves outside the bundle directory`);
   }
-  return absolute;
+  return absolute2;
 }
 function digestRef2(base, path) {
-  const absolute = resolveContained(base, path, "evidence path");
-  return { path, sha256: sha256File2(absolute) };
+  const absolute2 = resolveContained(base, path, "evidence path");
+  return { path, sha256: sha256File2(absolute2) };
 }
 function writeEvidenceRecord(context, path, record5) {
-  const absolute = resolveContained(context.base, path, "action evidence path");
-  mkdirSync5(dirname14(absolute), { recursive: true, mode: 448 });
-  writeFileSync6(absolute, jsonBytes(record5), { encoding: "utf8", mode: 384, flag: "wx" });
+  const absolute2 = resolveContained(context.base, path, "action evidence path");
+  mkdirSync5(dirname14(absolute2), { recursive: true, mode: 448 });
+  writeFileSync6(absolute2, jsonBytes(record5), { encoding: "utf8", mode: 384, flag: "wx" });
   return digestRef2(context.base, path);
 }
 function readBoundEvidenceRecord(context, rawRef, label) {
@@ -30158,10 +30158,10 @@ function readBoundEvidenceRecord(context, rawRef, label) {
   const path = text2(ref.path, `${label}.path`);
   const expected = text2(ref.sha256, `${label}.sha256`);
   if (!HEX645.test(expected)) throw new Error(`${label}.sha256: required lowercase SHA-256`);
-  const absolute = resolveContained(context.base, path, `${label}.path`);
-  const actual = sha256File2(absolute);
+  const absolute2 = resolveContained(context.base, path, `${label}.path`);
+  const actual = sha256File2(absolute2);
   if (actual !== expected) throw new Error(`${label}.sha256: digest mismatch`);
-  return readJson2(absolute);
+  return readJson2(absolute2);
 }
 function readActionHygieneSnapshot(context, rawRef, label) {
   return readBoundEvidenceRecord(context, rawRef, label);
@@ -30684,11 +30684,11 @@ function rowObservationIds(row) {
 }
 function writeDebtResult(context, id, row, after, status, observedAt) {
   const path = `action-evidence/${id}/debt-results/${text2(row.debt_key, "debt_key")}.json`;
-  const absolute = resolveContained(context.base, path, "debt result path");
-  mkdirSync6(dirname15(absolute), { recursive: true, mode: 448 });
+  const absolute2 = resolveContained(context.base, path, "debt result path");
+  mkdirSync6(dirname15(absolute2), { recursive: true, mode: 448 });
   const command = `mister-clean action finish ${JSON.stringify(context.base)} --id ${JSON.stringify(id)} --status ${status}`;
   const result = "root debt absent from the post-action registered detector/native observation set";
-  writeFileSync7(absolute, jsonBytes({
+  writeFileSync7(absolute2, jsonBytes({
     record_type: "mister-clean.debt-result",
     debt_id: row.id,
     kind: "gate_result",
@@ -30782,7 +30782,7 @@ function actionEvidenceKind(kind) {
 function writeActionResult(context, lifecycle2, after, status, observedAt, hygiene) {
   const action = object6(lifecycle2.action, "lifecycle.action");
   const path = `action-evidence/${text2(action.id, "action.id")}/action-result.json`;
-  const absolute = resolveContained(context.base, path, "action result path");
+  const absolute2 = resolveContained(context.base, path, "action result path");
   const command = `mister-clean action finish ${JSON.stringify(context.base)} --id ${JSON.stringify(action.id)} --status ${status}`;
   const result = status === "closed" ? "closed without open action-introduced observations" : "interrupted with action-introduced observations preserved";
   const record5 = {
@@ -30796,7 +30796,7 @@ function writeActionResult(context, lifecycle2, after, status, observedAt, hygie
     observed_at: observedAt,
     hygiene
   };
-  writeFileSync7(absolute, jsonBytes(record5), { encoding: "utf8", mode: 384 });
+  writeFileSync7(absolute2, jsonBytes(record5), { encoding: "utf8", mode: 384 });
   return {
     kind: actionEvidenceKind(action.kind),
     object: after.sha256,
@@ -31483,6 +31483,7 @@ var PHASE_SCOUT_LABEL_PREFIX = "isolated phase, stand-in inputs";
 var SHA256_PATTERN = "^[0-9a-f]{64}$";
 var GIT_COMMIT_PATTERN = "^[0-9a-f]{40}$";
 var DECIMAL_PATTERN = "^(0|[1-9][0-9]*)(\\.[0-9]{1,8})?$";
+var SIGNED_DECIMAL_PATTERN = "^-?(0|[1-9][0-9]*)(\\.[0-9]{1,8})?$";
 var RELATIVE_PATH_FORBIDDEN_PATTERNS = [
   "^[/\\\\~]",
   "^[A-Za-z][A-Za-z0-9+.-]*:",
@@ -31491,6 +31492,7 @@ var RELATIVE_PATH_FORBIDDEN_PATTERNS = [
 var SHA2562 = new RegExp(SHA256_PATTERN, "u");
 var GIT_COMMIT = new RegExp(GIT_COMMIT_PATTERN, "u");
 var DECIMAL = new RegExp(DECIMAL_PATTERN, "u");
+var SIGNED_DECIMAL = new RegExp(SIGNED_DECIMAL_PATTERN, "u");
 var FORBIDDEN_PATHS = RELATIVE_PATH_FORBIDDEN_PATTERNS.map((pattern) => new RegExp(pattern, "u"));
 function field2(name, kind, nullable = false) {
   return { name, kind, nullable };
@@ -31650,6 +31652,10 @@ function expectation(kind) {
       return "a UTC timestamp YYYY-MM-DDTHH:MM:SS.sssZ";
     case "decimal":
       return "a decimal string with at most 8 places";
+    case "signed_decimal":
+      return "a decimal string with at most 8 places and an optional leading minus";
+    case "pattern":
+      return kind.expected;
     case "relative_path":
       return "a relative path string";
     case "boolean":
@@ -31666,86 +31672,107 @@ function expectation(kind) {
       return "an array";
   }
 }
-function validateString(value, kind, path, report, accept, code) {
+var EVAL_ROW_VALUE_CODES = {
+  wrong_type: "R4_wrong_type",
+  bad_format: "R4_bad_format",
+  out_of_range: "R4_out_of_range",
+  not_in_set: "R5_not_in_set",
+  too_few_items: "R7_too_few_items",
+  path_not_relative: "R7_path_not_relative",
+  unknown_key: "R2_unknown_key",
+  missing_key: "R3_missing_key"
+};
+function validateString(value, kind, path, emit, accept) {
   if (typeof value !== "string") {
-    report(path, "R4_wrong_type", `expected ${expectation(kind)}, got ${typeName(value)}`);
+    emit(path, "wrong_type", `expected ${expectation(kind)}, got ${typeName(value)}`);
   } else if (!accept(value)) {
-    report(path, code, `expected ${expectation(kind)}, got ${shown(value)}`);
+    emit(path, "bad_format", `expected ${expectation(kind)}, got ${shown(value)}`);
   }
 }
-function validateValue(value, kind, nullable, path, report) {
+function validateKind(value, kind, nullable, path, emit) {
   if (value === null) {
-    if (!nullable) report(path, "R4_wrong_type", `expected ${expectation(kind)}, got null`);
+    if (!nullable) emit(path, "wrong_type", `expected ${expectation(kind)}, got null`);
     return;
   }
   switch (kind.type) {
     case "string":
-      if (typeof value !== "string") report(path, "R4_wrong_type", `expected a string, got ${typeName(value)}`);
+      if (typeof value !== "string") emit(path, "wrong_type", `expected a string, got ${typeName(value)}`);
       return;
     case "sha256":
-      validateString(value, kind, path, report, (text3) => SHA2562.test(text3), "R4_bad_format");
+      validateString(value, kind, path, emit, (text3) => SHA2562.test(text3));
       return;
     case "git_commit":
-      validateString(value, kind, path, report, (text3) => GIT_COMMIT.test(text3), "R4_bad_format");
+      validateString(value, kind, path, emit, (text3) => GIT_COMMIT.test(text3));
       return;
     case "timestamp":
-      validateString(value, kind, path, report, (text3) => isTimestamp(text3, "canonical_utc"), "R4_bad_format");
+      validateString(value, kind, path, emit, (text3) => isTimestamp(text3, "canonical_utc"));
       return;
     case "decimal":
-      validateString(value, kind, path, report, (text3) => DECIMAL.test(text3), "R4_bad_format");
+      validateString(value, kind, path, emit, (text3) => DECIMAL.test(text3));
       return;
+    case "signed_decimal":
+      validateString(value, kind, path, emit, (text3) => SIGNED_DECIMAL.test(text3));
+      return;
+    case "pattern": {
+      const accepted = new RegExp(kind.pattern, "u");
+      validateString(value, kind, path, emit, (text3) => accepted.test(text3));
+      return;
+    }
     case "relative_path":
-      if (typeof value !== "string") report(path, "R4_wrong_type", `expected a string, got ${typeName(value)}`);
+      if (typeof value !== "string") emit(path, "wrong_type", `expected a string, got ${typeName(value)}`);
       else if (value.length === 0 || FORBIDDEN_PATHS.some((forbidden) => forbidden.test(value))) {
-        report(path, "R7_path_not_relative", "a path must be non-empty, relative to the run folder, and have no .. segment");
+        emit(path, "path_not_relative", "a path must be non-empty, relative to the run folder, and have no .. segment");
       }
       return;
     case "boolean":
-      if (typeof value !== "boolean") report(path, "R4_wrong_type", `expected a boolean, got ${typeName(value)}`);
+      if (typeof value !== "boolean") emit(path, "wrong_type", `expected a boolean, got ${typeName(value)}`);
       return;
     case "true":
-      if (typeof value !== "boolean") report(path, "R4_wrong_type", `expected true or null, got ${typeName(value)}`);
-      else if (!value) report(path, "R4_bad_format", "expected true or null, got false");
+      if (typeof value !== "boolean") emit(path, "wrong_type", `expected true or null, got ${typeName(value)}`);
+      else if (!value) emit(path, "bad_format", "expected true or null, got false");
       return;
     case "integer":
       if (typeof value !== "number" || !Number.isSafeInteger(value)) {
-        report(path, "R4_wrong_type", `expected an integer, got ${typeof value === "number" ? shown(value) : typeName(value)}`);
+        emit(path, "wrong_type", `expected an integer, got ${typeof value === "number" ? shown(value) : typeName(value)}`);
       } else if (kind.minimum !== void 0 && value < kind.minimum) {
-        report(path, "R4_out_of_range", `expected ${expectation(kind)}, got ${value}`);
+        emit(path, "out_of_range", `expected ${expectation(kind)}, got ${value}`);
       }
       return;
     case "enum":
-      if (typeof value !== "string") report(path, "R4_wrong_type", `expected a string, got ${typeName(value)}`);
-      else if (!kind.values.includes(value)) report(path, "R5_not_in_set", `expected ${expectation(kind)}, got ${shown(value)}`);
+      if (typeof value !== "string") emit(path, "wrong_type", `expected a string, got ${typeName(value)}`);
+      else if (!kind.values.includes(value)) emit(path, "not_in_set", `expected ${expectation(kind)}, got ${shown(value)}`);
       return;
     case "object": {
       if (!isRecord2(value)) {
-        report(path, "R4_wrong_type", `expected an object, got ${typeName(value)}`);
+        emit(path, "wrong_type", `expected an object, got ${typeName(value)}`);
         return;
       }
       const declared = new Set(kind.fields.map((entry) => entry.name));
       for (const key of Object.keys(value)) {
-        if (!declared.has(key)) report(`${path}.${key}`, "R2_unknown_key", "key is not declared for this version");
+        if (!declared.has(key)) emit(`${path}.${key}`, "unknown_key", "key is not declared for this version");
       }
       for (const entry of kind.fields) {
         const entryPath = `${path}.${entry.name}`;
         if (!Object.hasOwn(value, entry.name)) {
-          report(entryPath, "R3_missing_key", entry.nullable ? "required key is absent; a nullable key carries null" : "required key is absent");
+          emit(entryPath, "missing_key", entry.nullable ? "required key is absent; a nullable key carries null" : "required key is absent");
         } else {
-          validateValue(value[entry.name], entry.kind, entry.nullable, entryPath, report);
+          validateKind(value[entry.name], entry.kind, entry.nullable, entryPath, emit);
         }
       }
       return;
     }
     case "array":
       if (!Array.isArray(value)) {
-        report(path, "R4_wrong_type", `expected an array, got ${typeName(value)}`);
+        emit(path, "wrong_type", `expected an array, got ${typeName(value)}`);
         return;
       }
-      if (value.length < kind.minItems) report(path, "R7_too_few_items", `expected at least ${kind.minItems} entries, got ${value.length}`);
-      value.forEach((item, index) => validateValue(item, kind.items, false, `${path}[${index}]`, report));
+      if (value.length < kind.minItems) emit(path, "too_few_items", `expected at least ${kind.minItems} entries, got ${value.length}`);
+      value.forEach((item, index) => validateKind(item, kind.items, kind.nullableItems === true, `${path}[${index}]`, emit));
       return;
   }
+}
+function validateValue(value, kind, nullable, path, report) {
+  validateKind(value, kind, nullable, path, (entryPath, role, detail) => report(entryPath, EVAL_ROW_VALUE_CODES[role], detail));
 }
 var ID_STRING_KEYS = ["run_id", "lineage_id", "task_id", "harness", "model_requested", "route", "reasoning"];
 function computeEvalRowId(row) {
@@ -31892,6 +31919,9 @@ function countRow(row, version, tally) {
   tally.results += 1;
   tally.byOutcome.set(outcome, (tally.byOutcome.get(outcome) ?? 0) + 1);
 }
+var CRLF_DETAIL = "lines end with LF only, not CRLF";
+var MISSING_FINAL_LF_DETAIL = "the last line does not end with LF";
+var NOT_CANONICAL_DETAIL = "the line is not byte-equal to the canonical JSON (RFC 8785) of what it parses to";
 function splitLines2(text3) {
   if (text3.length === 0) return { rows: [], finalLf: true };
   const rows = text3.split("\n");
@@ -31904,29 +31934,62 @@ function countLines(bytes2) {
   for (const byte of bytes2) if (byte === 10) lines2 += 1;
   return bytes2.length > 0 && bytes2[bytes2.length - 1] !== 10 ? lines2 + 1 : lines2;
 }
-function sidecarState(bytes2, sidecar, allowUnclosed) {
+function inspectRecordLine(content) {
+  if (content.trim().length === 0) {
+    return { fault: { kind: "blank", detail: "a blank or whitespace-only line is not a row" }, record: {}, canonical: void 0 };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(content);
+  } catch {
+    return { fault: { kind: "not_json", detail: "the line is not valid JSON" }, record: {}, canonical: void 0 };
+  }
+  if (!isRecord2(parsed)) {
+    return { fault: { kind: "not_object", detail: `expected an object, got ${typeName(parsed)}` }, record: {}, canonical: void 0 };
+  }
+  let canonical2;
+  try {
+    canonical2 = canonicalJson(parsed);
+  } catch {
+    canonical2 = void 0;
+  }
+  return { record: parsed, canonical: canonical2 };
+}
+var EVAL_ROW_LINE_FAULT_CODES = {
+  blank: "R9_blank_line",
+  not_json: "R9_not_json",
+  not_object: "R4_wrong_type"
+};
+function sidecarVerdict(bytes2, sidecar, allowUnclosed) {
   if (sidecar === null) {
     if (allowUnclosed) return { closed: "unclosed" };
     return {
       closed: "sidecar_missing",
-      problem: { line: null, path: "sidecar", code: "R10_sidecar_missing", detail: "the file has no sha256 sidecar; pass --no-sidecar to validate an unclosed file" }
+      failure: { kind: "missing", detail: "the file has no sha256 sidecar; pass --no-sidecar to validate an unclosed file" }
     };
   }
   const token = sidecar.trim().split(/\s+/u)[0] ?? "";
   if (!SHA2562.test(token)) {
-    return {
-      closed: "sidecar_mismatch",
-      problem: { line: null, path: "sidecar", code: "R10_sidecar_malformed", detail: "the sidecar's first token must be 64 lowercase hex digits" }
-    };
+    return { closed: "sidecar_mismatch", failure: { kind: "malformed", detail: "the sidecar's first token must be 64 lowercase hex digits" } };
   }
   const digest4 = sha256Bytes(bytes2);
   if (token !== digest4) {
-    return {
-      closed: "sidecar_mismatch",
-      problem: { line: null, path: "sidecar", code: "R10_sidecar_mismatch", detail: `the sidecar names ${token} but the file's sha256 is ${digest4}` }
-    };
+    return { closed: "sidecar_mismatch", failure: { kind: "mismatch", detail: `the sidecar names ${token} but the file's sha256 is ${digest4}` } };
   }
   return { closed: "sidecar_match" };
+}
+var EVAL_ROW_SIDECAR_CODES = {
+  missing: "R10_sidecar_missing",
+  malformed: "R10_sidecar_malformed",
+  mismatch: "R10_sidecar_mismatch"
+};
+function sidecarState(bytes2, sidecar, allowUnclosed) {
+  const verdict = sidecarVerdict(bytes2, sidecar, allowUnclosed);
+  if (verdict.failure === void 0) return { closed: verdict.closed };
+  return {
+    closed: verdict.closed,
+    problem: { line: null, path: "sidecar", code: EVAL_ROW_SIDECAR_CODES[verdict.failure.kind], detail: verdict.failure.detail }
+  };
 }
 function validateEvalRowFile(jsonl, sidecar, options = {}) {
   const problems = [];
@@ -31951,27 +32014,12 @@ function validateEvalRowFile(jsonl, sidecar, options = {}) {
         report("$", "R9_crlf", "lines end with LF only, not CRLF");
         content = content.slice(0, -1);
       }
-      if (!split.finalLf && line === split.rows.length) report("$", "R9_missing_final_lf", "the last line does not end with LF");
-      if (content.trim().length === 0) {
-        report("$", "R9_blank_line", "a blank or whitespace-only line is not a row");
+      if (!split.finalLf && line === split.rows.length) report("$", "R9_missing_final_lf", MISSING_FINAL_LF_DETAIL);
+      const inspected = inspectRecordLine(content);
+      const { record: parsed, canonical: canonical2 } = inspected;
+      if (inspected.fault !== void 0) {
+        report("$", EVAL_ROW_LINE_FAULT_CODES[inspected.fault.kind], inspected.fault.detail);
         return;
-      }
-      let parsed;
-      try {
-        parsed = JSON.parse(content);
-      } catch {
-        report("$", "R9_not_json", "the line is not valid JSON");
-        return;
-      }
-      if (!isRecord2(parsed)) {
-        report("$", "R4_wrong_type", `expected an object, got ${typeName(parsed)}`);
-        return;
-      }
-      let canonical2;
-      try {
-        canonical2 = canonicalJson(parsed);
-      } catch {
-        canonical2 = void 0;
       }
       if (canonical2 !== content) report("$", "R9_not_canonical", "the line is not byte-equal to the canonical JSON (RFC 8785) of what it parses to");
       const version = versionOf(parsed.schema);
@@ -32004,6 +32052,580 @@ function validateEvalRowFile(jsonl, sidecar, options = {}) {
     versions: { "1": tally.versions["1"], "2": tally.versions["2"], "3": tally.versions["3"], "4": tally.versions["4"] },
     problems,
     summary: { results: tally.results, not_started: tally.notStarted, by_gate_outcome: byGateOutcome }
+  };
+}
+
+// src/decision-evidence.ts
+var DECISION_EVIDENCE_SCHEMA_ID = "mister-clean.decision-evidence/1";
+var DECISION_EVIDENCE_RECORDS = ["decision", "aggregate"];
+var QUESTION_TYPES = ["binary", "multiclass"];
+var STRUCTURED_OUTPUTS = ["json_schema", "json_object", "text"];
+var CACHE_STATES = ["cold", "warm"];
+var PARSE_STATES = ["ok", "invalid", "empty"];
+var PROVENANCES = ["native", "logprobs", "generated", "simulated"];
+var SCORINGS = ["trained_head", "option_scoring"];
+var VECTOR_DERIVATIONS = ["binary_complement", "renormalized"];
+var OUTPUT_SOURCES = ["route_usage", "server_log", "harness_log", "none"];
+var SPLITS = ["dev", "test", "sealed_holdout"];
+var TOTAL_SOURCES = ["client", "server_log", "none"];
+var DECISION_SOURCES = ["server_log", "client", "none"];
+var PREFILL_SOURCES = ["server_log", "none"];
+var ATLAS_REF_PATTERN = "^model-atlas:[^@\\s]+@[^@\\s]+$";
+var WILSON_Z = 1.959964;
+var AGGREGATE_TOLERANCE = 1e-7;
+var VECTOR_SUM_TOLERANCE_SCALED = 100n;
+var RAW_SUM_TOLERANCE_PER_LABEL_SCALED = 5000n;
+var CONFIDENCE_FLOOR = 1e-15;
+var CONFIDENCE_CEILING = 1 - 1e-15;
+var SCALE = 100000000n;
+var SCALE_PLACES = 8;
+var TEXT2 = { type: "string" };
+var DIGEST2 = { type: "sha256" };
+var DECIMAL2 = { type: "decimal" };
+var COUNT2 = { type: "integer", minimum: 0 };
+var FLAG = { type: "boolean" };
+var ATLAS_REF = { type: "pattern", pattern: ATLAS_REF_PATTERN, expected: "a model-atlas ref model-atlas:<card>@<export_version>" };
+var IDENTITY = {
+  type: "object",
+  fields: [
+    field2("model", ATLAS_REF, true),
+    field2("build", TEXT2),
+    field2("route", { type: "object", fields: [field2("wire_id", TEXT2), field2("provider_id", TEXT2)] }),
+    field2("harness", { type: "object", fields: [field2("id", TEXT2), field2("version", TEXT2)] }),
+    field2("reasoning", { type: "object", fields: [field2("level", TEXT2), field2("param", TEXT2, true)] })
+  ]
+};
+var DECIMAL_LIST = { type: "array", items: DECIMAL2, minItems: 0 };
+var DECISION_FIELDS = [
+  field2("schema", enumOf([DECISION_EVIDENCE_SCHEMA_ID])),
+  field2("record", enumOf(["decision"])),
+  field2("eval_row_id", DIGEST2),
+  field2("identity", IDENTITY),
+  field2("protocol", {
+    type: "object",
+    fields: [
+      field2("endpoint", TEXT2),
+      field2("structured_output", enumOf(STRUCTURED_OUTPUTS)),
+      field2("prompt_sha256", DIGEST2),
+      field2("temperature", DECIMAL2, true),
+      field2("repeat_index", { type: "integer", minimum: 1 }),
+      field2("cache_state", enumOf(CACHE_STATES))
+    ]
+  }),
+  field2("question", {
+    type: "object",
+    fields: [
+      field2("question_id", TEXT2),
+      field2("question_type", enumOf(QUESTION_TYPES)),
+      field2("abstain_allowed", FLAG),
+      field2("label_set", { type: "array", items: TEXT2, minItems: 0 }),
+      field2("input_sha256", DIGEST2),
+      field2("prefill_tokens", COUNT2)
+    ]
+  }),
+  field2("answer", {
+    type: "object",
+    fields: [field2("label", TEXT2, true), field2("abstained", FLAG), field2("parse", enumOf(PARSE_STATES))]
+  }),
+  field2("probabilities", {
+    type: "object",
+    fields: [
+      field2("vector", DECIMAL_LIST, true),
+      field2("provenance", enumOf(PROVENANCES)),
+      field2("scoring", enumOf(SCORINGS), true),
+      field2("raw_label_logprobs", { type: "array", items: { type: "signed_decimal" }, minItems: 0, nullableItems: true }, true),
+      field2("logprob_coverage", DECIMAL2, true),
+      field2("raw_vector", DECIMAL_LIST, true),
+      field2("vector_derivation", enumOf(VECTOR_DERIVATIONS), true)
+    ]
+  }),
+  field2("tokens", { type: "object", fields: [field2("output", COUNT2, true), field2("output_source", enumOf(OUTPUT_SOURCES))] }),
+  field2("latency_ms", { type: "object", fields: [field2("prefill", COUNT2, true), field2("decision", COUNT2, true), field2("total", COUNT2)] }),
+  field2("latency_source", {
+    type: "object",
+    fields: [field2("total", enumOf(TOTAL_SOURCES)), field2("decision", enumOf(DECISION_SOURCES)), field2("prefill", enumOf(PREFILL_SOURCES))]
+  }),
+  field2("ground_truth", { type: "object", fields: [field2("label", TEXT2, true), field2("split", enumOf(SPLITS)), field2("source_sha256", DIGEST2)] }),
+  field2("execution", { type: "object", fields: [field2("exit_code", { type: "integer" }, true), field2("timed_out", FLAG)] })
+];
+var PERCENTILES = { type: "object", fields: [field2("p50", COUNT2, true), field2("p95", COUNT2, true)] };
+var AGGREGATE_FIELDS = [
+  field2("schema", enumOf([DECISION_EVIDENCE_SCHEMA_ID])),
+  field2("record", enumOf(["aggregate"])),
+  field2("group", {
+    type: "object",
+    fields: [
+      field2("identity", IDENTITY),
+      field2("endpoint", TEXT2),
+      field2("structured_output", enumOf(STRUCTURED_OUTPUTS)),
+      field2("temperature", DECIMAL2, true),
+      field2("cache_state", enumOf(CACHE_STATES)),
+      field2("scoring", enumOf(SCORINGS), true),
+      field2("question_id", TEXT2),
+      field2("split", enumOf(SPLITS)),
+      field2("source_sha256", DIGEST2)
+    ]
+  }),
+  field2("n", COUNT2),
+  field2("n_answered", COUNT2),
+  field2("n_labeled", COUNT2),
+  field2("coverage", DECIMAL2),
+  field2("abstention_rate", DECIMAL2),
+  field2("accuracy", DECIMAL2, true),
+  field2("wilson_95", { type: "array", items: DECIMAL2, minItems: 0, nullableItems: true }),
+  field2("brier", DECIMAL2, true),
+  field2("log_loss", DECIMAL2, true),
+  field2(
+    "ece",
+    {
+      type: "object",
+      fields: [
+        field2("bins", { type: "integer", minimum: 1 }),
+        field2("value", DECIMAL2),
+        field2("per_bin", {
+          type: "array",
+          minItems: 1,
+          items: {
+            type: "object",
+            fields: [field2("lo", DECIMAL2), field2("hi", DECIMAL2), field2("n", COUNT2), field2("mean_confidence", DECIMAL2, true), field2("accuracy", DECIMAL2, true)]
+          }
+        })
+      ]
+    },
+    true
+  ),
+  field2("population", { type: "object", fields: PROVENANCES.map((provenance) => field2(provenance, COUNT2)) }),
+  field2("latency_ms", { type: "object", fields: [field2("prefill", PERCENTILES), field2("decision", PERCENTILES), field2("total", PERCENTILES)] })
+];
+var DECLARATIONS2 = {
+  decision: DECISION_FIELDS,
+  aggregate: AGGREGATE_FIELDS
+};
+var VALUE_CODES = {
+  wrong_type: "D1_type",
+  bad_format: "D1_type",
+  out_of_range: "D1_type",
+  not_in_set: "D1_type",
+  too_few_items: "D1_type",
+  path_not_relative: "D1_type",
+  unknown_key: "D1_unknown_key",
+  missing_key: "D1_missing_key"
+};
+var LINE_FAULT_CODES = {
+  blank: "D9_blank_line",
+  not_json: "D9_not_json",
+  not_object: "D1_type"
+};
+var SIDECAR_CODES = {
+  missing: "D9_sidecar_missing",
+  malformed: "D9_sidecar_malformed",
+  mismatch: "D9_sidecar_mismatch"
+};
+function scaled(text3) {
+  const negative = text3.startsWith("-");
+  const [whole = "0", fraction = ""] = (negative ? text3.slice(1) : text3).split(".");
+  const value = BigInt(whole) * SCALE + BigInt(fraction.padEnd(SCALE_PLACES, "0"));
+  return negative ? -value : value;
+}
+function sumScaled(entries2) {
+  return entries2.reduce((sum, entry) => sum + scaled(entry), 0n);
+}
+function absolute(value) {
+  return value < 0n ? -value : value;
+}
+function sortedCopy(values) {
+  return [...values].sort((left, right) => left - right);
+}
+function checkLabelSet(row, report) {
+  const question = row.question;
+  if (!isRecord2(question)) return true;
+  const labels = question.label_set;
+  if (!Array.isArray(labels) || !labels.every((label) => typeof label === "string")) return true;
+  const unique3 = new Set(labels);
+  const type = question.question_type;
+  const sized = type === "binary" ? labels.length === 2 : type === "multiclass" ? labels.length >= 2 : true;
+  const clean = unique3.size === labels.length && !unique3.has("");
+  if (clean && sized) return true;
+  report(
+    "$.question.label_set",
+    "D1_type",
+    `expected unique non-empty strings, exactly 2 on a binary question and at least 2 on a multiclass one, got ${shown(labels)} on a ${shown(type)} question`
+  );
+  return false;
+}
+function checkWilsonShape(row, report) {
+  const interval = row.wilson_95;
+  if (!Array.isArray(interval) || interval.length === 2) return true;
+  report("$.wilson_95", "D1_type", `expected an array of exactly 2 entries, got ${interval.length}`);
+  return false;
+}
+function checkDecision(row, report) {
+  const labels = row.question.label_set;
+  const probabilities = row.probabilities;
+  const vector = probabilities.vector;
+  for (const [key, entries2] of [
+    ["vector", vector],
+    ["raw_vector", probabilities.raw_vector],
+    ["raw_label_logprobs", probabilities.raw_label_logprobs]
+  ]) {
+    if (entries2 !== null && entries2.length !== labels.length) {
+      report(`$.probabilities.${key}`, "D2_misaligned", `expected ${labels.length} entries, one per label, got ${entries2.length}`);
+    }
+  }
+  if (row.answer.label !== null && !labels.includes(row.answer.label)) {
+    report("$.answer.label", "D2_label_not_in_set", `expected one of ${labels.join(", ")}, got ${shown(row.answer.label)}`);
+  }
+  if (row.ground_truth.label !== null && !labels.includes(row.ground_truth.label)) {
+    report("$.ground_truth.label", "D2_label_not_in_set", `expected one of ${labels.join(", ")}, got ${shown(row.ground_truth.label)}`);
+  }
+  for (const [key, entries2] of [
+    ["vector", vector],
+    ["raw_vector", probabilities.raw_vector]
+  ]) {
+    entries2?.forEach((entry, index) => {
+      if (scaled(entry) > SCALE) report(`$.probabilities.${key}[${index}]`, "D3_out_of_range", `expected a decimal in [0, 1], got ${shown(entry)}`);
+    });
+  }
+  if (probabilities.logprob_coverage !== null && scaled(probabilities.logprob_coverage) > SCALE) {
+    report("$.probabilities.logprob_coverage", "D3_out_of_range", `expected a decimal in [0, 1], got ${shown(probabilities.logprob_coverage)}`);
+  }
+  if (vector !== null && absolute(sumScaled(vector) - SCALE) > VECTOR_SUM_TOLERANCE_SCALED) {
+    report("$.probabilities.vector", "D3_vector_sum", "the vector entries must sum to 1 within 1e-6");
+  }
+  const measured = row.tokens.output !== null;
+  if (measured === (row.tokens.output_source === "none")) {
+    report(
+      "$.tokens.output",
+      "D5_output_tokens",
+      measured ? "tokens.output is null when output_source is none; a measured count needs a source" : "tokens.output is null exactly when output_source is none"
+    );
+  }
+  const answer = row.answer;
+  if (answer.abstained && answer.label !== null) report("$.answer.abstained", "D7_answer", "an abstained line has a null label");
+  if (answer.abstained && answer.parse !== "ok") report("$.answer.abstained", "D7_answer", `an abstention has parse ok, got ${shown(answer.parse)}`);
+  if (!answer.abstained && answer.label === null && answer.parse === "ok") {
+    report("$.answer.abstained", "D7_answer", "a null label with parse ok is an abstention; abstained is true");
+  }
+  if (answer.parse !== "ok" && answer.label !== null) report("$.answer.label", "D7_answer", `parse ${answer.parse} carries a null label`);
+  for (const key of ["prefill", "decision"]) {
+    if (row.latency_ms[key] === null !== (row.latency_source[key] === "none")) {
+      report(`$.latency_source.${key}`, "D10_latency_source", `${key} is ${row.latency_ms[key] === null ? "null" : "measured"} but its source is ${row.latency_source[key]}`);
+    }
+  }
+  if (row.latency_source.total !== "client") report("$.latency_source.total", "D10_latency_source", `total is client wall time, got source ${shown(row.latency_source.total)}`);
+  if (probabilities.vector_derivation === "binary_complement") {
+    const complete = row.question.question_type === "binary" && probabilities.provenance === "native" && vector !== null && vector.length === 2 && sumScaled(vector) === SCALE;
+    if (!complete) {
+      report("$.probabilities.vector_derivation", "D10_binary_complement", "binary_complement needs a binary question, provenance native and two vector entries that sum to exactly 1");
+    }
+  }
+  checkDerivation(row, report);
+  if (probabilities.provenance === "native" !== (probabilities.scoring !== null)) {
+    report("$.probabilities.scoring", "D12_scoring", `scoring is non-null exactly when provenance is native, got provenance ${probabilities.provenance} and scoring ${shown(probabilities.scoring)}`);
+  }
+}
+function checkDerivation(row, report) {
+  const probabilities = row.probabilities;
+  const raw = probabilities.raw_vector;
+  if (probabilities.vector_derivation !== "renormalized") {
+    if (raw !== null) report("$.probabilities.raw_vector", "D11_derivation", "raw_vector is non-null only with vector_derivation renormalized");
+    return;
+  }
+  if (raw === null) {
+    report("$.probabilities.raw_vector", "D11_derivation", "renormalized needs the raw_vector the server returned");
+    return;
+  }
+  const labelCount = row.question.label_set.length;
+  if (raw.length !== labelCount) return;
+  const total = sumScaled(raw);
+  if (total === 0n) {
+    report("$.probabilities.raw_vector", "D11_derivation", "the raw_vector sums to 0 and cannot be renormalized");
+    return;
+  }
+  if (absolute(total - SCALE) > BigInt(labelCount) * RAW_SUM_TOLERANCE_PER_LABEL_SCALED) {
+    report("$.probabilities.raw_vector", "D11_derivation", `the raw_vector must sum to 1 within ${labelCount} x 0.5e-4`);
+    return;
+  }
+  const vector = probabilities.vector;
+  if (vector === null) {
+    report("$.probabilities.vector", "D11_derivation", "renormalized needs the vector built from the raw_vector");
+    return;
+  }
+  if (vector.length !== raw.length) return;
+  vector.forEach((entry, index) => {
+    if (absolute(scaled(entry) * total - scaled(raw[index]) * SCALE) > total) {
+      report(`$.probabilities.vector[${index}]`, "D11_derivation", `expected the raw entry ${raw[index]} divided by the raw sum within 1e-8, got ${entry}`);
+    }
+  });
+}
+function pickGroup(group) {
+  const identity4 = group.identity;
+  return {
+    identity: {
+      model: identity4.model,
+      build: identity4.build,
+      route: { wire_id: identity4.route.wire_id, provider_id: identity4.route.provider_id },
+      harness: { id: identity4.harness.id, version: identity4.harness.version },
+      reasoning: { level: identity4.reasoning.level, param: identity4.reasoning.param }
+    },
+    endpoint: group.endpoint,
+    structured_output: group.structured_output,
+    temperature: group.temperature,
+    cache_state: group.cache_state,
+    scoring: group.scoring,
+    question_id: group.question_id,
+    split: group.split,
+    source_sha256: group.source_sha256
+  };
+}
+function groupOf(row) {
+  return pickGroup({
+    identity: row.identity,
+    endpoint: row.protocol.endpoint,
+    structured_output: row.protocol.structured_output,
+    temperature: row.protocol.temperature,
+    cache_state: row.protocol.cache_state,
+    scoring: row.probabilities.scoring,
+    question_id: row.question.question_id,
+    split: row.ground_truth.split,
+    source_sha256: row.ground_truth.source_sha256
+  });
+}
+function factOf(line, row) {
+  const execution = row.execution;
+  const answered = row.answer.label !== null && !row.answer.abstained && !execution.timed_out && (execution.exit_code === null || execution.exit_code === 0);
+  const truth = row.ground_truth.label;
+  const labeled = answered && truth !== null;
+  const correct = labeled && row.answer.label === truth;
+  const vector = row.probabilities.vector;
+  const labels = row.question.label_set;
+  const truthIndex = truth === null ? -1 : labels.indexOf(truth);
+  const labelIndex = row.answer.label === null ? -1 : labels.indexOf(row.answer.label);
+  let calibrated;
+  if (labeled && vector !== null && row.probabilities.provenance !== "simulated" && vector.length === labels.length && truthIndex >= 0 && labelIndex >= 0) {
+    const numbers = vector.map(Number);
+    const truthProbability = numbers[truthIndex];
+    calibrated = {
+      brier: numbers.reduce((sum, value, index) => sum + (value - (index === truthIndex ? 1 : 0)) ** 2, 0),
+      logLoss: -Math.log(Math.min(Math.max(truthProbability, CONFIDENCE_FLOOR), CONFIDENCE_CEILING)),
+      confidence: numbers[labelIndex],
+      confidenceScaled: scaled(vector[labelIndex]),
+      correct
+    };
+  }
+  return {
+    line,
+    group: groupOf(row),
+    answered,
+    labeled,
+    correct,
+    calibrated,
+    provenance: row.probabilities.provenance,
+    prefill: row.latency_ms.prefill,
+    decision: row.latency_ms.decision,
+    total: row.latency_ms.total
+  };
+}
+function wilson(correct, total) {
+  if (total === 0) return [null, null];
+  const z2 = WILSON_Z * WILSON_Z;
+  const share = correct / total;
+  const denominator = 1 + z2 / total;
+  const center = (share + z2 / (2 * total)) / denominator;
+  const half = WILSON_Z * Math.sqrt(share * (1 - share) / total + z2 / (4 * total * total)) / denominator;
+  return [center - half, center + half];
+}
+function percentile(values, numerator) {
+  const present = sortedCopy(values.filter((value) => value !== null));
+  if (present.length === 0) return null;
+  const index = Math.floor(((present.length - 1) * numerator + 99) / 100);
+  return present[index];
+}
+function mean(values) {
+  return values.length === 0 ? null : values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+function binTallies(population, bins) {
+  const tallies = /* @__PURE__ */ new Map();
+  const width = BigInt(bins);
+  for (const entry of population) {
+    const slot = Number(entry.confidenceScaled * width / SCALE);
+    const index = slot >= bins ? bins - 1 : slot;
+    const tally = tallies.get(index) ?? { n: 0, confidenceSum: 0, correct: 0 };
+    tally.n += 1;
+    tally.confidenceSum += entry.confidence;
+    if (entry.correct) tally.correct += 1;
+    tallies.set(index, tally);
+  }
+  return tallies;
+}
+function compareAggregate(line, written, facts, problems) {
+  const mismatch = (path, detail) => {
+    problems.push({ line, path, code: "D6_aggregate_mismatch", detail });
+  };
+  const count = (path, expected, actual) => {
+    if (actual !== expected) mismatch(path, `recomputed ${expected} from the decision lines, the aggregate says ${actual}`);
+  };
+  const wholeNumber = (path, expected, actual) => {
+    if (actual !== expected) mismatch(path, `recomputed ${expected === null ? "null" : expected} from the decision lines, the aggregate says ${actual === null ? "null" : actual}`);
+  };
+  const decimal = (path, expected, actual) => {
+    const agrees = expected === null ? actual === null : actual !== null && Math.abs(Number(actual) - expected) <= AGGREGATE_TOLERANCE;
+    if (!agrees) mismatch(path, `recomputed ${expected === null ? "null" : expected} from the decision lines, the aggregate says ${shown(actual)}`);
+  };
+  const n = facts.length;
+  const answered = facts.filter((fact) => fact.answered);
+  const labeled = facts.filter((fact) => fact.labeled);
+  const correct = labeled.filter((fact) => fact.correct).length;
+  const population = facts.flatMap((fact) => fact.calibrated === void 0 ? [] : [fact.calibrated]);
+  const coverage = answered.length / n;
+  count("$.n", n, written.n);
+  count("$.n_answered", answered.length, written.n_answered);
+  count("$.n_labeled", labeled.length, written.n_labeled);
+  decimal("$.coverage", coverage, written.coverage);
+  decimal("$.abstention_rate", 1 - coverage, written.abstention_rate);
+  decimal("$.accuracy", labeled.length === 0 ? null : correct / labeled.length, written.accuracy);
+  const interval = wilson(correct, labeled.length);
+  decimal("$.wilson_95[0]", interval[0], written.wilson_95[0] ?? null);
+  decimal("$.wilson_95[1]", interval[1], written.wilson_95[1] ?? null);
+  decimal("$.brier", mean(population.map((entry) => entry.brier)), written.brier);
+  decimal("$.log_loss", mean(population.map((entry) => entry.logLoss)), written.log_loss);
+  if (population.length === 0) {
+    if (written.ece !== null) mismatch("$.ece", "recomputed null from the decision lines, the aggregate carries an ece");
+  } else if (written.ece === null) {
+    mismatch("$.ece", "recomputed an ece from the decision lines, the aggregate says null");
+  } else {
+    const bins = written.ece.bins;
+    const tallies = binTallies(population, bins);
+    let value = 0;
+    for (const tally of tallies.values()) value += tally.n / population.length * Math.abs(tally.confidenceSum / tally.n - tally.correct / tally.n);
+    decimal("$.ece.value", value, written.ece.value);
+    if (written.ece.per_bin.length !== bins) {
+      mismatch("$.ece.per_bin", `expected ${bins} bins, one per declared bin, got ${written.ece.per_bin.length}`);
+    } else {
+      written.ece.per_bin.forEach((bin, index) => {
+        const tally = tallies.get(index);
+        const base = `$.ece.per_bin[${index}]`;
+        decimal(`${base}.lo`, index / bins, bin.lo);
+        decimal(`${base}.hi`, (index + 1) / bins, bin.hi);
+        count(`${base}.n`, tally?.n ?? 0, bin.n);
+        decimal(`${base}.mean_confidence`, tally === void 0 ? null : tally.confidenceSum / tally.n, bin.mean_confidence);
+        decimal(`${base}.accuracy`, tally === void 0 ? null : tally.correct / tally.n, bin.accuracy);
+      });
+    }
+  }
+  for (const provenance of PROVENANCES) {
+    count(`$.population.${provenance}`, facts.filter((fact) => fact.provenance === provenance).length, written.population[provenance]);
+  }
+  for (const key of ["prefill", "decision", "total"]) {
+    const values = facts.map((fact) => fact[key]);
+    wholeNumber(`$.latency_ms.${key}.p50`, percentile(values, 50), written.latency_ms[key].p50);
+    wholeNumber(`$.latency_ms.${key}.p95`, percentile(values, 95), written.latency_ms[key].p95);
+  }
+}
+function validateDecisionEvidenceFile(jsonl, sidecar, options = {}) {
+  const problems = [];
+  const closeState = sidecarVerdict(jsonl, sidecar, options.allowUnclosed === true);
+  let lines2 = countLines(jsonl);
+  let decisions = 0;
+  let aggregates = 0;
+  let wellFormed = true;
+  const facts = [];
+  const written = [];
+  let text3;
+  try {
+    text3 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(jsonl);
+  } catch {
+    problems.push({ line: null, path: "$", code: "D9_invalid_utf8", detail: "the file is not valid UTF-8" });
+  }
+  if (text3 !== void 0) {
+    const split = splitLines2(text3);
+    lines2 = split.rows.length;
+    split.rows.forEach((raw, index) => {
+      const line = index + 1;
+      const report = (path, code, detail) => problems.push({ line, path, code, detail });
+      let content = raw;
+      if (content.endsWith("\r")) {
+        report("$", "D9_crlf", CRLF_DETAIL);
+        content = content.slice(0, -1);
+      }
+      if (!split.finalLf && line === split.rows.length) report("$", "D9_missing_final_lf", MISSING_FINAL_LF_DETAIL);
+      const inspected = inspectRecordLine(content);
+      if (inspected.fault !== void 0) {
+        report("$", LINE_FAULT_CODES[inspected.fault.kind], inspected.fault.detail);
+        wellFormed = false;
+        return;
+      }
+      const parsed = inspected.record;
+      if (inspected.canonical !== content) report("$", "D9_not_canonical", NOT_CANONICAL_DETAIL);
+      if (parsed.schema !== DECISION_EVIDENCE_SCHEMA_ID) {
+        report("$.schema", "D1_schema", Object.hasOwn(parsed, "schema") ? `expected ${DECISION_EVIDENCE_SCHEMA_ID}, got ${shown(parsed.schema)}` : "required key is absent");
+        wellFormed = false;
+        return;
+      }
+      const record5 = DECISION_EVIDENCE_RECORDS.find((kind) => kind === parsed.record);
+      if (record5 === void 0) {
+        report("$.record", "D1_schema", Object.hasOwn(parsed, "record") ? `expected one of ${DECISION_EVIDENCE_RECORDS.join(", ")}, got ${shown(parsed.record)}` : "required key is absent");
+        wellFormed = false;
+        return;
+      }
+      let typed = true;
+      validateKind(parsed, { type: "object", fields: DECLARATIONS2[record5] }, false, "$", (path, role, detail) => {
+        if (role !== "unknown_key") typed = false;
+        report(path, VALUE_CODES[role], detail);
+      });
+      if (record5 === "decision") typed = checkLabelSet(parsed, report) && typed;
+      else typed = checkWilsonShape(parsed, report) && typed;
+      if (!typed) wellFormed = false;
+      if (record5 === "decision") {
+        decisions += 1;
+        if (!typed) return;
+        const row = parsed;
+        checkDecision(row, report);
+        facts.push(factOf(line, row));
+      } else {
+        aggregates += 1;
+        if (typed) written.push({ line, row: parsed });
+      }
+    });
+  }
+  const groups = /* @__PURE__ */ new Map();
+  for (const fact of facts) {
+    const key = canonicalJson(fact.group);
+    const members = groups.get(key);
+    if (members === void 0) groups.set(key, [fact]);
+    else members.push(fact);
+  }
+  if (wellFormed) {
+    const seen = /* @__PURE__ */ new Set();
+    for (const { line, row } of written) {
+      const key = canonicalJson(pickGroup(row.group));
+      const members = groups.get(key);
+      if (seen.has(key)) {
+        problems.push({ line, path: "$.group", code: "D6_aggregate_duplicate", detail: "the group already has an aggregate line" });
+        continue;
+      }
+      seen.add(key);
+      if (members === void 0) {
+        problems.push({ line, path: "$.group", code: "D6_aggregate_orphan", detail: "no decision line belongs to this group" });
+        continue;
+      }
+      compareAggregate(line, row, members, problems);
+    }
+    for (const [key, members] of groups) {
+      if (!seen.has(key)) {
+        problems.push({ line: members[0].line, path: "$", code: "D6_aggregate_missing", detail: "the group of this decision line has no aggregate line" });
+      }
+    }
+  }
+  if (closeState.failure !== void 0) {
+    problems.push({ line: null, path: "sidecar", code: SIDECAR_CODES[closeState.failure.kind], detail: closeState.failure.detail });
+  }
+  return {
+    valid: problems.length === 0,
+    closed: closeState.closed,
+    lines: lines2,
+    problems,
+    summary: { decisions, aggregates, groups: groups.size }
   };
 }
 
@@ -32330,9 +32952,9 @@ function posixPath(prefix, path) {
 }
 function workingTreeBlobOids(repository, paths) {
   const regular = [...new Set(paths)].filter((path) => {
-    const absolute = join19(repository, path);
+    const absolute2 = join19(repository, path);
     try {
-      return existsSync14(absolute) && statSync6(absolute).isFile();
+      return existsSync14(absolute2) && statSync6(absolute2).isFile();
     } catch {
       return false;
     }
@@ -33453,7 +34075,7 @@ async function runAction(args, io, runtimeAttestation) {
   io.stdout(`${status.toLocaleUpperCase("und")} action=${result.actionId} object=${result.repositoryObject.sha256} bundle=${result.bundlePath}`);
   return 0;
 }
-function runValidateEvalRows(path, args, io) {
+function runValidateRecordFile(kind, validate, summarize, path, args, io) {
   const sidecarOption = removeOption(args, "--sidecar");
   const noSidecar = removeFlag(args, "--no-sidecar");
   const json = removeFlag(args, "--json");
@@ -33468,7 +34090,7 @@ function runValidateEvalRows(path, args, io) {
   }
   const sidecarPath = sidecarOption ?? join23(dirname20(path), `${basename15(path, extname6(path))}.sha256`);
   const sidecar = noSidecar || !existsSync18(sidecarPath) ? null : readFileSync22(sidecarPath, "utf8");
-  const report = validateEvalRowFile(bytes2, sidecar, { allowUnclosed: noSidecar });
+  const report = validate(bytes2, sidecar, { allowUnclosed: noSidecar });
   if (json) {
     io.stdout(JSON.stringify(report, null, 2));
     return report.valid ? 0 : 1;
@@ -33480,17 +34102,31 @@ function runValidateEvalRows(path, args, io) {
     io.stderr(`FAIL errors=${report.problems.length}`);
     return 1;
   }
-  io.stdout(`PASS kind=eval-rows path=${path} closed=${report.closed} lines=${report.lines} results=${report.summary.results} not_started=${report.summary.not_started}`);
+  io.stdout(`PASS kind=${kind} path=${path} closed=${report.closed} lines=${report.lines} ${summarize(report)}`);
   return 0;
+}
+function runValidateEvalRows(path, args, io) {
+  return runValidateRecordFile("eval-rows", validateEvalRowFile, (report) => `results=${report.summary.results} not_started=${report.summary.not_started}`, path, args, io);
+}
+function runValidateDecisionEvidence(path, args, io) {
+  return runValidateRecordFile(
+    "decision-evidence",
+    validateDecisionEvidenceFile,
+    (report) => `decisions=${report.summary.decisions} aggregates=${report.summary.aggregates}`,
+    path,
+    args,
+    io
+  );
 }
 async function runValidate(args, io, runtimeAttestation, onValidated) {
   const kind = args.shift();
   const path = args.shift();
-  if (!kind || !(/* @__PURE__ */ new Set(["report", "manifest", "bundle", "eval-rows"])).has(kind)) {
-    throw new UsageError("validate requires report, manifest, bundle, or eval-rows");
+  if (!kind || !(/* @__PURE__ */ new Set(["report", "manifest", "bundle", "eval-rows", "decision-evidence"])).has(kind)) {
+    throw new UsageError("validate requires report, manifest, bundle, eval-rows, or decision-evidence");
   }
   if (!path) throw new UsageError(`validate ${kind} requires a path`);
   if (kind === "eval-rows") return runValidateEvalRows(path, args, io);
+  if (kind === "decision-evidence") return runValidateDecisionEvidence(path, args, io);
   const template = removeFlag(args, "--template");
   const structural = removeFlag(args, "--structural");
   const repo = removeOption(args, "--repo");
