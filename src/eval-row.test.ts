@@ -1,0 +1,591 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+
+import { describe, expect, it } from "vitest";
+
+import { canonicalJson } from "./canonical-json.js";
+import { computeEvalRowId, TIERS, validateEvalRowFile, type EvalRowReport } from "./eval-row.js";
+
+type Row = Record<string, unknown>;
+type Edit = (row: Row) => void;
+
+function fixturePath(name: string): string {
+  return fileURLToPath(new URL(`./eval-row.fixtures/${name}`, import.meta.url));
+}
+
+function fixtureBytes(name: string): Uint8Array {
+  return new Uint8Array(readFileSync(fixturePath(name)));
+}
+
+function fixtureSidecar(name: string): string {
+  return readFileSync(fixturePath(name.replace(/\.jsonl$/u, ".sha256")), "utf8");
+}
+
+function fixtureRows(name: string): Row[] {
+  return readFileSync(fixturePath(name), "utf8")
+    .split("\n")
+    .filter((line) => line.length > 0)
+    .map((line) => JSON.parse(line) as Row);
+}
+
+function sha256(value: string | Uint8Array): string {
+  return createHash("sha256").update(value).digest("hex");
+}
+
+function handWrittenIdentity(row: Row): string {
+  return (
+    `{"attempt":${String(row.attempt)},"harness":${JSON.stringify(row.harness)},"lineage_id":${JSON.stringify(row.lineage_id)},` +
+    `"model_requested":${JSON.stringify(row.model_requested)},"reasoning":${JSON.stringify(row.reasoning)},` +
+    `"route":${JSON.stringify(row.route)},"run_id":${JSON.stringify(row.run_id)},"task_id":${JSON.stringify(row.task_id)}}`
+  );
+}
+
+function handWrittenRowId(row: Row): string {
+  return sha256(handWrittenIdentity(row));
+}
+
+function child(row: Row, key: string): Row {
+  return row[key] as Row;
+}
+
+function listed(row: Row, key: string, index: number): Row {
+  return (row[key] as Row[])[index] as Row;
+}
+
+function checkText(text: string): EvalRowReport {
+  const bytes = new TextEncoder().encode(text);
+  return validateEvalRowFile(bytes, sha256(bytes));
+}
+
+function checkRows(rows: readonly Row[]): EvalRowReport {
+  return checkText(rows.map((row) => `${canonicalJson(row)}\n`).join(""));
+}
+
+function brief(report: EvalRowReport): string[] {
+  return report.problems.map((problem) => `${problem.line === null ? "-" : problem.line} ${problem.path} ${problem.code}`);
+}
+
+function problemsOf(name: string, index: number, edit: Edit, refreshId = false): string[] {
+  const rows = fixtureRows(name);
+  const target = rows[index] as Row;
+  edit(target);
+  if (refreshId) target.row_id = handWrittenRowId(target);
+  return brief(checkRows(rows));
+}
+
+function fixtureReport(name: string): EvalRowReport {
+  return validateEvalRowFile(fixtureBytes(name), fixtureSidecar(name));
+}
+
+const V1 = "valid-1.jsonl";
+const V2 = "valid-2.jsonl";
+
+describe("valid fixtures", () => {
+  it("accepts the /1 fixture with its sidecar", () => {
+    const report = fixtureReport(V1);
+    expect(report.problems).toEqual([]);
+    expect(report).toMatchObject({
+      valid: true,
+      closed: "sidecar_match",
+      lines: 3,
+      versions: { "1": 3, "2": 0 },
+      summary: { results: 3, not_started: 0, by_gate_outcome: { accepted: 1, not_judged: 1, rejected: 1 } },
+    });
+  });
+
+  it("accepts the /2 fixture with its sidecar and counts the not_started row apart", () => {
+    const report = fixtureReport(V2);
+    expect(report.problems).toEqual([]);
+    expect(report).toMatchObject({
+      valid: true,
+      closed: "sidecar_match",
+      lines: 4,
+      versions: { "1": 0, "2": 4 },
+      summary: { results: 3, not_started: 1, by_gate_outcome: { accepted: 1, error: 1, rejected: 1 } },
+    });
+  });
+
+  it("covers the /2 cases the contract names", () => {
+    const rows = fixtureRows(V2);
+    expect(rows.some((row) => row.gate_outcome === "not_started" && row.not_started !== null)).toBe(true);
+    expect(rows.some((row) => row.cost_source === "free" && row.cost_usd === "0")).toBe(true);
+    expect(rows.some((row) => row.cost_source === "computed_from_price" && row.price_ref !== null)).toBe(true);
+    expect(rows.some((row) => typeof row.tier === "string" && row.tier_registry !== null)).toBe(true);
+    expect(rows.some((row) => (row.finding_classes as Row[]).some((entry) => entry.class === "not_run:citation_gate" && entry.count === 1 && entry.blocking === false))).toBe(true);
+  });
+
+  it("accepts an empty file with its sidecar", () => {
+    const report = validateEvalRowFile(new Uint8Array(0), sha256(""));
+    expect(report).toMatchObject({ valid: true, closed: "sidecar_match", lines: 0, problems: [] });
+  });
+});
+
+describe("R1 schema", () => {
+  it.each([
+    ["an unknown version", (row: Row) => { row.schema = "mister-clean.eval-row/3"; }],
+    ["a missing schema key", (row: Row) => { delete row.schema; }],
+    ["a non-string schema", (row: Row) => { row.schema = 1; }],
+    ["the /2 id on a differently spelled prefix", (row: Row) => { row.schema = "mister-clean.eval-row/2 "; }],
+  ])("refuses %s", (_label, edit) => {
+    expect(problemsOf(V1, 1, edit)).toEqual(["2 $.schema R1_schema_value"]);
+  });
+
+  it("accepts both exact ids", () => {
+    expect(fixtureReport(V1).versions).toEqual({ "1": 3, "2": 0 });
+    expect(fixtureReport(V2).versions).toEqual({ "1": 0, "2": 4 });
+  });
+});
+
+describe("R2 unknown keys", () => {
+  it("refuses an unknown key on the row", () => {
+    expect(problemsOf(V1, 2, (row) => { row.extra_field = 1; })).toEqual(["3 $.extra_field R2_unknown_key"]);
+  });
+
+  it.each([
+    ["emitter", 0],
+    ["exhaustion", 0],
+    ["tokens", 0],
+    ["price_ref", 0],
+    ["gate_receipt", 0],
+    ["tier_registry", 1],
+    ["not_started", 2],
+  ])("refuses an unknown key inside %s", (key, index) => {
+    expect(problemsOf(V2, index, (row) => { child(row, key).extra = 1; })).toEqual([`${index + 1} $.${key}.extra R2_unknown_key`]);
+  });
+
+  it("refuses an unknown key inside not_started.operation_record, evidence[] and finding_classes[]", () => {
+    expect(problemsOf(V2, 2, (row) => { child(child(row, "not_started"), "operation_record").extra = 1; })).toEqual(["3 $.not_started.operation_record.extra R2_unknown_key"]);
+    expect(problemsOf(V2, 0, (row) => { listed(row, "evidence", 1).extra = 1; })).toEqual(["1 $.evidence[1].extra R2_unknown_key"]);
+    expect(problemsOf(V2, 1, (row) => { listed(row, "finding_classes", 0).extra = 1; })).toEqual(["2 $.finding_classes[0].extra R2_unknown_key"]);
+  });
+
+  it("refuses a /2-only key on a /1 row", () => {
+    expect(problemsOf(V1, 0, (row) => { row.not_started = null; })).toEqual(["1 $.not_started R2_unknown_key"]);
+    expect(problemsOf(V1, 0, (row) => { row.label = null; })).toEqual(["1 $.label R2_unknown_key"]);
+  });
+
+  it("refuses the fixture file with one unknown key", () => {
+    expect(brief(fixtureReport("negative-unknown-key.jsonl"))).toEqual(["2 $.extra_field R2_unknown_key"]);
+  });
+});
+
+describe("R3 required keys", () => {
+  it.each(["run_id", "task_kind", "gate_receipt", "harness_version", "tokens", "evidence"])("refuses a row without %s", (key) => {
+    expect(problemsOf(V1, 0, (row) => { delete row[key]; })).toEqual([`1 $.${key} R3_missing_key`]);
+  });
+
+  it("refuses an absent key inside a nested object", () => {
+    expect(problemsOf(V1, 0, (row) => { delete child(row, "tokens").cached_input; })).toEqual(["1 $.tokens.cached_input R3_missing_key"]);
+    expect(problemsOf(V1, 0, (row) => { delete child(row, "emitter").commit; })).toEqual(["1 $.emitter.commit R3_missing_key"]);
+    expect(problemsOf(V1, 0, (row) => { delete listed(row, "evidence", 0).sha256; })).toEqual(["1 $.evidence[0].sha256 R3_missing_key"]);
+  });
+
+  it("refuses a /2 row without not_started or label, and a /1 row is not asked for them", () => {
+    expect(problemsOf(V2, 0, (row) => { delete row.not_started; })).toEqual(["1 $.not_started R3_missing_key"]);
+    expect(problemsOf(V2, 0, (row) => { delete row.label; })).toEqual(["1 $.label R3_missing_key"]);
+    expect(fixtureReport(V1).problems).toEqual([]);
+  });
+
+  it("accepts null for every nullable key", () => {
+    expect(
+      problemsOf(V2, 0, (row) => {
+        for (const key of ["harness_version", "model_served", "serving_provider", "reasoning_param", "gate_receipt", "selection", "model_ref", "route_ref", "tier", "tier_registry"]) row[key] = null;
+        row.gate_outcome = "not_judged";
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("R4 types and formats", () => {
+  it.each([
+    ["a timestamp without milliseconds", "started_at", "2026-12-01T10:00:00Z", "R4_bad_format"],
+    ["a timestamp with an offset", "finished_at", "2026-12-01T10:00:00.000+00:00", "R4_bad_format"],
+    ["an impossible calendar day", "emitted_at", "2026-02-30T10:00:00.000Z", "R4_bad_format"],
+    ["a lowercase t separator", "emitted_at", "2026-12-01t10:00:00.000Z", "R4_bad_format"],
+    ["an upper-case digest", "input_sha256", "A".repeat(64), "R4_bad_format"],
+    ["a short digest", "input_sha256", "a".repeat(63), "R4_bad_format"],
+    ["a non-string timestamp", "emitted_at", 1764583500000, "R4_wrong_type"],
+    ["a string free_route", "free_route", "false", "R4_wrong_type"],
+    ["a null task_id", "task_id", null, "R4_wrong_type"],
+    ["a numeric cost", "cost_usd", 0.5, "R4_wrong_type"],
+    ["a cost with nine places", "cost_usd", "0.123456789", "R4_bad_format"],
+    ["a negative cost", "cost_usd", "-1", "R4_bad_format"],
+    ["an exponent cost", "cost_usd", "1e3", "R4_bad_format"],
+    ["a leading-zero cost", "cost_usd", "01.5", "R4_bad_format"],
+    ["a negative wall time", "wall_time_ms", -1, "R4_out_of_range"],
+    ["a fractional wall time", "wall_time_ms", 1.5, "R4_wrong_type"],
+  ])("refuses %s", (_label, key, value, code) => {
+    expect(problemsOf(V1, 0, (row) => { row[key] = value; })).toEqual([`1 $.${key} ${code}`]);
+  });
+
+  it("refuses attempt below 1 and a non-integer attempt", () => {
+    expect(problemsOf(V1, 0, (row) => { row.attempt = 0; }, true)).toEqual(["1 $.attempt R4_out_of_range"]);
+    expect(problemsOf(V1, 0, (row) => { row.attempt = 1.5; })).toEqual(["1 $.attempt R4_wrong_type"]);
+    expect(problemsOf(V1, 0, (row) => { row.attempt = "1"; })).toEqual(["1 $.attempt R4_wrong_type"]);
+  });
+
+  it("refuses a commit that is not 40 lowercase hex digits", () => {
+    expect(problemsOf(V1, 0, (row) => { child(row, "emitter").commit = "0".repeat(39); })).toEqual(["1 $.emitter.commit R4_bad_format"]);
+    expect(problemsOf(V1, 0, (row) => { child(row, "emitter").commit = "A".repeat(40); })).toEqual(["1 $.emitter.commit R4_bad_format"]);
+  });
+
+  it("refuses token counts that are negative or not integers, and finding counts below 1", () => {
+    expect(problemsOf(V1, 0, (row) => { child(row, "tokens").output = -1; })).toEqual(["1 $.tokens.output R4_out_of_range"]);
+    expect(problemsOf(V1, 0, (row) => { child(row, "tokens").input = 1.5; })).toEqual(["1 $.tokens.input R4_wrong_type"]);
+    expect(problemsOf(V1, 1, (row) => { listed(row, "finding_classes", 0).count = 0; })).toEqual(["2 $.finding_classes[0].count R4_out_of_range"]);
+  });
+
+  it("refuses a price_ref.stale that is false, and accepts true and null", () => {
+    expect(problemsOf(V2, 0, (row) => { child(row, "price_ref").stale = false; })).toEqual(["1 $.price_ref.stale R4_bad_format"]);
+    expect(problemsOf(V2, 0, (row) => { child(row, "price_ref").stale = true; })).toEqual([]);
+    expect(problemsOf(V2, 0, (row) => { child(row, "price_ref").stale = null; })).toEqual([]);
+  });
+
+  it("refuses a line that is JSON but not an object", () => {
+    expect(brief(checkText("[1]\n"))).toEqual(["1 $ R4_wrong_type"]);
+    expect(brief(checkText("null\n"))).toEqual(["1 $ R4_wrong_type"]);
+  });
+
+  it("refuses finding_classes and evidence that are not arrays", () => {
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = {}; })).toEqual(["1 $.finding_classes R4_wrong_type"]);
+    expect(problemsOf(V1, 0, (row) => { row.evidence = "none"; })).toEqual(["1 $.evidence R4_wrong_type"]);
+  });
+});
+
+describe("R5 closed sets", () => {
+  it.each([
+    ["task_kind", "reviewer", 0],
+    ["identity_source", "guess", 0],
+    ["data_retention", "forever", 0],
+    ["gate_outcome", "banana", 0],
+    ["selection", "cheapest", 0],
+    ["tokens_source", "estimate", 0],
+    ["cost_source", "bogus", 0],
+    ["tier", "tier_three", 1],
+    ["tier", 3, 1],
+  ])("refuses %s value %j", (key, value, index) => {
+    const code = typeof value === "number" ? "R4_wrong_type" : "R5_not_in_set";
+    expect(problemsOf(V2, index, (row) => { row[key] = value; })).toEqual([`${index + 1} $.${key} ${code}`]);
+  });
+
+  it("refuses values outside the nested sets", () => {
+    expect(problemsOf(V2, 0, (row) => { child(row, "exhaustion").kind = "memory"; })).toEqual(["1 $.exhaustion.kind R5_not_in_set"]);
+    expect(problemsOf(V2, 1, (row) => { child(row, "tier_registry").schema_version = "tier-drop.registry/3"; })).toEqual(["2 $.tier_registry.schema_version R5_not_in_set"]);
+    expect(problemsOf(V2, 0, (row) => { listed(row, "evidence", 0).kind = "screenshot"; })).toEqual(["1 $.evidence[0].kind R5_not_in_set"]);
+    expect(problemsOf(V2, 2, (row) => { child(row, "not_started").kind = "unknown"; })).toEqual(["3 $.not_started.kind R5_not_in_set"]);
+  });
+
+  it("refuses not_started as a gate_outcome on a /1 row", () => {
+    expect(problemsOf(V1, 2, (row) => { row.gate_outcome = "not_started"; })).toEqual(["3 $.gate_outcome R5_not_in_set"]);
+  });
+
+  it("accepts every value of the sets that the fixtures do not use", () => {
+    for (const kind of ["writer", "judge", "other"]) expect(problemsOf(V1, 0, (row) => { row.task_kind = kind; })).toEqual([]);
+    for (const source of ["route_response", "harness_log", "config", "pane_title"]) expect(problemsOf(V1, 0, (row) => { row.identity_source = source; })).toEqual([]);
+    for (const retention of ["may_retain_or_train", "no_train", "unknown"]) expect(problemsOf(V1, 0, (row) => { row.data_retention = retention; })).toEqual([]);
+    for (const kind of ["none", "context", "output_tokens", "time", "rate_limit", "credit", "other"]) expect(problemsOf(V1, 0, (row) => { child(row, "exhaustion").kind = kind; })).toEqual([]);
+    for (const source of ["route_usage", "harness_log", "none"]) expect(problemsOf(V1, 0, (row) => { row.tokens_source = source; })).toEqual([]);
+    for (const kind of ["host_probe", "host_caps", "host_family_rule", "seat_start", "other"]) expect(problemsOf(V2, 2, (row) => { child(row, "not_started").kind = kind; })).toEqual([]);
+    for (const kind of ["harness_log", "answer", "gate_receipt", "judge_input"]) expect(problemsOf(V2, 0, (row) => { listed(row, "evidence", 0).kind = kind; })).toEqual([]);
+    for (const version of ["tier-drop.registry/1", "tier-drop.registry/2"]) expect(problemsOf(V2, 1, (row) => { child(row, "tier_registry").schema_version = version; })).toEqual([]);
+  });
+});
+
+describe("R6 row id", () => {
+  it("accepts a row whose id is the digest written out by hand", () => {
+    expect(problemsOf(V1, 0, (row) => { row.task_id = "P09-writer"; }, true)).toEqual([]);
+  });
+
+  it("refuses a row id that is well formed but wrong", () => {
+    expect(problemsOf(V1, 1, (row) => { row.row_id = "0".repeat(64); })).toEqual(["2 $.row_id R6_row_id_mismatch"]);
+  });
+
+  it.each([
+    ["run_id", "run59"],
+    ["lineage_id", "lineage-b"],
+    ["task_id", "P09-writer"],
+    ["harness", "claude-code"],
+    ["model_requested", "another-model"],
+    ["route", "zai"],
+    ["reasoning", "medium"],
+    ["attempt", 7],
+  ])("refuses a changed %s that the row id does not follow", (key, value) => {
+    expect(problemsOf(V1, 0, (row) => { row[key] = value; })).toEqual(["1 $.row_id R6_row_id_mismatch"]);
+  });
+
+  it("does not let fields outside the identity object change the id", () => {
+    expect(problemsOf(V1, 0, (row) => { row.input_sha256 = "b".repeat(64); row.model_served = "other"; })).toEqual([]);
+  });
+});
+
+describe("R7 dependencies", () => {
+  it("requires a gate_receipt exactly when the outcome is accepted or rejected", () => {
+    expect(problemsOf(V1, 0, (row) => { row.gate_receipt = null; })).toEqual(["1 $.gate_receipt R7_gate_receipt_dependency"]);
+    expect(problemsOf(V1, 1, (row) => { row.gate_receipt = null; })).toEqual(["2 $.gate_receipt R7_gate_receipt_dependency"]);
+    expect(problemsOf(V1, 2, (row) => { row.gate_receipt = { path: "receipts/x.json", sha256: "c".repeat(64) }; })).toEqual(["3 $.gate_receipt R7_gate_receipt_dependency"]);
+    expect(problemsOf(V2, 3, (row) => { row.gate_receipt = { path: "receipts/x.json", sha256: "c".repeat(64) }; })).toEqual(["4 $.gate_receipt R7_gate_receipt_dependency"]);
+  });
+
+  it("requires a price_ref when the cost is computed from a price", () => {
+    expect(problemsOf(V2, 0, (row) => { row.price_ref = null; })).toEqual(["1 $.price_ref R7_price_ref_required"]);
+    expect(problemsOf(V2, 3, (row) => { row.price_ref = null; })).toEqual([]);
+  });
+
+  it("makes a free row cost \"0\" and an unpriced row cost null, and refuses the swaps", () => {
+    expect(problemsOf(V2, 1, (row) => { row.cost_usd = "0"; })).toEqual([]);
+    expect(problemsOf(V1, 1, (row) => { row.cost_usd = null; })).toEqual([]);
+    expect(problemsOf(V2, 1, (row) => { row.cost_usd = null; })).toEqual(["2 $.cost_usd R7_cost_free_not_zero"]);
+    expect(problemsOf(V2, 1, (row) => { row.cost_usd = "0.00000000"; })).toEqual(["2 $.cost_usd R7_cost_free_not_zero"]);
+    expect(problemsOf(V2, 1, (row) => { row.cost_usd = "0.5"; })).toEqual(["2 $.cost_usd R7_cost_free_not_zero"]);
+    expect(problemsOf(V1, 1, (row) => { row.cost_usd = "0"; })).toEqual(["2 $.cost_usd R7_cost_unpriced_not_null"]);
+    expect(problemsOf(V1, 1, (row) => { row.cost_usd = "0.5"; })).toEqual(["2 $.cost_usd R7_cost_unpriced_not_null"]);
+  });
+
+  it("makes tier_registry null exactly when tier is null", () => {
+    expect(problemsOf(V2, 1, (row) => { row.tier_registry = null; })).toEqual(["2 $.tier_registry R7_tier_registry_dependency"]);
+    expect(problemsOf(V2, 1, (row) => { row.tier = null; })).toEqual(["2 $.tier_registry R7_tier_registry_dependency"]);
+    expect(problemsOf(V2, 0, (row) => { row.tier_registry = { schema_version: "tier-drop.registry/1", sha256: "d".repeat(64), model_id: "m" }; })).toEqual(["1 $.tier_registry R7_tier_registry_dependency"]);
+  });
+
+  it("keeps finding_classes sorted by class with no class repeated", () => {
+    const entry = (name: string): Row => ({ class: name, count: 1, blocking: false });
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("b"), entry("a")]; })).toEqual(["1 $.finding_classes[1].class R7_finding_classes_unsorted"]);
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("a"), entry("a")]; })).toEqual(["1 $.finding_classes[1].class R7_finding_classes_repeated"]);
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry("a"), entry("b"), entry("not_run:x")]; })).toEqual([]);
+  });
+
+  it("requires at least one evidence entry", () => {
+    expect(problemsOf(V1, 0, (row) => { row.evidence = []; })).toEqual(["1 $.evidence R7_too_few_items"]);
+  });
+
+  it.each([
+    ["an absolute path", "/run/logs/a.log"],
+    ["a parent segment", "../logs/a.log"],
+    ["a parent segment in the middle", "logs/../a.log"],
+    ["a trailing parent segment", "logs/.."],
+    ["a backslash parent segment", "logs\\..\\a.log"],
+    ["a drive letter", "C:\\logs\\a.log"],
+    ["a url scheme", "https".concat("://example.invalid/logs/a.log")],
+    ["a file scheme", "file".concat(":", "//", "/logs/a.log")],
+    ["a home shortcut", "~/logs/a.log"],
+    ["a backslash root", "\\logs\\a.log"],
+    ["an empty path", ""],
+  ])("refuses evidence with %s", (_label, path) => {
+    expect(problemsOf(V1, 0, (row) => { listed(row, "evidence", 0).path = path; })).toEqual(["1 $.evidence[0].path R7_path_not_relative"]);
+  });
+
+  it("refuses an unsafe path in gate_receipt and in not_started.operation_record", () => {
+    expect(problemsOf(V2, 0, (row) => { child(row, "gate_receipt").path = "/abs/gate.json"; })).toEqual(["1 $.gate_receipt.path R7_path_not_relative"]);
+    expect(problemsOf(V2, 2, (row) => { child(child(row, "not_started"), "operation_record").path = "../op.json"; })).toEqual(["3 $.not_started.operation_record.path R7_path_not_relative"]);
+  });
+
+  it("accepts relative paths that merely contain dots", () => {
+    expect(problemsOf(V1, 0, (row) => { listed(row, "evidence", 0).path = "logs/a..b.log"; })).toEqual([]);
+    expect(problemsOf(V1, 0, (row) => { listed(row, "evidence", 0).path = "..hidden/a.log"; })).toEqual([]);
+    expect(problemsOf(V1, 0, (row) => { listed(row, "evidence", 0).path = "./logs/a.log"; })).toEqual([]);
+  });
+});
+
+describe("R8 not_started", () => {
+  it("makes not_started non-null exactly when the outcome is not_started", () => {
+    expect(problemsOf(V2, 2, (row) => { row.not_started = null; })).toEqual(["3 $.not_started R8_not_started_dependency"]);
+    expect(problemsOf(V2, 0, (row) => { row.not_started = { kind: "other", detail: "x", operation_record: null }; })).toEqual(["1 $.not_started R8_not_started_dependency"]);
+  });
+
+  it("gives a not_started row selection null and no finding classes", () => {
+    expect(problemsOf(V2, 2, (row) => { row.selection = "cheapest_accepted"; })).toEqual(["3 $.selection R8_not_started_selection"]);
+    expect(problemsOf(V2, 2, (row) => { row.finding_classes = [{ class: "not_run:citation_gate", count: 1, blocking: false }]; })).toEqual(["3 $.finding_classes R8_not_started_findings"]);
+  });
+
+  it("never lets a phase scout label go with accepted", () => {
+    expect(problemsOf(V2, 0, (row) => { row.label = "isolated phase, stand-in inputs"; })).toEqual(["1 $.label R8_label_accepted"]);
+    expect(problemsOf(V2, 0, (row) => { row.label = "isolated phase, stand-in inputs; moved: x from y; unsealed (network)"; })).toEqual(["1 $.label R8_label_accepted"]);
+    expect(problemsOf(V2, 0, (row) => { row.label = "a live run label"; })).toEqual([]);
+    expect(problemsOf(V2, 1, (row) => { row.label = "isolated phase, stand-in inputs"; })).toEqual([]);
+  });
+
+  it("summarises not_started rows apart from every result count", () => {
+    const report = fixtureReport(V2);
+    expect(report.summary.not_started).toBe(1);
+    expect(report.summary.results).toBe(3);
+    expect(Object.values(report.summary.by_gate_outcome).reduce((total, count) => total + count, 0)).toBe(3);
+    expect(report.summary.by_gate_outcome).not.toHaveProperty("not_started");
+  });
+
+  it("accepts an operation_record of null", () => {
+    expect(problemsOf(V2, 2, (row) => { child(row, "not_started").operation_record = null; })).toEqual([]);
+  });
+});
+
+describe("R9 file form", () => {
+  const first = (): string => `${canonicalJson(fixtureRows(V1)[0])}\n`;
+  const second = (): string => `${canonicalJson(fixtureRows(V1)[1])}\n`;
+
+  it("refuses a line that is not JSON", () => {
+    expect(brief(checkText(`${first()}{not json\n`))).toEqual(["2 $ R9_not_json"]);
+  });
+
+  it("refuses a byte-order mark", () => {
+    expect(brief(checkText(`\uFEFF${first()}`))).toEqual(["1 $ R9_not_json"]);
+  });
+
+  it("refuses a blank line and a whitespace-only line", () => {
+    expect(brief(checkText(`${first()}\n${second()}`))).toEqual(["2 $ R9_blank_line"]);
+    expect(brief(checkText(`${first()}   \n${second()}`))).toEqual(["2 $ R9_blank_line"]);
+    expect(brief(checkText(`${first()}${second()}\n`))).toEqual(["3 $ R9_blank_line"]);
+  });
+
+  it("refuses a file whose last line has no LF", () => {
+    expect(brief(checkText(`${first()}${second().trimEnd()}`))).toEqual(["2 $ R9_missing_final_lf"]);
+  });
+
+  it("refuses CRLF line ends on every line and reports nothing else", () => {
+    expect(brief(fixtureReport("negative-crlf.jsonl"))).toEqual(["1 $ R9_crlf", "2 $ R9_crlf", "3 $ R9_crlf"]);
+  });
+
+  it("refuses a line that is not byte-equal to its canonical form", () => {
+    expect(brief(fixtureReport("negative-not-canonical.jsonl"))).toEqual(["1 $ R9_not_canonical"]);
+    const unsorted = JSON.stringify({ b: 1, a: 2 });
+    expect(brief(checkText(`${unsorted}\n`))).toContain("1 $ R9_not_canonical");
+    const escaped = first().replace('"writer"', '"\\u0077riter"');
+    expect(brief(checkText(escaped))).toEqual(["1 $ R9_not_canonical"]);
+    const floated = first().replace('"attempt":1,', '"attempt":1.0,');
+    expect(brief(checkText(floated))).toEqual(["1 $ R9_not_canonical"]);
+  });
+
+  it("refuses a second line with the same row_id and names the first", () => {
+    const report = fixtureReport("negative-duplicate-row-id.jsonl");
+    expect(brief(report)).toEqual(["3 $.row_id R9_duplicate_row_id"]);
+    expect(report.problems[0]?.detail).toContain("line 1");
+  });
+
+  it("refuses bytes that are not UTF-8", () => {
+    const bytes = new Uint8Array([0x7b, 0xff, 0x7d, 0x0a]);
+    const report = validateEvalRowFile(bytes, sha256(bytes));
+    expect(brief(report)).toEqual(["- $ R9_invalid_utf8"]);
+    expect(report.lines).toBe(1);
+  });
+
+  it("collects every problem and does not stop at the first", () => {
+    const rows = fixtureRows(V1);
+    (rows[0] as Row).task_kind = "reviewer";
+    (rows[1] as Row).extra = 1;
+    delete (rows[2] as Row).route;
+    const report = checkRows(rows);
+    expect(brief(report)).toEqual(["1 $.task_kind R5_not_in_set", "2 $.extra R2_unknown_key", "3 $.route R3_missing_key"]);
+    expect(report.valid).toBe(false);
+  });
+
+  it("skips the other rules for a line that is not JSON and keeps checking the lines after it", () => {
+    const rows = fixtureRows(V1);
+    (rows[2] as Row).task_kind = "reviewer";
+    const text = `${first()}not json\n${canonicalJson(rows[2])}\n`;
+    expect(brief(checkText(text))).toEqual(["2 $ R9_not_json", "3 $.task_kind R5_not_in_set"]);
+  });
+});
+
+describe("R10 sidecar", () => {
+  const bytes = fixtureBytes(V1);
+  const digest = sha256(bytes);
+
+  it("refuses a file with no sidecar", () => {
+    const report = validateEvalRowFile(bytes, null);
+    expect(report).toMatchObject({ valid: false, closed: "sidecar_missing" });
+    expect(brief(report)).toEqual(["- sidecar R10_sidecar_missing"]);
+  });
+
+  it("marks a file unclosed when the caller says there is no sidecar", () => {
+    const report = validateEvalRowFile(bytes, null, { allowUnclosed: true });
+    expect(report).toMatchObject({ valid: true, closed: "unclosed", problems: [] });
+  });
+
+  it("still refuses a wrong sidecar when the caller allows an unclosed file", () => {
+    const report = validateEvalRowFile(bytes, "0".repeat(64), { allowUnclosed: true });
+    expect(report).toMatchObject({ valid: false, closed: "sidecar_mismatch" });
+  });
+
+  it("refuses a sidecar whose digest is not the file's", () => {
+    const report = validateEvalRowFile(bytes, `${"0".repeat(64)}  valid-1.jsonl\n`);
+    expect(report).toMatchObject({ valid: false, closed: "sidecar_mismatch" });
+    expect(brief(report)).toEqual(["- sidecar R10_sidecar_mismatch"]);
+    expect(validateEvalRowFile(fixtureBytes(V2), fixtureSidecar(V1)).closed).toBe("sidecar_mismatch");
+  });
+
+  it("refuses a sidecar whose first token is not 64 lowercase hex digits", () => {
+    for (const sidecar of ["", "\n", "abc\n", `${digest.toUpperCase()}\n`, `sha256:${digest}\n`, `${digest}0\n`]) {
+      expect(brief(validateEvalRowFile(bytes, sidecar))).toEqual(["- sidecar R10_sidecar_malformed"]);
+    }
+  });
+
+  it("reads only the first token and ignores whatever follows", () => {
+    for (const sidecar of [digest, `${digest}\n`, `${digest}  valid-1.jsonl\n`, `\n  ${digest} *anything at all\nmore lines\n`]) {
+      expect(validateEvalRowFile(bytes, sidecar)).toMatchObject({ valid: true, closed: "sidecar_match" });
+    }
+  });
+
+  it("reports a rejected file's rows even when the sidecar matches, and both kinds of problem together", () => {
+    const report = validateEvalRowFile(fixtureBytes("negative-unknown-key.jsonl"), "1".repeat(64));
+    expect(brief(report)).toEqual(["2 $.extra_field R2_unknown_key", "- sidecar R10_sidecar_mismatch"]);
+  });
+});
+
+describe("row id oracle", () => {
+  it("recomputes every fixture row's id from a canonical string written by hand", () => {
+    const rows = [...fixtureRows(V1), ...fixtureRows(V2)];
+    expect(rows.length).toBe(7);
+    for (const row of rows) {
+      const identity = handWrittenIdentity(row);
+      expect(identity.startsWith('{"attempt":')).toBe(true);
+      const expected = createHash("sha256").update(identity, "utf8").digest("hex");
+      expect(row.row_id).toBe(expected);
+      expect(computeEvalRowId(row)).toBe(expected);
+    }
+  });
+
+  it("writes the identity object with the eight keys in code-unit order", () => {
+    const row = fixtureRows(V1)[0] as Row;
+    const keys = Object.keys(JSON.parse(handWrittenIdentity(row)) as Row);
+    expect(keys).toEqual([...keys].sort());
+    expect(keys).toEqual(["attempt", "harness", "lineage_id", "model_requested", "reasoning", "route", "run_id", "task_id"]);
+  });
+
+  it("returns undefined when an identity field is missing or of the wrong type", () => {
+    const row = fixtureRows(V1)[0] as Row;
+    expect(computeEvalRowId({ ...row, attempt: "1" })).toBeUndefined();
+    expect(computeEvalRowId({ ...row, route: undefined })).toBeUndefined();
+  });
+});
+
+describe("contract", () => {
+  it("names exactly the five tier ids owned by model-tier-drop", () => {
+    expect([...TIERS]).toEqual(["system_one", "specialised", "cheap_generalist", "frontier", "tailored"]);
+    for (const tier of TIERS) {
+      expect(problemsOf(V2, 1, (row) => { row.tier = tier; })).toEqual([]);
+    }
+  });
+
+  it("rejects gate_outcome not_started on /1 and accepts it on /2", () => {
+    expect(problemsOf(V1, 2, (row) => { row.gate_outcome = "not_started"; })).toEqual(["3 $.gate_outcome R5_not_in_set"]);
+    expect(fixtureReport(V2).problems).toEqual([]);
+  });
+
+  it("accepts a not_run:<check> finding class with count 1 and blocking false on both versions", () => {
+    const entry = { class: "not_run:citation_gate", count: 1, blocking: false };
+    expect(problemsOf(V1, 0, (row) => { row.finding_classes = [entry]; })).toEqual([]);
+    expect(problemsOf(V2, 0, (row) => { row.finding_classes = [entry]; })).toEqual([]);
+  });
+
+  it("accepts a free row with cost \"0\" and an unpriced row with cost null, and refuses their swaps", () => {
+    expect(problemsOf(V1, 2, (row) => { row.cost_usd = "0"; row.cost_source = "free"; })).toEqual([]);
+    expect(problemsOf(V1, 2, (row) => { row.cost_usd = null; row.cost_source = "unpriced"; })).toEqual([]);
+    expect(problemsOf(V1, 2, (row) => { row.cost_usd = null; row.cost_source = "free"; })).toEqual(["3 $.cost_usd R7_cost_free_not_zero"]);
+    expect(problemsOf(V1, 2, (row) => { row.cost_usd = "0"; row.cost_source = "unpriced"; })).toEqual(["3 $.cost_usd R7_cost_unpriced_not_null"]);
+  });
+
+  it("holds a decimal cost to at most 8 places and never a number", () => {
+    expect(problemsOf(V1, 0, (row) => { row.cost_usd = "12.12345678"; })).toEqual([]);
+    expect(problemsOf(V1, 0, (row) => { row.cost_usd = "12.123456789"; })).toEqual(["1 $.cost_usd R4_bad_format"]);
+    expect(problemsOf(V1, 0, (row) => { row.cost_usd = 12; })).toEqual(["1 $.cost_usd R4_wrong_type"]);
+  });
+});
