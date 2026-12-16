@@ -31445,7 +31445,6 @@ var nodeCloseoutEngine = {
 };
 
 // src/customer-test.ts
-import { Buffer as Buffer2 } from "buffer";
 import { spawn as spawn3 } from "child_process";
 import { mkdirSync as mkdirSync7, mkdtempSync as mkdtempSync3, readdirSync as readdirSync9, readFileSync as readFileSync16, realpathSync as realpathSync10, rmSync as rmSync6, statSync as statSync5, writeFileSync as writeFileSync8 } from "fs";
 import { tmpdir as tmpdir7 } from "os";
@@ -32072,11 +32071,12 @@ var CUSTOMER_TEST_MAX_TIMEOUT_S = 600;
 var CUSTOMER_TEST_KILL_GRACE_MS = 1e3;
 var GIT_DEADLINE_MS = 3e4;
 var DRAIN_MS = 1e3;
-var STDOUT_LIMIT_BYTES = 256 * 1024 * 1024;
+var GIT_OUTPUT_LIMIT_BYTES2 = 256 * 1024 * 1024;
 var STDERR_TAIL_BYTES = 4096;
 var PLACEHOLDER_ARTIFACT = "{artifact}";
 var PLACEHOLDER_SHA256 = "{sha256}";
 var PLACEHOLDERS = [PLACEHOLDER_ARTIFACT, PLACEHOLDER_SHA256];
+var RESERVED_ENV_NAMES = ["PATH", "HOME", "TMPDIR"];
 var TEST_ID_PATTERN = "^[a-z0-9][a-z0-9-]*\\.[a-z0-9][a-z0-9-]*\\.[1-9][0-9]*$";
 var TEXT2 = { type: "string" };
 var NONEMPTY = { type: "pattern", pattern: "^[\\s\\S]+$", expected: "a non-empty string" };
@@ -32127,6 +32127,12 @@ function placeholderProblem(text3) {
   }
   return { code: "placeholder_unknown", detail: `the only placeholders are ${PLACEHOLDERS.join(" and ")}; got ${shown(text3)}` };
 }
+function checkPresent(context, path, type, jsonPath, emit) {
+  if (!isRelativePath(path)) return;
+  const state = context.present(path, type);
+  if (state === "absent") emit(jsonPath, "not_present", `${shown(path)} is not a ${type} in the consumer checkout`);
+  else if (state === "outside") emit(jsonPath, "path_outside_checkout", `${shown(path)} resolves outside the consumer checkout`);
+}
 function validateCustomerTestManifest(value, context) {
   const problems = [];
   const emit = (path, code, detail) => {
@@ -32160,9 +32166,7 @@ function validateCustomerTestManifest(value, context) {
     if (segment !== focus) emit("$.id", "id_focus_mismatch", `the focus segment of the id must equal focus ${shown(focus)}, got ${shown(segment)}`);
   }
   const fixture = value.fixture;
-  if (isRelativePath(fixture) && !context.present(fixture, "file")) {
-    emit("$.fixture", "not_present", `${shown(fixture)} is not a file in the consumer checkout`);
-  }
+  checkPresent(context, fixture, "file", "$.fixture", emit);
   return { valid: problems.length === 0, problems };
 }
 function validateRun(value, emit, context) {
@@ -32191,9 +32195,7 @@ function validateRun(value, emit, context) {
   }
   if (Object.hasOwn(value, "cwd")) {
     validateKind(value.cwd, PATH2, false, "$.run.cwd", emit);
-    if (isRelativePath(value.cwd) && !context.present(value.cwd, "directory")) {
-      emit("$.run.cwd", "not_present", `${shown(value.cwd)} is not a directory in the consumer checkout`);
-    }
+    checkPresent(context, value.cwd, "directory", "$.run.cwd", emit);
   }
   if (Object.hasOwn(value, "timeout_s")) {
     validateKind(value.timeout_s, { type: "integer", minimum: CUSTOMER_TEST_MIN_TIMEOUT_S }, false, "$.run.timeout_s", emit);
@@ -32210,6 +32212,7 @@ function validateRun(value, emit, context) {
     for (const [name, entry] of Object.entries(env)) {
       const path = `$.run.env.${name}`;
       validateKind(name, ENV_NAME, false, path, emit);
+      if (RESERVED_ENV_NAMES.includes(name)) emit(path, "reserved_env_name", `the runner sets ${RESERVED_ENV_NAMES.join(", ")} itself; run.env may not name ${name}`);
       validateKind(entry, TEXT2, false, path, emit);
       if (typeof entry === "string") {
         const problem = placeholderProblem(entry);
@@ -32221,9 +32224,7 @@ function validateRun(value, emit, context) {
 function validateMutants(value, emit, context) {
   const check = (entry, path) => {
     validateKind(entry, MUTANT_KIND, false, path, emit);
-    if (isRecord2(entry) && isRelativePath(entry.ref) && !context.present(entry.ref, "file")) {
-      emit(`${path}.ref`, "not_present", `${shown(entry.ref)} is not a file in the consumer checkout`);
-    }
+    if (isRecord2(entry)) checkPresent(context, entry.ref, "file", `${path}.ref`, emit);
   };
   if (Array.isArray(value)) {
     if (value.length === 0) emit("$.mutant", "too_few_items", "expected at least 1 entries, got 0");
@@ -32263,9 +32264,11 @@ function presenceIn(root) {
   return (path, type) => {
     try {
       const entry = statSync5(join18(root, path));
-      return type === "file" ? entry.isFile() : entry.isDirectory();
+      if (!(type === "file" ? entry.isFile() : entry.isDirectory())) return "absent";
+      const within2 = relative18(realpathSync10(root), realpathSync10(join18(root, path)));
+      return within2 === ".." || within2.startsWith(`..${sep18}`) || isAbsolute22(within2) ? "outside" : "present";
     } catch {
-      return false;
+      return "absent";
     }
   };
 }
@@ -32465,16 +32468,14 @@ function runProcess(spec) {
       child = spawn3(spec.file, [...spec.args], {
         cwd: spec.cwd,
         env: { ...spec.env },
-        stdio: ["ignore", spec.keepStdout ? "pipe" : "ignore", "pipe"],
+        stdio: ["ignore", "ignore", "pipe"],
         detached: true,
         shell: false
       });
     } catch (error) {
-      resolveOutcome({ exit: null, timedOut: false, stdout: Buffer2.alloc(0), stderrTail: "", spawnError: error instanceof Error ? error.message : String(error) });
+      resolveOutcome({ exit: null, timedOut: false, stderrTail: "", spawnError: error instanceof Error ? error.message : String(error) });
       return;
     }
-    const chunks = [];
-    let collected = 0;
     let stderrTail = "";
     let timedOut = false;
     let settled = false;
@@ -32483,12 +32484,6 @@ function runProcess(spec) {
     let deadlineTimer;
     let graceTimer;
     let drainTimer;
-    child.stdout?.on("data", (chunk) => {
-      if (collected < STDOUT_LIMIT_BYTES) {
-        chunks.push(chunk);
-        collected += chunk.length;
-      }
-    });
     child.stderr?.on("data", (chunk) => {
       stderrTail = (stderrTail + decodeText(chunk)).slice(-STDERR_TAIL_BYTES);
     });
@@ -32513,7 +32508,7 @@ function runProcess(spec) {
       clearTimeout(drainTimer);
       child.stdout?.destroy();
       child.stderr?.destroy();
-      resolveOutcome({ exit: timedOut ? null : exitCode, timedOut, stdout: Buffer2.concat(chunks), stderrTail, spawnError });
+      resolveOutcome({ exit: timedOut ? null : exitCode, timedOut, stderrTail, spawnError });
     };
     const terminate = () => {
       killGroup("SIGTERM");
@@ -32537,30 +32532,29 @@ function runProcess(spec) {
     }, spec.deadlineMs);
   });
 }
-function runGit3(root, args, base) {
-  return runProcess({
-    file: "git",
-    args,
-    cwd: root,
-    env: { PATH: base.PATH, HOME: base.HOME, GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" },
-    deadlineMs: GIT_DEADLINE_MS,
-    killGraceMs: CUSTOMER_TEST_KILL_GRACE_MS,
-    keepStdout: true
+function runGit3(root, args) {
+  const result = gitSpawnSync(root, args, {
+    timeout: GIT_DEADLINE_MS,
+    killSignal: "SIGKILL",
+    maxBuffer: GIT_OUTPUT_LIMIT_BYTES2,
+    stdio: ["ignore", "pipe", "pipe"]
   });
+  const timedOut = result.error !== void 0 && "code" in result.error && result.error.code === "ETIMEDOUT";
+  const detail = timedOut ? "timed out" : result.error?.message ?? decodeText(result.stderr ?? new Uint8Array()).trim();
+  return { exit: result.status, stdout: result.stdout ?? new Uint8Array(), detail };
 }
-async function gitText(root, args, base) {
-  const outcome = await runGit3(root, args, base);
+function gitText(root, args) {
+  const outcome = runGit3(root, args);
   if (outcome.exit !== 0) {
-    const why = outcome.timedOut ? "timed out" : outcome.stderrTail.trim() || outcome.spawnError || `exit ${outcome.exit}`;
-    throw new CustomerTestInputError(`git ${args.join(" ")} in ${root}: ${why}`);
+    throw new CustomerTestInputError(`git ${args.join(" ")} in ${root}: ${outcome.detail || `exit ${String(outcome.exit)}`}`);
   }
   return decodeText(outcome.stdout);
 }
-function consumerStatus(consumer, base) {
-  return gitText(consumer, ["-c", "status.showUntrackedFiles=all", "status", "--porcelain"], base);
+function consumerStatus(consumer) {
+  return gitText(consumer, ["-c", "status.showUntrackedFiles=all", "status", "--porcelain"]);
 }
-async function gitShow(upstream, commit, path, base) {
-  const outcome = await runGit3(upstream, ["show", `${commit}:${path}`], base);
+function gitShow(upstream, commit, path) {
+  const outcome = runGit3(upstream, ["show", `${commit}:${path}`]);
   return outcome.exit === 0 ? outcome.stdout : null;
 }
 function readConsumerFile(consumer, path) {
@@ -32599,7 +32593,7 @@ async function runOneTest(manifest2, world) {
     throw new CustomerTestInputError(`${manifest2.id}: the manifest has no fixture, so the runner has no pinned bytes`);
   }
   const pinnedBytes = readConsumerFile(world.consumer, manifest2.fixture);
-  const currentBytes = await gitShow(world.upstream, world.upstreamCommit, currentPath, world.environment);
+  const currentBytes = gitShow(world.upstream, world.upstreamCommit, currentPath);
   const patches = /* @__PURE__ */ new Map();
   for (const entry of manifest2.mutants) patches.set(entry.ref, decodeText(readConsumerFile(world.consumer, entry.ref)));
   const workRoot = mkdtempSync3(join18(tmpdir7(), CUSTOMER_TEST_TMP_PREFIX));
@@ -32620,7 +32614,7 @@ async function runOneTest(manifest2, world) {
     }
     let halted = false;
     const step = async (run, label) => {
-      const before = await consumerStatus(world.consumer, world.environment);
+      const before = consumerStatus(world.consumer);
       mkdirSync7(dirname16(run.artifactPath), { recursive: true });
       mkdirSync7(run.env.TMPDIR ?? join18(run.directory, "tmp"), { recursive: true });
       writeFileSync8(run.artifactPath, run.bytes);
@@ -32630,10 +32624,9 @@ async function runOneTest(manifest2, world) {
         cwd: run.cwd,
         env: run.env,
         deadlineMs: run.timeoutMs,
-        killGraceMs: world.killGraceMs,
-        keepStdout: false
+        killGraceMs: world.killGraceMs
       });
-      const after = await consumerStatus(world.consumer, world.environment);
+      const after = consumerStatus(world.consumer);
       if (before !== after) {
         refusal ??= "wrote_outside_temp";
         halted = true;
@@ -32657,7 +32650,7 @@ async function runOneTest(manifest2, world) {
       const outcome = await step(plan.neutralControl, "neutral control");
       exits = { ...exits, neutral_control: outcome.exit };
       neutralPass = outcome.exit === 0;
-      if (!halted && !neutralPass) {
+      if (!halted && !neutralPass && passPinned) {
         refusal ??= "hash_sensitive";
         halted = true;
       }
@@ -32703,13 +32696,13 @@ async function runCustomerTests(options) {
   }
   if (failures.length > 0) throw new CustomerTestInputError(failures.join("\n"));
   const environment = options.environment;
-  const consumerCommit = (await gitText(consumer, ["rev-parse", "--verify", "HEAD^{commit}"], environment)).trim();
-  const upstreamCommit = (await gitText(upstream, ["rev-parse", "--verify", "refs/heads/main^{commit}"], environment)).trim();
-  const head = await runGit3(consumer, ["symbolic-ref", "-q", "HEAD"], environment);
+  const consumerCommit = gitText(consumer, ["rev-parse", "--verify", "HEAD^{commit}"]).trim();
+  const upstreamCommit = gitText(upstream, ["rev-parse", "--verify", "refs/heads/main^{commit}"]).trim();
+  const head = runGit3(consumer, ["symbolic-ref", "-q", "HEAD"]);
   const onMain = head.exit === 0 && decodeText(head.stdout).trim() === "refs/heads/main";
   let runRefusal = null;
   if (!onMain) runRefusal = "consumer_not_on_main";
-  else if ((await consumerStatus(consumer, environment)).length > 0) runRefusal = "consumer_dirty";
+  else if (consumerStatus(consumer).length > 0) runRefusal = "consumer_dirty";
   const world = {
     consumer,
     upstream,
@@ -34881,11 +34874,22 @@ async function runCustomerTestRun(args, io) {
     return 2;
   }
 }
+var CUSTOMER_TEST_USAGE = [
+  "usage: mister-clean customer-test validate <manifest>... [--json]",
+  "       mister-clean customer-test run --consumer <checkout> --upstream <checkout> (--focus <name> | --manifest <path>) [--current-path <path>] --out <jsonl> [--json]"
+];
 async function runCustomerTest(args, io) {
-  const subcommand = args.shift();
-  if (subcommand === "validate") return runCustomerTestValidate(args, io);
-  if (subcommand === "run") return runCustomerTestRun(args, io);
-  throw new UsageError("customer-test requires validate or run");
+  try {
+    const subcommand = args.shift();
+    if (subcommand === "validate") return runCustomerTestValidate(args, io);
+    if (subcommand === "run") return await runCustomerTestRun(args, io);
+    throw new UsageError("customer-test requires validate or run");
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    io.stderr(`ERROR: ${error.message}`);
+    for (const line of CUSTOMER_TEST_USAGE) io.stderr(line);
+    return 2;
+  }
 }
 async function runValidate(args, io, runtimeAttestation, onValidated) {
   const kind = args.shift();
@@ -35355,7 +35359,7 @@ async function runSecondPassCommand(args, io, runtimeAttestation, receipts, opti
   return result.exitCode;
 }
 function usage(io) {
-  io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest|customer-test> ... (action: begin|finish; customer-test: validate|run; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
+  io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest> ... (action: begin|finish; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
 }
 function receiptStoreFromEnvironment(environment) {
   return new LocalRunReceiptStore(receiptRootFromEnvironment(environment));
