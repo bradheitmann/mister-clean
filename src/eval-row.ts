@@ -245,7 +245,13 @@ export type EvalRowProblemCode =
   | "R9_duplicate_row_id"
   | "R10_sidecar_missing"
   | "R10_sidecar_malformed"
-  | "R10_sidecar_mismatch";
+  | "R10_sidecar_mismatch"
+  | "R11_exhausted_accepted"
+  | "R11_nonzero_exit_accepted"
+  | "R11_accepted_without_clean_exit"
+  | "R12_artifact_counts"
+  | "R12_not_started_execution"
+  | "R13_measured_output_tokens_null";
 
 export interface EvalRowProblem {
   readonly line: number | null;
@@ -416,6 +422,45 @@ export function computeEvalRowId(row: Row): string | undefined {
   }
 }
 
+function wholeCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function checkExecution(row: Row, outcome: string | undefined, report: Report): void {
+  const accepted = outcome === "accepted";
+  const notStarted = outcome === "not_started";
+  const execution = row.execution;
+  const exitCode = isRecord(execution) && Object.hasOwn(execution, "exit_code") ? execution.exit_code : undefined;
+  const exitCodeIsInteger = typeof exitCode === "number" && Number.isSafeInteger(exitCode);
+
+  if (accepted && exitCodeIsInteger && exitCode !== 0) {
+    report("$.execution.exit_code", "R11_nonzero_exit_accepted", `a run that exited ${exitCode} is never accepted`);
+  }
+  if (accepted && exitCode === null) {
+    report("$.execution.exit_code", "R11_accepted_without_clean_exit", "an accepted row needs exit_code 0, got null");
+  }
+
+  const artifact = row.artifact;
+  if (isRecord(artifact) && wholeCount(artifact.checks_passed) && wholeCount(artifact.checks_total) && artifact.checks_passed > artifact.checks_total) {
+    report("$.artifact.checks_passed", "R12_artifact_counts", `checks_passed ${artifact.checks_passed} exceeds checks_total ${artifact.checks_total}`);
+  }
+
+  if (notStarted) {
+    if (exitCode !== undefined && exitCode !== null) {
+      report("$.execution", "R12_not_started_execution", "a not_started row carries exit_code null");
+    }
+    if (Object.hasOwn(row, "artifact") && artifact !== null) {
+      report("$.artifact", "R12_not_started_execution", "a not_started row carries artifact null");
+    }
+  }
+
+  const tokens = row.tokens;
+  const measured = row.tokens_source === "route_usage" || row.tokens_source === "harness_log";
+  if (measured && !notStarted && isRecord(tokens) && tokens.output === null) {
+    report("$.tokens.output", "R13_measured_output_tokens_null", `tokens_source ${String(row.tokens_source)} measures output tokens; write 0 for a measured zero, never null`);
+  }
+}
+
 function checkDependencies(row: Row, version: EvalRowVersion, report: Report): void {
   const outcome = stringField(row, "gate_outcome");
   const outcomeKnown = outcome !== undefined && GATE_OUTCOMES[version].includes(outcome);
@@ -429,6 +474,10 @@ function checkDependencies(row: Row, version: EvalRowVersion, report: Report): v
         needsReceipt ? `gate_outcome ${outcome} requires a gate_receipt` : `gate_outcome ${outcome} requires gate_receipt null`,
       );
     }
+  }
+
+  if (outcome === "accepted" && isRecord(row.exhaustion) && row.exhaustion.exhausted === true) {
+    report("$.gate_outcome", "R11_exhausted_accepted", "a run that hit a limit is never accepted; exhaustion.exhausted is true");
   }
 
   const costSource = stringField(row, "cost_source");
@@ -479,7 +528,9 @@ function checkDependencies(row: Row, version: EvalRowVersion, report: Report): v
     }
   }
 
-  if (version === "2") {
+  if (EXECUTION_VERSIONS.has(version)) checkExecution(row, outcome, report);
+
+  if (NOT_STARTED_VERSIONS.has(version)) {
     if (outcomeKnown && Object.hasOwn(row, "not_started")) {
       const notStarted = outcome === "not_started";
       if (notStarted !== (row.not_started !== null)) {
