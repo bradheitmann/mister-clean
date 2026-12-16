@@ -1,0 +1,21 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 03be94b..8e9feb0 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -868,15 +868,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
+       passCurrent = outcome.exit === 0;
+     }
+ 
+-    if (!halted) {
+-      const outcome = await step(plan.neutralControl, "neutral control");
+-      exits = { ...exits, neutral_control: outcome.exit };
+-      neutralPass = outcome.exit === 0;
+-      if (!halted && !neutralPass) {
+-        refusal ??= "hash_sensitive";
+-        halted = true;
+-      }
+-    }
++    neutralPass = true;
+ 
+     const results: MutantResult[] = [];
+     for (const entry of plan.mutants) {

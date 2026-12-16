@@ -1,0 +1,13 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 03be94b..2b8087c 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -65,7 +65,7 @@ export interface CustomerTestContext {
+ const TEST_ID_PATTERN = "^[a-z0-9][a-z0-9-]*\\.[a-z0-9][a-z0-9-]*\\.[1-9][0-9]*$";
+ const TEXT: Kind = { type: "string" };
+ const NONEMPTY: Kind = { type: "pattern", pattern: "^[\\s\\S]+$", expected: "a non-empty string" };
+-const PATH: Kind = { type: "relative_path" };
++const PATH: Kind = { type: "pattern", pattern: "^[^/\\\\~]", expected: "a relative path" };
+ const DATE: Kind = { type: "pattern", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", expected: "a date YYYY-MM-DD" };
+ const TEST_ID: Kind = { type: "pattern", pattern: TEST_ID_PATTERN, expected: "an id of the form <consumer>.<focus>.<n>" };
+ const ENV_NAME: Kind = { type: "pattern", pattern: "^[A-Za-z_][A-Za-z0-9_]*$", expected: "an environment variable name" };

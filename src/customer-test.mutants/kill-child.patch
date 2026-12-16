@@ -1,0 +1,14 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 03be94b..434113e 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -640,8 +640,7 @@ function runProcess(spec: ProcessSpec): Promise<ProcessOutcome> {
+     };
+ 
+     const terminate = (): void => {
+-      killGroup("SIGTERM");
+-      graceTimer = setTimeout(() => killGroup("SIGKILL"), spec.killGraceMs);
++      settle();
+     };
+ 
+     child.on("error", (error) => {

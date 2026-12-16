@@ -1,0 +1,13 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 03be94b..40d1a2d 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -492,7 +492,7 @@ function scrubbedEnvironment(
+   pin: string | null,
+   temporaryDirectory: string,
+ ): Record<string, string> {
+-  const environment: Record<string, string> = { PATH: base.PATH, HOME: base.HOME, TMPDIR: temporaryDirectory };
++  const environment: Record<string, string> = { ...(process.env as Record<string, string>), PATH: base.PATH, HOME: base.HOME, TMPDIR: temporaryDirectory };
+   for (const [name, entry] of Object.entries(runEnv)) {
+     if (entry === PLACEHOLDER_ARTIFACT) environment[name] = artifactPath;
+     else if (entry === PLACEHOLDER_SHA256) environment[name] = pin ?? "";

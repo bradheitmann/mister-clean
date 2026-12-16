@@ -1,0 +1,13 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 03be94b..1ffbb58 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -549,7 +549,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
+     const patch = input.patches.get(ref);
+     const outcome: PatchOutcome = patch === undefined ? { applied: false, reason: "the patch was not read" } : applyUnifiedDiff(input.pinnedBytes, patch);
+     if (outcome.applied) {
+-      mutants.push({ ref, run: build("mutant", ref, pinnedName, outcome.bytes, false), reason: null });
++      mutants.push({ ref, run: build("mutant", ref, pinnedName, outcome.bytes, true), reason: null });
+     } else {
+       unapplicable = true;
+       mutants.push({ ref, run: null, reason: outcome.reason });

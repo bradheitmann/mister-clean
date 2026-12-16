@@ -1,0 +1,13 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 03be94b..198650c 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -91,7 +91,7 @@ const REQUIRED_FIELDS: readonly Field[] = [
+   field("created", DATE),
+   field("artifact", ARTIFACT_KIND),
+   field("expect", enumOf(["pass"])),
+-  field("writes", enumOf(["none"])),
++  field("writes", TEXT),
+ ];
+ 
+ const OPTIONAL_FIELDS: readonly Field[] = [field("fixture", PATH), field("updated", DATE)];

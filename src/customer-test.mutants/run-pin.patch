@@ -1,0 +1,13 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 03be94b..d953eb7 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -512,7 +512,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
+     neutralControl: null,
+     mutants: mutants.map((entry) => ({ ref: entry.ref, run: null, reason: entry.reason })),
+   });
+-  if (sha256Bytes(input.pinnedBytes) !== pin) {
++  if (input.pinnedBytes.length === 0) {
+     return refused("pinned_sha_mismatch", mutantRefs.map((ref) => ({ ref, run: null, reason: null })));
+   }
+ 
