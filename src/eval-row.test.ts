@@ -5,7 +5,16 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 import { canonicalJson } from "./canonical-json.js";
-import { computeEvalRowId, TIERS, validateEvalRowFile, type EvalRowReport } from "./eval-row.js";
+import {
+  computeEvalRowId,
+  declaredFields,
+  EVAL_ROW_VERSIONS,
+  evalRowSchemaText,
+  TIERS,
+  validateEvalRowFile,
+  type EvalRowReport,
+  type Field,
+} from "./eval-row.js";
 
 type Row = Record<string, unknown>;
 type Edit = (row: Row) => void;
@@ -587,5 +596,105 @@ describe("contract", () => {
     expect(problemsOf(V1, 0, (row) => { row.cost_usd = "12.12345678"; })).toEqual([]);
     expect(problemsOf(V1, 0, (row) => { row.cost_usd = "12.123456789"; })).toEqual(["1 $.cost_usd R4_bad_format"]);
     expect(problemsOf(V1, 0, (row) => { row.cost_usd = 12; })).toEqual(["1 $.cost_usd R4_wrong_type"]);
+  });
+});
+
+describe("schema agreement", () => {
+  type Node = Record<string, unknown>;
+  const schemaPath = fileURLToPath(new URL("../assets/eval-row.schema.json", import.meta.url));
+  const committed = readFileSync(schemaPath, "utf8");
+  const schema = JSON.parse(committed) as Node;
+
+  function sorted(values: readonly unknown[]): string {
+    return JSON.stringify([...values].sort());
+  }
+
+  function nullableIn(node: Node): boolean {
+    return Array.isArray(node.type) && node.type.includes("null");
+  }
+
+  function compareObject(fields: readonly Field[], node: Node | undefined, path: string, failures: string[]): void {
+    if (node === undefined) {
+      failures.push(`${path} is absent from the schema`);
+      return;
+    }
+    if (node.additionalProperties !== false) failures.push(`${path} does not close additionalProperties`);
+    const names = fields.map((entry) => entry.name);
+    if (sorted(node.required as string[]) !== sorted(names)) failures.push(`${path} required keys differ`);
+    const properties = node.properties as Record<string, Node>;
+    if (sorted(Object.keys(properties)) !== sorted(names)) failures.push(`${path} property names differ`);
+    for (const entry of fields) compareField(entry, properties[entry.name], `${path}.${entry.name}`, failures);
+  }
+
+  function compareField(entry: Field, node: Node | undefined, path: string, failures: string[]): void {
+    if (node === undefined) {
+      failures.push(`${path} is absent from the schema`);
+      return;
+    }
+    if (nullableIn(node) !== entry.nullable) failures.push(`${path} nullability differs`);
+    const kind = entry.kind;
+    if (kind.type === "enum") {
+      const values = (node.enum as unknown[]).filter((value) => value !== null);
+      if (sorted(values) !== sorted(kind.values)) failures.push(`${path} enum set differs`);
+    } else if (kind.type === "object") {
+      compareObject(kind.fields, node, path, failures);
+    } else if (kind.type === "array") {
+      if (node.minItems !== kind.minItems) failures.push(`${path} minItems differs`);
+      if (kind.items.type === "object") compareObject(kind.items.fields, node.items as Node, `${path}[]`, failures);
+    } else if (kind.type === "integer") {
+      if (node.minimum !== kind.minimum) failures.push(`${path} minimum differs`);
+    }
+  }
+
+  function objectLevels(node: unknown, path: string, found: { path: string; closed: boolean }[]): void {
+    if (Array.isArray(node)) {
+      node.forEach((entry, index) => objectLevels(entry, `${path}[${index}]`, found));
+      return;
+    }
+    if (node === null || typeof node !== "object") return;
+    const record = node as Node;
+    const type = record.type;
+    if (type === "object" || (Array.isArray(type) && type.includes("object"))) {
+      found.push({ path, closed: record.additionalProperties === false });
+    }
+    for (const [key, value] of Object.entries(record)) objectLevels(value, `${path}.${key}`, found);
+  }
+
+  it("is exactly what the generator writes from the declaration", () => {
+    expect(committed).toBe(evalRowSchemaText());
+    expect(committed.endsWith("}\n")).toBe(true);
+    expect(committed.endsWith("\n\n")).toBe(false);
+  });
+
+  it.each(EVAL_ROW_VERSIONS)("matches the declaration of /%s: required keys, nullable keys and enum sets", (version) => {
+    const failures: string[] = [];
+    const definitions = schema.$defs as Record<string, Node>;
+    compareObject(declaredFields(version), definitions[`eval_row_${version}`], "$", failures);
+    expect(failures).toEqual([]);
+  });
+
+  it("closes additionalProperties at every object level", () => {
+    const found: { path: string; closed: boolean }[] = [];
+    objectLevels(schema, "$", found);
+    expect(found.length).toBeGreaterThanOrEqual(20);
+    expect(found.filter((level) => !level.closed)).toEqual([]);
+  });
+
+  it("offers exactly the two versions and gives /2 the keys that /1 does not have", () => {
+    const definitions = schema.$defs as Record<string, Node>;
+    expect(schema.oneOf).toEqual([{ $ref: "#/$defs/eval_row_1" }, { $ref: "#/$defs/eval_row_2" }]);
+    expect(Object.keys(definitions)).toEqual(["eval_row_1", "eval_row_2"]);
+    const first = new Set(declaredFields("1").map((entry) => entry.name));
+    const second = declaredFields("2").map((entry) => entry.name);
+    expect(second.filter((name) => !first.has(name)).sort()).toEqual(["label", "not_started"]);
+    expect([...first].filter((name) => !second.includes(name))).toEqual([]);
+  });
+
+  it("lists the same closed sets that the validator enforces", () => {
+    const definitions = schema.$defs as Record<string, { properties: Record<string, { enum: unknown[] }> }>;
+    expect(definitions.eval_row_1?.properties.task_kind?.enum).toEqual(["writer", "judge", "other"]);
+    expect(definitions.eval_row_1?.properties.gate_outcome?.enum).not.toContain("not_started");
+    expect(definitions.eval_row_2?.properties.gate_outcome?.enum).toContain("not_started");
+    expect(sorted(definitions.eval_row_2?.properties.tier?.enum.filter((value) => value !== null) ?? [])).toBe(sorted(TIERS));
   });
 });

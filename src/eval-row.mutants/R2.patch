@@ -1,0 +1,13 @@
+diff --git a/src/eval-row.ts b/src/eval-row.ts
+index 31c67bb..7437c05 100644
+--- a/src/eval-row.ts
++++ b/src/eval-row.ts
+@@ -548,7 +548,7 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
+     const seenRowIds = new Map<string, number>();
+     split.rows.forEach((raw, index) => {
+       const line = index + 1;
+-      const report: Report = (path, code, detail) => problems.push({ line, path, code, detail });
++      const report: Report = (path, code, detail) => { if (code.startsWith("R2_")) return; problems.push({ line, path, code, detail }); };
+       let content = raw;
+       if (content.endsWith("\r")) {
+         report("$", "R9_crlf", "lines end with LF only, not CRLF");

@@ -1,0 +1,13 @@
+diff --git a/src/eval-row.ts b/src/eval-row.ts
+index 31c67bb..4a7f445 100644
+--- a/src/eval-row.ts
++++ b/src/eval-row.ts
+@@ -578,7 +578,7 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
+       }
+       if (canonical !== content) report("$", "R9_not_canonical", "the line is not byte-equal to the canonical JSON (RFC 8785) of what it parses to");
+ 
+-      const version = versionOf(parsed.schema);
++      const version = versionOf(parsed.schema) ?? "1";
+       if (version === undefined) {
+         report("$.schema", "R1_schema_value", Object.hasOwn(parsed, "schema") ? `expected one of ${Object.values(EVAL_ROW_SCHEMA_IDS).join(", ")}, got ${shown(parsed.schema)}` : "required key is absent");
+         return;

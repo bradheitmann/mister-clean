@@ -611,3 +611,52 @@ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, o
     summary: { results: tally.results, not_started: tally.notStarted, by_gate_outcome: byGateOutcome },
   };
 }
+
+type JsonObject = Record<string, unknown>;
+
+function jsonType(base: string, nullable: boolean): string | string[] {
+  return nullable ? [base, "null"] : base;
+}
+
+function schemaFor(kind: Kind, nullable: boolean): JsonObject {
+  switch (kind.type) {
+    case "string": return { type: jsonType("string", nullable) };
+    case "sha256": return { type: jsonType("string", nullable), pattern: SHA256_PATTERN };
+    case "git_commit": return { type: jsonType("string", nullable), pattern: GIT_COMMIT_PATTERN };
+    case "timestamp": return { type: jsonType("string", nullable), pattern: TIMESTAMP_SHAPE_PATTERN };
+    case "decimal": return { type: jsonType("string", nullable), pattern: DECIMAL_PATTERN };
+    case "relative_path":
+      return {
+        type: jsonType("string", nullable),
+        minLength: 1,
+        allOf: RELATIVE_PATH_FORBIDDEN_PATTERNS.map((pattern) => ({ not: { type: "string", pattern } })),
+      };
+    case "boolean": return { type: jsonType("boolean", nullable) };
+    case "true": return { type: jsonType("boolean", nullable), enum: nullable ? [true, null] : [true] };
+    case "integer": return { type: jsonType("integer", nullable), minimum: kind.minimum };
+    case "enum": return { type: jsonType("string", nullable), enum: nullable ? [...kind.values, null] : [...kind.values] };
+    case "object":
+      return {
+        type: jsonType("object", nullable),
+        properties: Object.fromEntries(kind.fields.map((entry) => [entry.name, schemaFor(entry.kind, entry.nullable)])),
+        required: kind.fields.map((entry) => entry.name).sort(),
+        additionalProperties: false,
+      };
+    case "array": return { type: "array", items: schemaFor(kind.items, false), minItems: kind.minItems };
+  }
+}
+
+export function evalRowJsonSchema(): JsonObject {
+  return {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    title: "mister-clean.eval-row",
+    oneOf: EVAL_ROW_VERSIONS.map((version) => ({ $ref: `#/$defs/eval_row_${version}` })),
+    $defs: Object.fromEntries(
+      EVAL_ROW_VERSIONS.map((version) => [`eval_row_${version}`, schemaFor({ type: "object", fields: DECLARATIONS[version] }, false)]),
+    ),
+  };
+}
+
+export function evalRowSchemaText(): string {
+  return `${JSON.stringify(JSON.parse(canonicalJson(evalRowJsonSchema())), null, 2)}\n`;
+}
