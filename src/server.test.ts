@@ -217,6 +217,37 @@ describe("Mister Clean MCP server", () => {
     expect((invalid.content[0] as { text: string }).text).toContain("Valid: no");
   });
 
+  it("validate eval rows returns the same report as the library for a valid /3 file", async () => {
+    const jsonl = readFileSync(join(repositoryRoot, "src", "eval-row.fixtures", "valid-3.jsonl"), "utf8");
+    const sidecar = readFileSync(join(repositoryRoot, "src", "eval-row.fixtures", "valid-3.sha256"), "utf8");
+    const result = await client.callTool({
+      name: "mister_clean_validate_eval_rows",
+      arguments: { jsonl, sidecar, response_format: "json" },
+    });
+    expect(result.isError).not.toBe(true);
+    const expected = validateEvalRowFile(new TextEncoder().encode(jsonl), sidecar);
+    expect(expected).toMatchObject({ valid: true, closed: "sidecar_match", lines: 5, versions: { "1": 0, "2": 0, "3": 5 } });
+    expect(result.structuredContent).toEqual(expected);
+    expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual(expected);
+  });
+
+  it("validate eval rows refuses an accepted /3 row with a nonzero exit code and says so in Markdown", async () => {
+    const jsonl = readFileSync(join(repositoryRoot, "src", "eval-row.fixtures", "valid-3.jsonl"), "utf8").replace('"execution":{"exit_code":0}', '"execution":{"exit_code":1}');
+    const result = await client.callTool({
+      name: "mister_clean_validate_eval_rows",
+      arguments: { jsonl, sidecar: null, response_format: "markdown" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toEqual(validateEvalRowFile(new TextEncoder().encode(jsonl), null));
+    expect(result.structuredContent).toMatchObject({
+      valid: false,
+      problems: [{ line: 1, path: "$.execution.exit_code", code: "R11_nonzero_exit_accepted" }, { line: null, code: "R10_sidecar_missing" }],
+    });
+    const text = (result.content[0] as { text: string }).text;
+    expect(text).toContain("/3: 5");
+    expect(text).toContain("R11_nonzero_exit_accepted");
+  });
+
   it("validate eval rows is registered read-only with a bounded input", async () => {
     const tools = await client.listTools();
     const tool = tools.tools.find((entry) => entry.name === "mister_clean_validate_eval_rows");

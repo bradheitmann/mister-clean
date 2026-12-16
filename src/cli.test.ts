@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -490,6 +491,50 @@ describe("validate eval-rows", () => {
       expect(output.stdout[0]).toContain("PASS kind=eval-rows");
       expect(output.stdout[0]).toContain("closed=sidecar_match");
     }
+  });
+
+  it("exits 0 for the valid /3 file and counts its rows apart from /1 and /2", async () => {
+    const output = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("valid-3.jsonl")], output.io)).toBe(0);
+    expect(output.stderr).toEqual([]);
+    expect(output.stdout).toHaveLength(1);
+    expect(output.stdout[0]).toContain("PASS kind=eval-rows");
+    expect(output.stdout[0]).toContain("closed=sidecar_match");
+    expect(output.stdout[0]).toContain("lines=5 results=4 not_started=1");
+
+    const reported = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("valid-3.jsonl"), "--json"], reported.io)).toBe(0);
+    expect(JSON.parse(reported.stdout.join("\n"))).toMatchObject({ valid: true, versions: { "1": 0, "2": 0, "3": 5 }, problems: [] });
+  });
+
+  it("exits 1 for a /3 file whose only problem is an accepted row with exit code 1 and prints R11_nonzero_exit_accepted", async () => {
+    const root = fixture("eval-rows-nonzero-exit");
+    const text = readFileSync(fixtureFile("valid-3.jsonl"), "utf8");
+    const changed = text.replace('"execution":{"exit_code":0}', '"execution":{"exit_code":1}');
+    expect(changed).not.toBe(text);
+    writeFileSync(join(root, "rows.jsonl"), changed);
+    writeFileSync(join(root, "rows.sha256"), `${createHash("sha256").update(changed).digest("hex")}  rows.jsonl\n`);
+    const output = capture();
+    expect(await runCli(["validate", "eval-rows", join(root, "rows.jsonl")], output.io)).toBe(1);
+    expect(output.stdout).toEqual([]);
+    expect(output.stderr).toEqual([
+      "ERROR: line 1 $.execution.exit_code R11_nonzero_exit_accepted: a run that exited 1 is never accepted",
+      "FAIL errors=1",
+    ]);
+  });
+
+  it("exits 1 and prints R11_exhausted_accepted for an accepted /2 row whose run hit a limit", async () => {
+    const root = fixture("eval-rows-exhausted");
+    const text = readFileSync(fixtureFile("valid-2.jsonl"), "utf8");
+    const changed = text.replace('"exhaustion":{"detail":null,"exhausted":false,"kind":"none"}', '"exhaustion":{"detail":null,"exhausted":true,"kind":"time"}');
+    expect(changed).not.toBe(text);
+    writeFileSync(join(root, "rows.jsonl"), changed);
+    writeFileSync(join(root, "rows.sha256"), `${createHash("sha256").update(changed).digest("hex")}  rows.jsonl\n`);
+    const output = capture();
+    expect(await runCli(["validate", "eval-rows", join(root, "rows.jsonl")], output.io)).toBe(1);
+    expect(output.stderr).toHaveLength(2);
+    expect(output.stderr[0]).toContain("line 1 $.gate_outcome R11_exhausted_accepted");
+    expect(output.stderr[1]).toBe("FAIL errors=1");
   });
 
   it("exits 1 for a file with a problem and prints the problem's code and line", async () => {
