@@ -1,0 +1,21 @@
+{
+  "schema": "demo.export/1",
+  "export_version": "2",
+  "records": [
+    {
+      "id": "alpha",
+      "level": "low",
+      "note": "first"
+    },
+    {
+      "id": "beta",
+      "tier": "high",
+      "note": "second"
+    },
+    {
+      "id": "gamma",
+      "level": "low",
+      "note": "third"
+    }
+  ]
+}
