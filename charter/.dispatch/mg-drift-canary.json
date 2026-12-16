@@ -1,0 +1,7 @@
+{
+  "base_commit": "f2b1a048059a581a8a5101d0fba8fa27b336dbd4",
+  "brief_sha256": null,
+  "done_sha256": "4fcb2666f08bf81617245fdd2148d7a68e09a76301aebb7dc5014ebb1549f35b",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-drift-canary"
+}
