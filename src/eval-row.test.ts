@@ -89,8 +89,36 @@ function fixtureReport(name: string): EvalRowReport {
 
 const V1 = "valid-1.jsonl";
 const V2 = "valid-2.jsonl";
+const V3 = "valid-3.jsonl";
 
 describe("valid fixtures", () => {
+  it("accepts the /3 fixture with its sidecar and tallies it apart from /1 and /2", () => {
+    const report = fixtureReport(V3);
+    expect(report.problems).toEqual([]);
+    expect(report).toMatchObject({
+      valid: true,
+      closed: "sidecar_match",
+      lines: 5,
+      versions: { "1": 0, "2": 0, "3": 5 },
+      summary: { results: 4, not_started: 1, by_gate_outcome: { accepted: 1, error: 1, rejected: 2 } },
+    });
+  });
+
+  it("covers the /3 cases the contract names", () => {
+    const rows = fixtureRows(V3);
+    const execution = (row: Row): Row => child(row, "execution");
+    expect(rows.some((row) => row.gate_outcome === "accepted" && execution(row).exit_code === 0)).toBe(true);
+    expect(
+      rows.some((row) => {
+        const artifact = row.artifact as Row | null;
+        return row.gate_outcome === "rejected" && execution(row).exit_code === 1 && artifact !== null && artifact.checks_passed === artifact.checks_total;
+      }),
+    ).toBe(true);
+    expect(rows.some((row) => row.gate_outcome === "rejected" && execution(row).exit_code === 124 && child(row, "exhaustion").kind === "time" && child(row, "exhaustion").exhausted === true)).toBe(true);
+    expect(rows.some((row) => row.gate_outcome === "not_started" && execution(row).exit_code === null && row.artifact === null)).toBe(true);
+    expect(rows.some((row) => row.tokens_source === "route_usage" && child(row, "tokens").output === 0)).toBe(true);
+  });
+
   it("accepts the /1 fixture with its sidecar", () => {
     const report = fixtureReport(V1);
     expect(report.problems).toEqual([]);
@@ -132,7 +160,7 @@ describe("valid fixtures", () => {
 
 describe("R1 schema", () => {
   it.each([
-    ["an unknown version", (row: Row) => { row.schema = "mister-clean.eval-row/3"; }],
+    ["an unknown version", (row: Row) => { row.schema = "mister-clean.eval-row/4"; }],
     ["a missing schema key", (row: Row) => { delete row.schema; }],
     ["a non-string schema", (row: Row) => { row.schema = 1; }],
     ["the /2 id on a differently spelled prefix", (row: Row) => { row.schema = "mister-clean.eval-row/2 "; }],
@@ -140,9 +168,10 @@ describe("R1 schema", () => {
     expect(problemsOf(V1, 1, edit)).toEqual(["2 $.schema R1_schema_value"]);
   });
 
-  it("accepts both exact ids", () => {
-    expect(fixtureReport(V1).versions).toEqual({ "1": 3, "2": 0 });
-    expect(fixtureReport(V2).versions).toEqual({ "1": 0, "2": 4 });
+  it("accepts every exact id", () => {
+    expect(fixtureReport(V1).versions).toEqual({ "1": 3, "2": 0, "3": 0 });
+    expect(fixtureReport(V2).versions).toEqual({ "1": 0, "2": 4, "3": 0 });
+    expect(fixtureReport(V3).versions).toEqual({ "1": 0, "2": 0, "3": 5 });
   });
 });
 
@@ -567,6 +596,184 @@ describe("R10 sidecar", () => {
   });
 });
 
+describe("eval-row/3 shape", () => {
+  it("refuses a /3 row without execution or artifact, and a /2 row that carries them", () => {
+    expect(problemsOf(V3, 0, (row) => { delete row.execution; })).toEqual(["1 $.execution R3_missing_key"]);
+    expect(problemsOf(V3, 0, (row) => { delete row.artifact; })).toEqual(["1 $.artifact R3_missing_key"]);
+    expect(problemsOf(V2, 0, (row) => { row.execution = { exit_code: 0 }; })).toEqual(["1 $.execution R2_unknown_key"]);
+    expect(problemsOf(V2, 0, (row) => { row.artifact = null; })).toEqual(["1 $.artifact R2_unknown_key"]);
+  });
+
+  it("refuses an execution that is null, lacks exit_code or carries another key", () => {
+    expect(problemsOf(V3, 0, (row) => { row.execution = null; })).toEqual(["1 $.execution R4_wrong_type"]);
+    expect(problemsOf(V3, 0, (row) => { row.execution = {}; })).toEqual(["1 $.execution.exit_code R3_missing_key"]);
+    expect(problemsOf(V3, 0, (row) => { child(row, "execution").signal = 9; })).toEqual(["1 $.execution.signal R2_unknown_key"]);
+  });
+
+  it("holds exit_code to an integer that may be negative or null", () => {
+    expect(problemsOf(V3, 1, (row) => { child(row, "execution").exit_code = -9; })).toEqual([]);
+    expect(problemsOf(V3, 1, (row) => { child(row, "execution").exit_code = 137; })).toEqual([]);
+    expect(problemsOf(V3, 1, (row) => { child(row, "execution").exit_code = null; })).toEqual([]);
+    expect(problemsOf(V3, 1, (row) => { child(row, "execution").exit_code = 1.5; })).toEqual(["2 $.execution.exit_code R4_wrong_type"]);
+    expect(problemsOf(V3, 1, (row) => { child(row, "execution").exit_code = "1"; })).toEqual(["2 $.execution.exit_code R4_wrong_type"]);
+  });
+
+  it("holds artifact to null or an object of two counts", () => {
+    expect(problemsOf(V3, 1, (row) => { row.artifact = null; })).toEqual([]);
+    expect(problemsOf(V3, 1, (row) => { row.artifact = { checks_passed: 0, checks_total: 0 }; })).toEqual([]);
+    expect(problemsOf(V3, 1, (row) => { row.artifact = {}; })).toEqual(["2 $.artifact.checks_passed R3_missing_key", "2 $.artifact.checks_total R3_missing_key"]);
+    expect(problemsOf(V3, 1, (row) => { child(row, "artifact").extra = 1; })).toEqual(["2 $.artifact.extra R2_unknown_key"]);
+    expect(problemsOf(V3, 1, (row) => { child(row, "artifact").checks_passed = -1; })).toEqual(["2 $.artifact.checks_passed R4_out_of_range"]);
+    expect(problemsOf(V3, 1, (row) => { child(row, "artifact").checks_total = 12.5; })).toEqual(["2 $.artifact.checks_total R4_wrong_type"]);
+    expect(problemsOf(V3, 1, (row) => { row.artifact = []; })).toEqual(["2 $.artifact R4_wrong_type"]);
+  });
+
+  it("applies the /2 not_started and label rules to /3", () => {
+    expect(problemsOf(V3, 3, (row) => { row.not_started = null; })).toEqual(["4 $.not_started R8_not_started_dependency"]);
+    expect(problemsOf(V3, 0, (row) => { row.not_started = { kind: "other", detail: "x", operation_record: null }; })).toEqual(["1 $.not_started R8_not_started_dependency"]);
+    expect(problemsOf(V3, 3, (row) => { row.selection = "cheapest_accepted"; })).toEqual(["4 $.selection R8_not_started_selection"]);
+    expect(problemsOf(V3, 3, (row) => { row.finding_classes = [{ class: "not_run:citation_gate", count: 1, blocking: false }]; })).toEqual(["4 $.finding_classes R8_not_started_findings"]);
+    expect(problemsOf(V3, 0, (row) => { row.label = "isolated phase, stand-in inputs"; })).toEqual(["1 $.label R8_label_accepted"]);
+    expect(problemsOf(V3, 1, (row) => { row.label = "isolated phase, stand-in inputs"; })).toEqual([]);
+  });
+
+  it("recomputes every /3 fixture row's id from a canonical string written by hand", () => {
+    for (const row of fixtureRows(V3)) {
+      expect(row.row_id).toBe(sha256(handWrittenIdentity(row)));
+      expect(computeEvalRowId(row)).toBe(row.row_id);
+    }
+  });
+});
+
+describe("R11 a run that did not finish cleanly is never accepted", () => {
+  it.each([
+    ["/1", V1, 0],
+    ["/2", V2, 0],
+    ["/3", V3, 0],
+  ])("R11a refuses an accepted %s row whose run is exhausted", (_label, name, index) => {
+    expect(
+      problemsOf(name, index, (row) => {
+        child(row, "exhaustion").exhausted = true;
+        child(row, "exhaustion").kind = "time";
+      }),
+    ).toEqual([`${index + 1} $.gate_outcome R11_exhausted_accepted`]);
+  });
+
+  it("R11a lets an exhausted row stand when it is not accepted, and an accepted row stand when it is not exhausted", () => {
+    expect(problemsOf(V1, 1, (row) => { child(row, "exhaustion").exhausted = true; child(row, "exhaustion").kind = "context"; })).toEqual([]);
+    expect(problemsOf(V2, 3, (row) => { child(row, "exhaustion").kind = "other"; })).toEqual([]);
+    expect(problemsOf(V3, 2, (row) => { child(row, "exhaustion").kind = "output_tokens"; })).toEqual([]);
+    expect(problemsOf(V1, 0, (row) => { child(row, "exhaustion").kind = "time"; })).toEqual([]);
+  });
+
+  it("R11a points at gate_outcome even when the exhaustion detail is set", () => {
+    const report = checkRows(
+      fixtureRows(V1).map((row, index) => {
+        if (index === 0) {
+          row.exhaustion = { detail: "limit", exhausted: true, kind: "rate_limit" };
+        }
+        return row;
+      }),
+    );
+    expect(report.problems.map((problem) => `${problem.line} ${problem.path} ${problem.code}`)).toEqual(["1 $.gate_outcome R11_exhausted_accepted"]);
+    expect(report.problems[0]?.detail).toContain("exhausted");
+  });
+
+  it.each([1, 2, 124, 137, -9])("R11b refuses an accepted /3 row whose exit code is %i", (code) => {
+    expect(problemsOf(V3, 0, (row) => { child(row, "execution").exit_code = code; })).toEqual(["1 $.execution.exit_code R11_nonzero_exit_accepted"]);
+  });
+
+  it("R11b lets a nonzero exit stand on a row that is not accepted", () => {
+    expect(problemsOf(V3, 1, (row) => { child(row, "execution").exit_code = 2; })).toEqual([]);
+    expect(problemsOf(V3, 4, (row) => { child(row, "execution").exit_code = 1; })).toEqual([]);
+  });
+
+  it("R11c refuses an accepted /3 row whose exit code was not captured", () => {
+    expect(problemsOf(V3, 0, (row) => { child(row, "execution").exit_code = null; })).toEqual(["1 $.execution.exit_code R11_accepted_without_clean_exit"]);
+  });
+
+  it("R11c lets a row that is not accepted carry a null exit code", () => {
+    expect(problemsOf(V3, 4, (row) => { child(row, "execution").exit_code = null; })).toEqual([]);
+    expect(problemsOf(V3, 1, (row) => { child(row, "execution").exit_code = null; })).toEqual([]);
+  });
+
+  it("R11b and R11c do not apply to /1 and /2, which carry no exit code", () => {
+    expect(fixtureReport(V1).problems).toEqual([]);
+    expect(fixtureReport(V2).problems).toEqual([]);
+  });
+});
+
+describe("R12 execution status and artifact", () => {
+  it("R12a refuses more checks passed than checks in total", () => {
+    expect(problemsOf(V3, 0, (row) => { row.artifact = { checks_passed: 13, checks_total: 12 }; })).toEqual(["1 $.artifact.checks_passed R12_artifact_counts"]);
+    expect(problemsOf(V3, 1, (row) => { row.artifact = { checks_passed: 1, checks_total: 0 }; })).toEqual(["2 $.artifact.checks_passed R12_artifact_counts"]);
+  });
+
+  it("R12a lets passed equal or fall short of total, and leaves a count that is not well formed to R4", () => {
+    expect(problemsOf(V3, 0, (row) => { row.artifact = { checks_passed: 12, checks_total: 12 }; })).toEqual([]);
+    expect(problemsOf(V3, 0, (row) => { row.artifact = { checks_passed: 0, checks_total: 12 }; })).toEqual([]);
+    expect(problemsOf(V3, 0, (row) => { row.artifact = { checks_passed: 0, checks_total: 0 }; })).toEqual([]);
+    expect(problemsOf(V3, 0, (row) => { row.artifact = { checks_passed: 0, checks_total: -1 }; })).toEqual(["1 $.artifact.checks_total R4_out_of_range"]);
+  });
+
+  it("R12b refuses a not_started row that carries an exit code", () => {
+    expect(problemsOf(V3, 3, (row) => { child(row, "execution").exit_code = 0; })).toEqual(["4 $.execution R12_not_started_execution"]);
+    expect(problemsOf(V3, 3, (row) => { child(row, "execution").exit_code = 1; })).toEqual(["4 $.execution R12_not_started_execution"]);
+  });
+
+  it("R12b refuses a not_started row that carries an artifact", () => {
+    expect(problemsOf(V3, 3, (row) => { row.artifact = { checks_passed: 1, checks_total: 1 }; })).toEqual(["4 $.artifact R12_not_started_execution"]);
+  });
+
+  it("R12b reports each wrong half of a not_started row once", () => {
+    expect(
+      problemsOf(V3, 3, (row) => {
+        child(row, "execution").exit_code = 0;
+        row.artifact = { checks_passed: 1, checks_total: 1 };
+      }),
+    ).toEqual(["4 $.execution R12_not_started_execution", "4 $.artifact R12_not_started_execution"]);
+  });
+
+  it("R12b does not touch a row that started", () => {
+    expect(problemsOf(V3, 4, (row) => { child(row, "execution").exit_code = null; row.artifact = null; })).toEqual([]);
+    expect(problemsOf(V3, 1, (row) => { child(row, "execution").exit_code = 1; row.artifact = { checks_passed: 3, checks_total: 3 }; })).toEqual([]);
+  });
+});
+
+describe("R13 measured output tokens", () => {
+  it.each(["route_usage", "harness_log"])("refuses a null tokens.output when tokens_source is %s", (source) => {
+    expect(
+      problemsOf(V3, 0, (row) => {
+        row.tokens_source = source;
+        child(row, "tokens").output = null;
+      }),
+    ).toEqual(["1 $.tokens.output R13_measured_output_tokens_null"]);
+  });
+
+  it("accepts a measured output of 0", () => {
+    expect(problemsOf(V3, 0, (row) => { child(row, "tokens").output = 0; })).toEqual([]);
+    expect(fixtureReport(V3).problems).toEqual([]);
+  });
+
+  it("does not apply when tokens_source is none", () => {
+    expect(problemsOf(V3, 0, (row) => { row.tokens_source = "none"; child(row, "tokens").output = null; })).toEqual([]);
+  });
+
+  it("does not apply to a not_started row", () => {
+    expect(problemsOf(V3, 3, (row) => { row.tokens_source = "route_usage"; child(row, "tokens").output = null; })).toEqual([]);
+    expect(problemsOf(V3, 3, (row) => { row.tokens_source = "harness_log"; child(row, "tokens").output = null; })).toEqual([]);
+  });
+
+  it("does not apply to /1 and /2 rows", () => {
+    expect(problemsOf(V1, 0, (row) => { child(row, "tokens").output = null; })).toEqual([]);
+    expect(problemsOf(V2, 0, (row) => { child(row, "tokens").output = null; })).toEqual([]);
+  });
+
+  it("leaves the other token counts free to be null", () => {
+    expect(problemsOf(V3, 0, (row) => { const tokens = child(row, "tokens"); tokens.input = null; tokens.reasoning = null; tokens.cached_input = null; })).toEqual([]);
+  });
+});
+
 describe("row id oracle", () => {
   it("recomputes every fixture row's id from a canonical string written by hand", () => {
     const rows = [...fixtureRows(V1), ...fixtureRows(V2)];
@@ -708,14 +915,33 @@ describe("schema agreement", () => {
     expect(found.filter((level) => !level.closed)).toEqual([]);
   });
 
-  it("offers exactly the two versions and gives /2 the keys that /1 does not have", () => {
+  it("offers exactly the three versions, gives /2 the keys that /1 does not have and /3 the keys that /2 does not have", () => {
     const definitions = schema.$defs as Record<string, Node>;
-    expect(schema.oneOf).toEqual([{ $ref: "#/$defs/eval_row_1" }, { $ref: "#/$defs/eval_row_2" }]);
-    expect(Object.keys(definitions)).toEqual(["eval_row_1", "eval_row_2"]);
+    expect(schema.oneOf).toEqual([{ $ref: "#/$defs/eval_row_1" }, { $ref: "#/$defs/eval_row_2" }, { $ref: "#/$defs/eval_row_3" }]);
+    expect(Object.keys(definitions)).toEqual(["eval_row_1", "eval_row_2", "eval_row_3"]);
     const first = new Set(declaredFields("1").map((entry) => entry.name));
     const second = declaredFields("2").map((entry) => entry.name);
+    const third = declaredFields("3").map((entry) => entry.name);
     expect(second.filter((name) => !first.has(name)).sort()).toEqual(["label", "not_started"]);
     expect([...first].filter((name) => !second.includes(name))).toEqual([]);
+    expect(third.filter((name) => !second.includes(name)).sort()).toEqual(["artifact", "execution"]);
+    expect(second.filter((name) => !third.includes(name))).toEqual([]);
+  });
+
+  it("closes the /3 execution and artifact objects and types their counts", () => {
+    const definition = (schema.$defs as Record<string, Node>).eval_row_3 as Node;
+    const properties = definition.properties as Record<string, Node>;
+    const execution = properties.execution as Node;
+    const artifact = properties.artifact as Node;
+    expect(execution.type).toBe("object");
+    expect(execution.additionalProperties).toBe(false);
+    expect(execution.required).toEqual(["exit_code"]);
+    expect((execution.properties as Record<string, Node>).exit_code).toEqual({ type: ["integer", "null"] });
+    expect(artifact.type).toEqual(["object", "null"]);
+    expect(artifact.additionalProperties).toBe(false);
+    expect(artifact.required).toEqual(["checks_passed", "checks_total"]);
+    expect((artifact.properties as Record<string, Node>).checks_passed).toEqual({ type: "integer", minimum: 0 });
+    expect((artifact.properties as Record<string, Node>).checks_total).toEqual({ type: "integer", minimum: 0 });
   });
 
   it("lists the same closed sets that the validator enforces", () => {
@@ -723,6 +949,8 @@ describe("schema agreement", () => {
     expect(definitions.eval_row_1?.properties.task_kind?.enum).toEqual(["writer", "judge", "other"]);
     expect(definitions.eval_row_1?.properties.gate_outcome?.enum).not.toContain("not_started");
     expect(definitions.eval_row_2?.properties.gate_outcome?.enum).toContain("not_started");
+    expect(definitions.eval_row_3?.properties.gate_outcome?.enum).toEqual(definitions.eval_row_2?.properties.gate_outcome?.enum);
+    expect(definitions.eval_row_3?.properties.schema?.enum).toEqual(["mister-clean.eval-row/3"]);
     expect(sorted(definitions.eval_row_2?.properties.tier?.enum.filter((value) => value !== null) ?? [])).toBe(sorted(TIERS));
   });
 });
