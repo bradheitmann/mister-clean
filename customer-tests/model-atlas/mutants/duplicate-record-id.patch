@@ -1,8 +1,8 @@
 --- a/export.json
 +++ b/export.json
-@@ -977,7 +977,7 @@
+@@ -3287,7 +3287,7 @@
        },
-       "freshness": "current",
+       "freshness": "stale",
        "freshness_days": 7,
 -      "id": "provider.nvidia",
 +      "id": "provider.deepseek",
