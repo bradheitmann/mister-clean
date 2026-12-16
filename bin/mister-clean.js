@@ -4447,7 +4447,7 @@ var require_resolve_block_scalar = __commonJS({
       if (!header)
         return { value: "", type: null, comment: "", range: [start, start, start] };
       const type = header.mode === ">" ? Scalar.Scalar.BLOCK_FOLDED : Scalar.Scalar.BLOCK_LITERAL;
-      const lines2 = scalar3.source ? splitLines2(scalar3.source) : [];
+      const lines2 = scalar3.source ? splitLines3(scalar3.source) : [];
       let chompStart = lines2.length;
       for (let i = lines2.length - 1; i >= 0; --i) {
         const content = lines2[i][1];
@@ -4605,7 +4605,7 @@ var require_resolve_block_scalar = __commonJS({
       }
       return { mode, indent, chomp, comment, length };
     }
-    function splitLines2(source) {
+    function splitLines3(source) {
       const split = source.split(/\n( *)/);
       const first = split[0];
       const m = first.match(/^( *)/);
@@ -5570,8 +5570,8 @@ var require_cst_visit = __commonJS({
     visit.REMOVE = REMOVE;
     visit.itemAtPath = (cst, path) => {
       let item = cst;
-      for (const [field2, index] of path) {
-        const tok = item?.[field2];
+      for (const [field3, index] of path) {
+        const tok = item?.[field3];
         if (tok && "items" in tok) {
           item = tok.items[index];
         } else
@@ -5581,8 +5581,8 @@ var require_cst_visit = __commonJS({
     };
     visit.parentCollection = (cst, path) => {
       const parent = visit.itemAtPath(cst, path.slice(0, -1));
-      const field2 = path[path.length - 1][0];
-      const coll = parent?.[field2];
+      const field3 = path[path.length - 1][0];
+      const coll = parent?.[field3];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
@@ -5591,11 +5591,11 @@ var require_cst_visit = __commonJS({
       let ctrl = visitor(item, path);
       if (typeof ctrl === "symbol")
         return ctrl;
-      for (const field2 of ["key", "value"]) {
-        const token = item[field2];
+      for (const field3 of ["key", "value"]) {
+        const token = item[field3];
         if (token && "items" in token) {
           for (let i = 0; i < token.items.length; ++i) {
-            const ci = _visit(Object.freeze(path.concat([[field2, i]])), token.items[i], visitor);
+            const ci = _visit(Object.freeze(path.concat([[field3, i]])), token.items[i], visitor);
             if (typeof ci === "number")
               i = ci - 1;
             else if (ci === BREAK)
@@ -5605,7 +5605,7 @@ var require_cst_visit = __commonJS({
               i -= 1;
             }
           }
-          if (typeof ctrl === "function" && field2 === "key")
+          if (typeof ctrl === "function" && field3 === "key")
             ctrl = ctrl(item, path);
         }
       }
@@ -7362,7 +7362,7 @@ var require_dist = __commonJS({
 
 // src/cli.ts
 import { existsSync as existsSync18, readFileSync as readFileSync22, realpathSync as realpathSync12, statSync as statSync8, writeFileSync as writeFileSync10 } from "fs";
-import { dirname as dirname20, isAbsolute as isAbsolute24, join as join23, relative as relative20, resolve as resolve29, sep as sep20 } from "path";
+import { basename as basename15, dirname as dirname20, extname as extname6, isAbsolute as isAbsolute24, join as join23, relative as relative20, resolve as resolve29, sep as sep20 } from "path";
 import { fileURLToPath as fileURLToPath3, pathToFileURL } from "url";
 
 // src/attestation.ts
@@ -8705,25 +8705,25 @@ function validateRegressionControl(value, path, errors, clean, allowPlaceholders
     "evidence_ref"
   ] : ["policy", "baseline_object", "closing_object", ...REGRESSION_COUNT_FIELDS, "evidence_ref"], path, errors);
   if (control.policy !== REGRESSION_POLICY) errors.push(`${path}.policy: expected ${REGRESSION_POLICY}`);
-  for (const field2 of ["baseline_object", "closing_object"]) {
-    if (!nonempty(control[field2])) errors.push(`${path}.${field2}: required`);
+  for (const field3 of ["baseline_object", "closing_object"]) {
+    if (!nonempty(control[field3])) errors.push(`${path}.${field3}: required`);
   }
   if (modern) {
-    for (const field2 of ["baseline_repository_object", "closing_repository_object"]) {
-      if (!object(control[field2])) errors.push(`${path}.${field2}: required repository-object binding`);
+    for (const field3 of ["baseline_repository_object", "closing_repository_object"]) {
+      if (!object(control[field3])) errors.push(`${path}.${field3}: required repository-object binding`);
     }
   }
   if (modern) {
-    for (const field2 of REGRESSION_COUNT_FIELDS) {
-      if (field2 in control) errors.push(`${path}.${field2}: schema 1.5 forbids legacy numeric regression fields`);
+    for (const field3 of REGRESSION_COUNT_FIELDS) {
+      if (field3 in control) errors.push(`${path}.${field3}: schema 1.5 forbids legacy numeric regression fields`);
     }
   } else {
-    for (const field2 of REGRESSION_COUNT_FIELDS) {
-      if (!Number.isInteger(control[field2]) || Number(control[field2]) < 0) {
-        errors.push(`${path}.${field2}: required nonnegative integer`);
+    for (const field3 of REGRESSION_COUNT_FIELDS) {
+      if (!Number.isInteger(control[field3]) || Number(control[field3]) < 0) {
+        errors.push(`${path}.${field3}: required nonnegative integer`);
       }
     }
-    const countsValid = REGRESSION_COUNT_FIELDS.every((field2) => Number.isInteger(control[field2]) && Number(control[field2]) >= 0);
+    const countsValid = REGRESSION_COUNT_FIELDS.every((field3) => Number.isInteger(control[field3]) && Number(control[field3]) >= 0);
     if (countsValid) {
       const baseline = Number(control.baseline_findings);
       const expectedBaseline = Number(control.baseline_paid) + Number(control.baseline_open);
@@ -8755,7 +8755,7 @@ function validateEstablishedClaim(name, evidence, errors) {
     independently_qa_accepted: ["kind", "verdict_ref", "reviewer", "implementer", "conclusion"]
   };
   const fields = required[name] ?? [];
-  if (!objects.some((item) => fields.every((field2) => nonempty(item[field2])))) {
+  if (!objects.some((item) => fields.every((field3) => nonempty(item[field3])))) {
     errors.push(`$.claims.${name}: evidence must include one object with ${[...fields].sort().join(", ")}`);
   }
   if (name === "ci_green_on_push" && !objects.some((item) => item.conclusion === "success")) errors.push("$.claims.ci_green_on_push: established requires conclusion=success");
@@ -8784,8 +8784,8 @@ function validateReport(data, allowPlaceholders = false, bundleContext = false) 
   const target = object(report.target_binding);
   requireKeys(report.target_binding, ["target_ref", "target_commit", "candidate_commit", "merge_base", "target_commits_missing", "candidate_commits_ahead", "target_incorporated", "measured_at", "evidence"], "$.target_binding", errors);
   if (target) {
-    for (const field2 of ["target_ref", "measured_at"]) if (!nonempty(target[field2])) errors.push(`$.target_binding.${field2}: required`);
-    for (const field2 of ["target_commits_missing", "candidate_commits_ahead"]) if (typeof target[field2] !== "number" || !Number.isInteger(target[field2]) || target[field2] < 0) errors.push(`$.target_binding.${field2}: required nonnegative integer`);
+    for (const field3 of ["target_ref", "measured_at"]) if (!nonempty(target[field3])) errors.push(`$.target_binding.${field3}: required`);
+    for (const field3 of ["target_commits_missing", "candidate_commits_ahead"]) if (typeof target[field3] !== "number" || !Number.isInteger(target[field3]) || target[field3] < 0) errors.push(`$.target_binding.${field3}: required nonnegative integer`);
     if (typeof target.target_incorporated !== "boolean") errors.push("$.target_binding.target_incorporated: required boolean");
     if (!Array.isArray(target.evidence) || target.evidence.length === 0) errors.push("$.target_binding.evidence: required nonempty array");
   }
@@ -8839,13 +8839,13 @@ function validateReport(data, allowPlaceholders = false, bundleContext = false) 
     if (debt.state === "blocked") {
       requireKeys(debt, ["blocker", "next_owner", "next_action"], path, errors);
       if (!array(debt.evidence)?.length) errors.push(`${path}.evidence: blocked debt requires evidence`);
-      for (const field2 of ["blocker", "next_owner", "next_action"]) if (!nonempty(debt[field2])) errors.push(`${path}.${field2}: required for blocked debt`);
+      for (const field3 of ["blocker", "next_owner", "next_action"]) if (!nonempty(debt[field3])) errors.push(`${path}.${field3}: required for blocked debt`);
     }
     if (debt.state === "deferred") {
       const ruling = object(debt.ruling);
       requireKeys(ruling, ["actor", "date", "reason", "ref", "next_owner"], `${path}.ruling`, errors);
       if (ruling) {
-        for (const field2 of ["actor", "date", "reason", "ref", "next_owner"]) if (!nonempty(ruling[field2])) errors.push(`${path}.ruling.${field2}: required for deferred debt`);
+        for (const field3 of ["actor", "date", "reason", "ref", "next_owner"]) if (!nonempty(ruling[field3])) errors.push(`${path}.ruling.${field3}: required for deferred debt`);
       }
     }
   }
@@ -9020,7 +9020,7 @@ function validateReport(data, allowPlaceholders = false, bundleContext = false) 
     } else if (assessment2?.recommendation === "proceed") errors2.push("$.handoff_assessment.recommendation: unconditional proceed conflicts with NOT_CLEAN verdict");
     if (!allowPlaceholders2) {
       if (typeof repo2.commit !== "string" || !/^[0-9a-f]{7,40}$/.test(repo2.commit)) errors2.push("$.repo.commit: required 7-40 char hex object id");
-      for (const field2 of ["target_commit", "candidate_commit", "merge_base"]) if (typeof target2?.[field2] !== "string" || !/^[0-9a-f]{7,40}$/.test(target2[field2])) errors2.push(`$.target_binding.${field2}: required 7-40 char hex object id`);
+      for (const field3 of ["target_commit", "candidate_commit", "merge_base"]) if (typeof target2?.[field3] !== "string" || !/^[0-9a-f]{7,40}$/.test(target2[field3])) errors2.push(`$.target_binding.${field3}: required 7-40 char hex object id`);
       if (!recordTimestamp(report2.generated_at)) errors2.push("$.generated_at: required timezone-aware ISO-8601 timestamp");
     }
     const objectCommits = /* @__PURE__ */ new Map();
@@ -9156,8 +9156,8 @@ function validatePushGate(action, lane, coordination, repo, parents, path, error
   else if (coordinationTarget && gate.remote_ref !== coordinationTarget.ref) {
     errors.push(`${path}.push_gate.remote_ref: must equal coordination.target.ref`);
   }
-  for (const field2 of ["candidate_commit", "expected_remote_commit", "observed_remote_commit"]) {
-    if (!commitObject(gate[field2], allowPlaceholders)) errors.push(`${path}.push_gate.${field2}: required 7-40 char hex object id`);
+  for (const field3 of ["candidate_commit", "expected_remote_commit", "observed_remote_commit"]) {
+    if (!commitObject(gate[field3], allowPlaceholders)) errors.push(`${path}.push_gate.${field3}: required 7-40 char hex object id`);
   }
   if (gate.expected_remote_commit !== gate.observed_remote_commit) {
     errors.push(`${path}.push_gate: compare-and-swap precondition failed; observed remote differs from expected remote`);
@@ -9196,8 +9196,8 @@ function validatePushGate(action, lane, coordination, repo, parents, path, error
     else if (validation.known_failing_gates.length > 0) {
       errors.push(`${path}.push_gate.validation.known_failing_gates: push forbidden while any established gate is red, regardless of product/test-infrastructure classification`);
     }
-    for (const field2 of ["evidence_ref", "no_harm_evidence_ref"]) {
-      if (!digestRefOrPlaceholder(validation[field2], allowPlaceholders)) errors.push(`${path}.push_gate.validation.${field2}: required digest-bound evidence`);
+    for (const field3 of ["evidence_ref", "no_harm_evidence_ref"]) {
+      if (!digestRefOrPlaceholder(validation[field3], allowPlaceholders)) errors.push(`${path}.push_gate.validation.${field3}: required digest-bound evidence`);
     }
   }
   requireKeys(gate.prior_remote_ci, ["status", "commit", "evidence_ref"], `${path}.push_gate.prior_remote_ci`, errors);
@@ -9342,8 +9342,8 @@ function validateCoordination(value, path, errors, allowPlaceholders, schemaVers
   const coordination = object(value);
   const laneMap = /* @__PURE__ */ new Map();
   if (!coordination) return laneMap;
-  for (const field2 of ["dispatcher", "integrator"]) {
-    if (!nonempty(coordination[field2])) errors.push(`${path}.${field2}: required`);
+  for (const field3 of ["dispatcher", "integrator"]) {
+    if (!nonempty(coordination[field3])) errors.push(`${path}.${field3}: required`);
   }
   if (coordination.write_policy !== "isolated_worktrees") {
     errors.push(`${path}.write_policy: expected isolated_worktrees`);
@@ -9430,23 +9430,23 @@ function validateCoordination(value, path, errors, allowPlaceholders, schemaVers
     if (!nonempty(lane.id)) errors.push(`${lanePath}.id: required`);
     else if (laneMap.has(id)) errors.push(`${lanePath}.id: duplicate ${JSON.stringify(id)}`);
     else laneMap.set(id, lane);
-    for (const field2 of ["task_id", "owner", "routing_reason"]) {
-      if (!nonempty(lane[field2])) errors.push(`${lanePath}.${field2}: required`);
+    for (const field3 of ["task_id", "owner", "routing_reason"]) {
+      if (!nonempty(lane[field3])) errors.push(`${lanePath}.${field3}: required`);
     }
     if (!LANE_ROLES.has(String(lane.role))) errors.push(`${lanePath}.role: unsupported ${JSON.stringify(lane.role)}`);
     if (!LANE_STATES.has(String(lane.state))) errors.push(`${lanePath}.state: unsupported ${JSON.stringify(lane.state)}`);
     if (!EXECUTION_CLASSES.has(String(lane.execution_class))) errors.push(`${lanePath}.execution_class: unsupported ${JSON.stringify(lane.execution_class)}`);
     if (!EVALUATION_MODES.has(String(lane.evaluation_mode))) errors.push(`${lanePath}.evaluation_mode: unsupported ${JSON.stringify(lane.evaluation_mode)}`);
-    for (const field2 of ["read_paths", "write_paths", "dependencies", "invariants", "acceptance"]) {
-      if (!Array.isArray(lane[field2])) errors.push(`${lanePath}.${field2}: expected array`);
+    for (const field3 of ["read_paths", "write_paths", "dependencies", "invariants", "acceptance"]) {
+      if (!Array.isArray(lane[field3])) errors.push(`${lanePath}.${field3}: expected array`);
     }
     if (schemaVersion !== "1.2" && !Array.isArray(lane.collision_keys)) {
       errors.push(`${lanePath}.collision_keys: expected array`);
     }
     const laneClaims = schemaVersion === "1.2" ? validateLaneCoordinationClaims(lane, lanePath, domains, errors, allowPlaceholders) : [];
     if (["active", "ready", "integrated"].includes(String(lane.state))) {
-      for (const field2 of ["model", "reasoning", "harness"]) {
-        if (!nonempty(lane[field2])) errors.push(`${lanePath}.${field2}: required once a lane starts`);
+      for (const field3 of ["model", "reasoning", "harness"]) {
+        if (!nonempty(lane[field3])) errors.push(`${lanePath}.${field3}: required once a lane starts`);
       }
       if (!array(lane.read_paths)?.length) errors.push(`${lanePath}.read_paths: active lane requires a bounded read set`);
       if (!array(lane.invariants)?.length) errors.push(`${lanePath}.invariants: active lane requires protected invariants`);
@@ -9650,18 +9650,18 @@ function validateCoordinationCas(action, lanes, domains, path, errors, allowPlac
     const expected = expectedClaims.get(pair);
     if (!expected) errors.push(`${entryPath}: does not correspond to a source lane coordination claim`);
     else {
-      for (const field2 of ["access", "operation_class", "expected_version", "expected_state_digest"]) {
-        const claimField = field2;
-        if (entry[field2] !== expected.claim[claimField]) errors.push(`${entryPath}.${field2}: must equal the source lane claim`);
+      for (const field3 of ["access", "operation_class", "expected_version", "expected_state_digest"]) {
+        const claimField = field3;
+        if (entry[field3] !== expected.claim[claimField]) errors.push(`${entryPath}.${field3}: must equal the source lane claim`);
       }
     }
     if (!COORDINATION_ACCESS.has(String(entry.access))) errors.push(`${entryPath}.access: expected read or write`);
     if (!COORDINATION_CAS_RESULTS.has(String(entry.result))) errors.push(`${entryPath}.result: unsupported coordination CAS result`);
-    for (const field2 of ["expected_version", "observed_version", "result_version"]) {
-      if (!Number.isInteger(entry[field2]) || Number(entry[field2]) < 0) errors.push(`${entryPath}.${field2}: required nonnegative integer`);
+    for (const field3 of ["expected_version", "observed_version", "result_version"]) {
+      if (!Number.isInteger(entry[field3]) || Number(entry[field3]) < 0) errors.push(`${entryPath}.${field3}: required nonnegative integer`);
     }
-    for (const field2 of ["expected_state_digest", "observed_state_digest", "result_state_digest"]) {
-      if (!sha2563(entry[field2], allowPlaceholders)) errors.push(`${entryPath}.${field2}: required SHA-256`);
+    for (const field3 of ["expected_state_digest", "observed_state_digest", "result_state_digest"]) {
+      if (!sha2563(entry[field3], allowPlaceholders)) errors.push(`${entryPath}.${field3}: required SHA-256`);
     }
     if (!(allowPlaceholders && findPlaceholders(entry.observed_at).length > 0) && !recordTimestamp(entry.observed_at)) {
       errors.push(`${entryPath}.observed_at: required ISO timestamp`);
@@ -9787,7 +9787,7 @@ function validateGuard(manifest2, actions, lanes, errors, allowPlaceholders, sch
     else if (receiptById.has(id)) errors.push(`${path}.id: duplicate ${JSON.stringify(id)}`);
     else receiptById.set(id, receipt);
     if (!GUARD_ROLES.has(String(receipt.role))) errors.push(`${path}.role: expected dev, qa, mister_clean, or holdout`);
-    for (const field2 of [
+    for (const field3 of [
       "run_id",
       "round_id",
       "pod_id",
@@ -9798,16 +9798,16 @@ function validateGuard(manifest2, actions, lanes, errors, allowPlaceholders, sch
       "harness",
       "session_id"
     ]) {
-      if (!nonempty(receipt[field2])) errors.push(`${path}.${field2}: required`);
+      if (!nonempty(receipt[field3])) errors.push(`${path}.${field3}: required`);
     }
     if (receipt.baseline_commit !== guard.baseline_commit) errors.push(`${path}.baseline_commit: must equal guard baseline_commit`);
     if (receipt.candidate_tree !== guard.candidate_tree) errors.push(`${path}.candidate_tree: receipt is stale or bound to a different tree`);
-    for (const field2 of ["prompt_sha256", "policy_sha256", "criteria_sha256", "checks_sha256"]) {
-      if (!sha2563(receipt[field2], allowPlaceholders)) errors.push(`${path}.${field2}: required SHA-256`);
+    for (const field3 of ["prompt_sha256", "policy_sha256", "criteria_sha256", "checks_sha256"]) {
+      if (!sha2563(receipt[field3], allowPlaceholders)) errors.push(`${path}.${field3}: required SHA-256`);
     }
-    for (const field2 of ["started_at", "finished_at"]) {
-      if (!(allowPlaceholders && findPlaceholders(receipt[field2]).length > 0) && !recordTimestamp(receipt[field2])) {
-        errors.push(`${path}.${field2}: required timezone-aware ISO timestamp`);
+    for (const field3 of ["started_at", "finished_at"]) {
+      if (!(allowPlaceholders && findPlaceholders(receipt[field3]).length > 0) && !recordTimestamp(receipt[field3])) {
+        errors.push(`${path}.${field3}: required timezone-aware ISO timestamp`);
       }
     }
     if (recordTimestamp(receipt.started_at) && recordTimestamp(receipt.finished_at) && Date.parse(String(receipt.started_at)) > Date.parse(String(receipt.finished_at))) {
@@ -9816,12 +9816,12 @@ function validateGuard(manifest2, actions, lanes, errors, allowPlaceholders, sch
     if (!GUARD_CONCLUSIONS.has(String(receipt.conclusion))) {
       errors.push(`${path}.conclusion: expected pass, fail, conditional, or not_run`);
     }
-    for (const field2 of ["findings_total", "findings_paid", "unresolved"]) {
-      if (!Number.isInteger(receipt[field2]) || Number(receipt[field2]) < 0) {
-        errors.push(`${path}.${field2}: required nonnegative integer`);
+    for (const field3 of ["findings_total", "findings_paid", "unresolved"]) {
+      if (!Number.isInteger(receipt[field3]) || Number(receipt[field3]) < 0) {
+        errors.push(`${path}.${field3}: required nonnegative integer`);
       }
     }
-    if (["findings_total", "findings_paid", "unresolved"].every((field2) => Number.isInteger(receipt[field2]))) {
+    if (["findings_total", "findings_paid", "unresolved"].every((field3) => Number.isInteger(receipt[field3]))) {
       if (Number(receipt.findings_total) !== Number(receipt.findings_paid) + Number(receipt.unresolved)) {
         errors.push(`${path}: findings_total must equal findings_paid plus unresolved`);
       }
@@ -9854,8 +9854,8 @@ function validateGuard(manifest2, actions, lanes, errors, allowPlaceholders, sch
         "accepted_release_ref"
       ], `${path}.mister_clean_evaluator`, errors);
       if (evaluator) {
-        for (const field2 of ["package_name", "version", "entrypoint", "resolved_package_root"]) {
-          if (!nonempty(evaluator[field2])) errors.push(`${path}.mister_clean_evaluator.${field2}: required`);
+        for (const field3 of ["package_name", "version", "entrypoint", "resolved_package_root"]) {
+          if (!nonempty(evaluator[field3])) errors.push(`${path}.mister_clean_evaluator.${field3}: required`);
         }
         if (!(/* @__PURE__ */ new Set(["accepted_release", "candidate_shadow"])).has(String(evaluator.release_state))) {
           errors.push(`${path}.mister_clean_evaluator.release_state: expected accepted_release or candidate_shadow`);
@@ -9863,9 +9863,9 @@ function validateGuard(manifest2, actions, lanes, errors, allowPlaceholders, sch
         if (typeof evaluator.registry_integrity !== "string" || !/^sha512-[A-Za-z0-9+/]+={0,2}$/.test(evaluator.registry_integrity)) {
           errors.push(`${path}.mister_clean_evaluator.registry_integrity: required npm sha512 integrity`);
         }
-        for (const field2 of ["skill_sha256", "executable_sha256", "manifest_sha256"]) {
-          if (!sha2563(evaluator[field2], allowPlaceholders)) {
-            errors.push(`${path}.mister_clean_evaluator.${field2}: required SHA-256`);
+        for (const field3 of ["skill_sha256", "executable_sha256", "manifest_sha256"]) {
+          if (!sha2563(evaluator[field3], allowPlaceholders)) {
+            errors.push(`${path}.mister_clean_evaluator.${field3}: required SHA-256`);
           }
         }
         if (!(allowPlaceholders && findPlaceholders(evaluator.resolved_at).length > 0) && !recordTimestamp(evaluator.resolved_at)) {
@@ -9901,8 +9901,8 @@ function validateGuard(manifest2, actions, lanes, errors, allowPlaceholders, sch
       if (!(/* @__PURE__ */ new Set(["passed", "failed", "not_run"])).has(String(gates.state))) {
         errors.push("$.guard.deterministic_gates.state: expected passed, failed, or not_run");
       }
-      for (const field2 of ["required_count", "passed_count"]) {
-        if (!Number.isInteger(gates[field2]) || Number(gates[field2]) < 0) errors.push(`$.guard.deterministic_gates.${field2}: required nonnegative integer`);
+      for (const field3 of ["required_count", "passed_count"]) {
+        if (!Number.isInteger(gates[field3]) || Number(gates[field3]) < 0) errors.push(`$.guard.deterministic_gates.${field3}: required nonnegative integer`);
       }
       if (!Array.isArray(gates.known_failures)) errors.push("$.guard.deterministic_gates.known_failures: expected array");
       if (gates.state === "passed") {
@@ -10150,10 +10150,10 @@ function validateGuardAuthority(guard, status, barrierState, allowPlaceholders, 
   if (!GUARD_AUTHORITY_KINDS.has(String(authority.kind))) {
     errors.push(`${authorityPath}.kind: expected external_custody`);
   }
-  for (const field2 of ["precommit_sha256", "crossing_sha256"]) {
-    const value = authority[field2];
+  for (const field3 of ["precommit_sha256", "crossing_sha256"]) {
+    const value = authority[field3];
     if (value !== null && !sha2563(value, allowPlaceholders)) {
-      errors.push(`${authorityPath}.${field2}: required SHA-256 or null`);
+      errors.push(`${authorityPath}.${field3}: required SHA-256 or null`);
     }
   }
   const precommit = authority.precommit_sha256;
@@ -10200,10 +10200,10 @@ function validateGuardCommitCas(action, coordination, baselineCommit, barrierOpe
   if (mutex.holder_lane_id !== action.lane_id) errors.push(`${path}.cas.mutex.holder_lane_id: must equal the git_commit lane_id`);
   if (!nonempty(mutex.lease_id)) errors.push(`${path}.cas.mutex.lease_id: required`);
   if (!Number.isSafeInteger(mutex.fencing_token) || Number(mutex.fencing_token) < 1) errors.push(`${path}.cas.mutex.fencing_token: required positive integer`);
-  for (const field2 of ["acquired_at", "mutation_observed_at", "expires_at", "released_at"]) {
-    if (!(allowPlaceholders && findPlaceholders(mutex[field2]).length > 0) && !recordTimestamp(mutex[field2])) errors.push(`${path}.cas.mutex.${field2}: required ISO timestamp`);
+  for (const field3 of ["acquired_at", "mutation_observed_at", "expires_at", "released_at"]) {
+    if (!(allowPlaceholders && findPlaceholders(mutex[field3]).length > 0) && !recordTimestamp(mutex[field3])) errors.push(`${path}.cas.mutex.${field3}: required ISO timestamp`);
   }
-  if (["acquired_at", "mutation_observed_at", "expires_at", "released_at"].every((field2) => recordTimestamp(mutex[field2]))) {
+  if (["acquired_at", "mutation_observed_at", "expires_at", "released_at"].every((field3) => recordTimestamp(mutex[field3]))) {
     const acquired = Date.parse(String(mutex.acquired_at));
     const observed = Date.parse(String(mutex.mutation_observed_at));
     const expires = Date.parse(String(mutex.expires_at));
@@ -10399,8 +10399,8 @@ function validateManifest(data, allowPlaceholders = false) {
           if (cas.expected_target_commit !== action.before_object) {
             errors.push(`${path}.before_object: git_integrate must equal cas.expected_target_commit`);
           }
-          for (const field2 of ["expected_target_commit", "observed_target_commit", "candidate_commit"]) {
-            if (!commitObject(cas[field2], allowPlaceholders)) errors.push(`${path}.cas.${field2}: required 7-40 char hex object id`);
+          for (const field3 of ["expected_target_commit", "observed_target_commit", "candidate_commit"]) {
+            if (!commitObject(cas[field3], allowPlaceholders)) errors.push(`${path}.cas.${field3}: required 7-40 char hex object id`);
           }
           if (!CAS_RESULTS.has(String(cas.result))) errors.push(`${path}.cas.result: unsupported ${JSON.stringify(cas.result)}`);
           if (cas.result === "applied") {
@@ -10442,12 +10442,12 @@ function validateManifest(data, allowPlaceholders = false) {
               errors.push(`${path}.cas.mutex.fencing_token: required positive integer`);
             }
             const timestampFields = ["acquired_at", "mutation_observed_at", "expires_at", "released_at"];
-            for (const field2 of timestampFields) {
-              if (!(allowPlaceholders && findPlaceholders(mutex[field2]).length > 0) && !recordTimestamp(mutex[field2])) {
-                errors.push(`${path}.cas.mutex.${field2}: required ISO timestamp`);
+            for (const field3 of timestampFields) {
+              if (!(allowPlaceholders && findPlaceholders(mutex[field3]).length > 0) && !recordTimestamp(mutex[field3])) {
+                errors.push(`${path}.cas.mutex.${field3}: required ISO timestamp`);
               }
             }
-            if (timestampFields.every((field2) => recordTimestamp(mutex[field2]))) {
+            if (timestampFields.every((field3) => recordTimestamp(mutex[field3]))) {
               const acquired = Date.parse(String(mutex.acquired_at));
               const mutation = Date.parse(String(mutex.mutation_observed_at));
               const expires = Date.parse(String(mutex.expires_at));
@@ -11637,13 +11637,13 @@ var ACCEPTANCE_OUTCOME_WORDS = /* @__PURE__ */ new Set([
   "verdict"
 ]);
 var EXPLICIT_ACCEPTANCE_FIELDS = [
-  ...ACCEPTANCE_KINDS.flatMap((kind) => ACCEPTANCE_VALUE_FIELDS.map((field2) => `${kind}_${field2}`)),
+  ...ACCEPTANCE_KINDS.flatMap((kind) => ACCEPTANCE_VALUE_FIELDS.map((field3) => `${kind}_${field3}`)),
   "outcome",
   "result",
   "verdict"
 ];
 var DECISIVE_ACCEPTANCE_FIELDS = [
-  ...ACCEPTANCE_KINDS.flatMap((kind) => ["outcome", "result", "verdict"].map((field2) => `${kind}_${field2}`)),
+  ...ACCEPTANCE_KINDS.flatMap((kind) => ["outcome", "result", "verdict"].map((field3) => `${kind}_${field3}`)),
   "outcome",
   "result",
   "verdict"
@@ -12301,14 +12301,14 @@ function acceptanceDeclarationKinds(value) {
     }
     for (const [key, child] of Object.entries(item)) {
       const token = keyToken(key);
-      const identityKind = ACCEPTANCE_ID_FIELDS.find((field2) => token === field2)?.replace(/_id$/, "");
+      const identityKind = ACCEPTANCE_ID_FIELDS.find((field3) => token === field3)?.replace(/_id$/, "");
       if (identityKind) kinds.push(identityKind);
       if ((/* @__PURE__ */ new Set(["artifact_type", "kind", "type"])).has(token)) {
         const declaredType = keyToken(scalar(child) ?? "");
         if (ACCEPTANCE_WORDS.has(declaredType)) kinds.push(declaredType);
       }
       for (const kind of ACCEPTANCE_KINDS) {
-        if (token === kind || token === `${kind}s` || ACCEPTANCE_VALUE_FIELDS.some((field2) => token === `${kind}_${field2}`)) {
+        if (token === kind || token === `${kind}s` || ACCEPTANCE_VALUE_FIELDS.some((field3) => token === `${kind}_${field3}`)) {
           kinds.push(kind);
         }
       }
@@ -12354,7 +12354,7 @@ function inferredArtifactType(path, metadata, declaredType) {
   const acceptanceKinds = ACCEPTANCE_ID_FIELDS.filter((key) => topEntries(metadata, [key]).length > 0).map((key) => key.replace(/_id$/, ""));
   const outcomeKinds = ACCEPTANCE_KINDS.filter((kind) => topEntries(
     metadata,
-    ACCEPTANCE_VALUE_FIELDS.map((field2) => `${kind}_${field2}`)
+    ACCEPTANCE_VALUE_FIELDS.map((field3) => `${kind}_${field3}`)
   ).length > 0);
   const declarationKinds = acceptanceDeclarationKinds(metadata);
   const hasGenericOutcome = topEntries(metadata, ["outcome", "result", "verdict"]).length > 0;
@@ -13152,7 +13152,7 @@ function acceptanceDeclarationErrors(metadata, path, artifactTypeValue, isAccept
     }
     for (const kind of kinds) {
       const contextual = trailWords.some((word) => word === kind || word === `${kind}s`) || trail.length === 0 && isAcceptance && gateKind([artifactTypeValue, path]) === kind;
-      const prefixedKeys = fields.map((field2) => `${kind}_${field2}`);
+      const prefixedKeys = fields.map((field3) => `${kind}_${field3}`);
       const keys = contextual ? [...prefixedKeys, ...fields] : prefixedKeys;
       const decisiveKeys = contextual ? [`${kind}_outcome`, `${kind}_result`, `${kind}_verdict`, "outcome", "result", "verdict"] : [`${kind}_outcome`, `${kind}_result`, `${kind}_verdict`];
       const projection = scalarAliasValues(
@@ -13161,7 +13161,7 @@ function acceptanceDeclarationErrors(metadata, path, artifactTypeValue, isAccept
         `${kind} outcome`
       );
       const rationaleFields = ["justification", "rationale", "reason"];
-      const prefixedRationaleKeys = rationaleFields.map((field2) => `${kind}_${field2}`);
+      const prefixedRationaleKeys = rationaleFields.map((field3) => `${kind}_${field3}`);
       const rationaleKeys = contextual ? [...prefixedRationaleKeys, ...rationaleFields] : prefixedRationaleKeys;
       const rationale = scalarAliasValues(item, rationaleKeys, `${kind} rationale`);
       if (!projection.present && !rationale.present) continue;
@@ -14676,8 +14676,8 @@ function validIdentityReference(root, value) {
   return createHash8("sha256").update(readFileSync3(target)).digest("hex") === ref.sha256;
 }
 function recordRole(record5) {
-  for (const field2 of ["artifact_type", "role", "slice_type", "task_type", "work_type"]) {
-    const value = record5[field2];
+  for (const field3 of ["artifact_type", "role", "slice_type", "task_type", "work_type"]) {
+    const value = record5[field3];
     if (typeof value !== "string") continue;
     const normalized = value.trim().toLocaleLowerCase("und");
     if (normalized === "dev" || normalized === "qa") return normalized;
@@ -14700,14 +14700,14 @@ function missingExecutionIdentityFields(root, path, content) {
   if (!currentPlanningLifecycle(path) || historicalPlanningLifecycle(path)) return void 0;
   const record5 = planningRecord(path, content);
   if (!record5 || !recordRole(record5)) return void 0;
-  const validReference = IDENTITY_REFERENCE_FIELDS.some((field2) => validIdentityReference(root, record5[field2]));
+  const validReference = IDENTITY_REFERENCE_FIELDS.some((field3) => validIdentityReference(root, record5[field3]));
   if (validReference) return [];
   const errors = [];
-  const presentReference = IDENTITY_REFERENCE_FIELDS.find((field2) => Object.hasOwn(record5, field2));
+  const presentReference = IDENTITY_REFERENCE_FIELDS.find((field3) => Object.hasOwn(record5, field3));
   if (presentReference) errors.push(`invalid ${presentReference}`);
-  for (const field2 of EXECUTION_IDENTITY_FIELDS) {
-    if (!Object.hasOwn(record5, field2)) errors.push(`missing ${field2}`);
-    else if (!nonemptyIdentityValue(record5[field2])) errors.push(`blank ${field2}`);
+  for (const field3 of EXECUTION_IDENTITY_FIELDS) {
+    if (!Object.hasOwn(record5, field3)) errors.push(`missing ${field3}`);
+    else if (!nonemptyIdentityValue(record5[field3])) errors.push(`blank ${field3}`);
   }
   return errors;
 }
@@ -14720,11 +14720,11 @@ function unboundedStateFields(path, content) {
     braceDepth += (line.match(/{/g)?.length ?? 0) - (line.match(/}/g)?.length ?? 0);
     const moduleAllocation = lineStartDepth === 0 ? MODULE_STATE_ALLOCATION.exec(line) : void 0;
     const classAllocation = /\b(?:const|let|var)\b/u.test(line) ? void 0 : STATE_FIELD_ALLOCATION.exec(line);
-    const field2 = classAllocation?.[2] ?? moduleAllocation?.[1];
-    if (!field2) continue;
+    const field3 = classAllocation?.[2] ?? moduleAllocation?.[1];
+    if (!field3) continue;
     const sigil = classAllocation?.[1] === "#" ? "#" : "";
-    const escaped = regexLiteral(field2);
-    if (!LONG_LIVED_STATE_NAME.test(`${field2}
+    const escaped = regexLiteral(field3);
+    if (!LONG_LIVED_STATE_NAME.test(`${field3}
 ${path}`)) continue;
     const access2 = sigil === "#" ? `(?:this\\.)?#${escaped}` : `(?:this\\.)?${escaped}`;
     const mutation = new RegExp(`${access2}\\.(?:add|push|set|unshift)\\s*\\(`);
@@ -15339,10 +15339,10 @@ function ignoredByRepository(root, portablePath3) {
 function commonFailureDomain(record5) {
   const fallbacks = record5.fallbacks;
   if (record5.resilience_claim !== true || !Array.isArray(fallbacks) || fallbacks.length < 2) return void 0;
-  const domains = fallbacks.map((entry) => object3(entry)).filter((entry) => !!entry).map((entry) => ["provider", "gateway", "account", "credential", "region", "runtime"].map((field2) => typeof entry[field2] === "string" ? `${field2}=${String(entry[field2]).trim()}` : "").filter(Boolean).join("|"));
+  const domains = fallbacks.map((entry) => object3(entry)).filter((entry) => !!entry).map((entry) => ["provider", "gateway", "account", "credential", "region", "runtime"].map((field3) => typeof entry[field3] === "string" ? `${field3}=${String(entry[field3]).trim()}` : "").filter(Boolean).join("|"));
   if (domains.length < 2) return void 0;
-  const sharedFields = ["provider", "gateway", "account", "credential", "region", "runtime"].filter((field2) => {
-    const values = fallbacks.map((entry) => object3(entry)?.[field2]).filter((value) => typeof value === "string" && value.trim());
+  const sharedFields = ["provider", "gateway", "account", "credential", "region", "runtime"].filter((field3) => {
+    const values = fallbacks.map((entry) => object3(entry)?.[field3]).filter((value) => typeof value === "string" && value.trim());
     return values.length === fallbacks.length && new Set(values.map((value) => String(value).trim())).size === 1;
   });
   return sharedFields.length > 0 ? sharedFields.join(", ") : void 0;
@@ -15602,7 +15602,7 @@ function discoverSemanticProbeCandidates(repository, boundRepositoryPaths) {
     const persistentFields = unboundedStateFields(path, content);
     const appendOnlyStore = STATE_APPEND.test(content) && LONG_LIVED_STATE_NAME.test(`${path}
 ${content}`);
-    for (const field2 of persistentFields) add("bounded_state_lifecycle", path, field2.line, field2.text);
+    for (const field3 of persistentFields) add("bounded_state_lifecycle", path, field3.line, field3.text);
     if (appendOnlyStore && !APPEND_STATE_BOUND.test(content)) {
       const lines2 = content.split(/\r?\n/);
       const index = lines2.findIndex((line) => STATE_APPEND.test(line));
@@ -16359,14 +16359,14 @@ function requireFields(record5, fields, path, errors) {
     errors.push(`${path}: expected object`);
     return false;
   }
-  for (const field2 of fields) if (!(field2 in record5)) errors.push(`${path}.${field2}: missing`);
+  for (const field3 of fields) if (!(field3 in record5)) errors.push(`${path}.${field3}: missing`);
   return true;
 }
 function exactFields(record5, fields, path, errors) {
   if (!requireFields(record5, fields, path, errors)) return false;
   const allowed = new Set(fields);
-  for (const field2 of Object.keys(record5)) {
-    if (!allowed.has(field2)) errors.push(`${path}.${field2}: unknown field`);
+  for (const field3 of Object.keys(record5)) {
+    if (!allowed.has(field3)) errors.push(`${path}.${field3}: unknown field`);
   }
   return true;
 }
@@ -16469,8 +16469,8 @@ function validatePlanningResult(record5, errors) {
     "root_debts",
     "status"
   ], "$", errors);
-  for (const field2 of numericFields) {
-    if (!nonnegativeInteger(record5[field2])) errors.push(`$.${field2}: expected nonnegative integer`);
+  for (const field3 of numericFields) {
+    if (!nonnegativeInteger(record5[field3])) errors.push(`$.${field3}: expected nonnegative integer`);
   }
   const findings = Array.isArray(record5.findings) ? record5.findings : [];
   const rawFindings = Array.isArray(record5.raw_findings) ? record5.raw_findings : [];
@@ -16620,13 +16620,13 @@ function validateSemanticResult(record5, errors) {
     "status",
     "working_tree_sha256"
   ], "$", errors);
-  for (const field2 of numericFields) if (!nonnegativeInteger(record5[field2])) errors.push(`$.${field2}: expected nonnegative integer`);
+  for (const field3 of numericFields) if (!nonnegativeInteger(record5[field3])) errors.push(`$.${field3}: expected nonnegative integer`);
   const candidates = Array.isArray(record5.candidates) ? record5.candidates : [];
   const executions = Array.isArray(record5.executions) ? record5.executions : [];
   const findings = Array.isArray(record5.findings) ? record5.findings : [];
   const resolutions = Array.isArray(record5.resolutions) ? record5.resolutions : [];
-  for (const field2 of ["candidates", "executions", "findings", "resolutions"]) {
-    if (!Array.isArray(record5[field2])) errors.push(`$.${field2}: expected array`);
+  for (const field3 of ["candidates", "executions", "findings", "resolutions"]) {
+    if (!Array.isArray(record5[field3])) errors.push(`$.${field3}: expected array`);
   }
   if (!hexSha256(record5.candidate_set_sha256)) errors.push("$.candidate_set_sha256: expected lowercase SHA-256");
   if (!hexSha256(record5.working_tree_sha256)) errors.push("$.working_tree_sha256: expected lowercase SHA-256");
@@ -17159,9 +17159,9 @@ async function installed(files, root, path, label, errors) {
   return target;
 }
 function tarText(bytes2, offset, size) {
-  const field2 = bytes2.slice(offset, offset + size);
-  const end = field2.indexOf(0);
-  return new TextDecoder("ascii", { fatal: true }).decode(end === -1 ? field2 : field2.slice(0, end));
+  const field3 = bytes2.slice(offset, offset + size);
+  const end = field3.indexOf(0);
+  return new TextDecoder("ascii", { fatal: true }).decode(end === -1 ? field3 : field3.slice(0, end));
 }
 function tarNumber(bytes2, offset, size) {
   const text3 = tarText(bytes2, offset, size).trim();
@@ -17337,14 +17337,14 @@ function compare(left, right) {
   }
   return 0;
 }
-function evaluatorValue(record5, field2) {
-  if (field2 === "release_state") return "accepted_release";
-  if (field2 === "skill_sha256") return record5.files.skill.sha256;
-  if (field2 === "executable_sha256") return record5.files.executable.sha256;
-  if (field2 === "manifest_sha256") return record5.files.manifest.sha256;
-  if (field2 === "resolved_package_root") return record5.installed_package_root;
-  if (field2 === "resolved_at") return record5.accepted_at;
-  return record5[field2];
+function evaluatorValue(record5, field3) {
+  if (field3 === "release_state") return "accepted_release";
+  if (field3 === "skill_sha256") return record5.files.skill.sha256;
+  if (field3 === "executable_sha256") return record5.files.executable.sha256;
+  if (field3 === "manifest_sha256") return record5.files.manifest.sha256;
+  if (field3 === "resolved_package_root") return record5.installed_package_root;
+  if (field3 === "resolved_at") return record5.accepted_at;
+  return record5[field3];
 }
 async function verifyAcceptedReleaseBoundary(input) {
   const errors = [], evaluator = obj(input.evaluator);
@@ -17375,7 +17375,7 @@ async function verifyAcceptedReleaseBoundary(input) {
   const parseErrors = [], record5 = parseRecord(raw, parseErrors);
   errors.push(...parseErrors);
   if (!record5 || parseErrors.length > 0) return { errors, ok: false };
-  for (const field2 of ["package_name", "version", "release_state", "registry_integrity", "skill_sha256", "executable_sha256", "manifest_sha256", "entrypoint", "resolved_package_root", "resolved_at"]) if (evaluator[field2] !== evaluatorValue(record5, field2)) errors.push(`$.mister_clean_evaluator.${field2}: does not match accepted-release record`);
+  for (const field3 of ["package_name", "version", "release_state", "registry_integrity", "skill_sha256", "executable_sha256", "manifest_sha256", "entrypoint", "resolved_package_root", "resolved_at"]) if (evaluator[field3] !== evaluatorValue(record5, field3)) errors.push(`$.mister_clean_evaluator.${field3}: does not match accepted-release record`);
   const evaluatorEvidence = obj(evaluator.evidence_ref);
   if (!evaluatorEvidence || evaluatorEvidence.path !== record5.evidence_ref.path || evaluatorEvidence.sha256 !== record5.evidence_ref.sha256) errors.push("$.mister_clean_evaluator.evidence_ref: does not match accepted-release record");
   const packageRoot2 = isAbsolute6(record5.installed_package_root) ? await real(input.files, record5.installed_package_root, "$.accepted_release.installed_package_root", errors) : void 0;
@@ -17881,18 +17881,18 @@ function parseLsofPaths(bytes2) {
   let pid;
   let descriptor;
   for (const raw of fields) {
-    const field2 = raw.replace(/^\n+/u, "");
-    if (!field2) continue;
-    if (field2[0] === "p") {
-      const parsed = Number(field2.slice(1));
+    const field3 = raw.replace(/^\n+/u, "");
+    if (!field3) continue;
+    if (field3[0] === "p") {
+      const parsed = Number(field3.slice(1));
       if (!Number.isInteger(parsed) || parsed <= 0) throw new Error("lsof returned an invalid PID");
       pid = parsed;
       descriptor = void 0;
       if (!rows.has(pid)) rows.set(pid, { cwd: null, open_paths: /* @__PURE__ */ new Set() });
-    } else if (field2[0] === "f") {
-      descriptor = field2.slice(1);
-    } else if (field2[0] === "n" && pid !== void 0) {
-      const path = field2.slice(1);
+    } else if (field3[0] === "f") {
+      descriptor = field3.slice(1);
+    } else if (field3[0] === "n" && pid !== void 0) {
+      const path = field3.slice(1);
       const row = rows.get(pid);
       if (descriptor === "cwd") row.cwd = path;
       else if (isAbsolute7(path)) row.open_paths.add(path);
@@ -18974,9 +18974,9 @@ function identity2(value) {
 function stableEqual(left, right) {
   return canonicalEqual(left, right, OMIT_UNDEFINED);
 }
-function withoutField(value, field2) {
+function withoutField(value, field3) {
   const record5 = { ...value };
-  delete record5[String(field2)];
+  delete record5[String(field3)];
   return record5;
 }
 function assertPositiveInteger(name, value, maximum = Number.MAX_SAFE_INTEGER) {
@@ -20035,8 +20035,8 @@ function validateSubjectState(value, label, errors) {
   if (raw.record_type !== "mister-clean.native-gate-subject-state") errors.push(`${label}.record_type is invalid`);
   if (raw.schema_version !== "1.0") errors.push(`${label}.schema_version is invalid`);
   validateRepositoryObjectSchema(raw.repository_object, `${label}.repository_object`, errors);
-  for (const field2 of ["refs_sha256", "stash_sha256", "worktree_topology_sha256"]) {
-    if (typeof raw[field2] !== "string" || !HEX642.test(raw[field2])) errors.push(`${label}.${field2} is invalid`);
+  for (const field3 of ["refs_sha256", "stash_sha256", "worktree_topology_sha256"]) {
+    if (typeof raw[field3] !== "string" || !HEX642.test(raw[field3])) errors.push(`${label}.${field3} is invalid`);
   }
   if (raw.state_sha256 !== identity2(withoutField(raw, "state_sha256"))) errors.push(`${label}.state_sha256 mismatch`);
   return errors.length === before;
@@ -20078,10 +20078,10 @@ function validateBudgetEvidence(value, label, errors) {
     errors.push(`${label} must be an object`);
     return false;
   }
-  const positiveBudget = (field2) => {
-    const number = raw[field2];
+  const positiveBudget = (field3) => {
+    const number = raw[field3];
     if (typeof number !== "number" || !Number.isSafeInteger(number) || number <= 0 || number > NATIVE_GATE_TIMEOUT_MAX_MS) {
-      errors.push(`${label}.${field2} must be a positive integer of milliseconds no greater than ${String(NATIVE_GATE_TIMEOUT_MAX_MS)}`);
+      errors.push(`${label}.${field3} must be a positive integer of milliseconds no greater than ${String(NATIVE_GATE_TIMEOUT_MAX_MS)}`);
     }
   };
   if (raw.source === "default") {
@@ -20581,7 +20581,7 @@ function validateActionObservationSets(action, path) {
     "resolved_before_boundary_observation_ids",
     "open_at_boundary_observation_ids"
   ];
-  for (const field2 of fields) errors.push(...canonicalSetErrors(action[field2], `${path}.${field2}`));
+  for (const field3 of fields) errors.push(...canonicalSetErrors(action[field3], `${path}.${field3}`));
   if (errors.length > 0) return errors;
   const observedSet = new Set(action.observed_observation_ids);
   for (const id of [...action.before_observation_ids, ...action.closing_observation_ids]) {
@@ -20829,13 +20829,13 @@ function requireRecordShape(value, path, errors) {
   if (data === void 0) errors.push(`${path}: required object`);
   return data;
 }
-function requireStringShape(data, field2, path, errors) {
-  if (typeof data[field2] !== "string") errors.push(`${path}.${field2}: required string`);
+function requireStringShape(data, field3, path, errors) {
+  if (typeof data[field3] !== "string") errors.push(`${path}.${field3}: required string`);
 }
-function requireArrayShape(data, field2, path, errors) {
-  const value = data[field2];
+function requireArrayShape(data, field3, path, errors) {
+  const value = data[field3];
   if (!Array.isArray(value)) {
-    errors.push(`${path}.${field2}: required array`);
+    errors.push(`${path}.${field3}: required array`);
     return void 0;
   }
   return value;
@@ -20875,14 +20875,14 @@ function regressionEvidenceShapeErrors(value) {
       "open_at_boundary_observation_ids"
     ], path, errors);
     requireStringShape(action, "action_id", path, errors);
-    for (const field2 of [
+    for (const field3 of [
       "before_observation_ids",
       "observed_observation_ids",
       "closing_observation_ids",
       "appeared_observation_ids",
       "resolved_before_boundary_observation_ids",
       "open_at_boundary_observation_ids"
-    ]) requireArrayShape(action, field2, path, errors);
+    ]) requireArrayShape(action, field3, path, errors);
   }
   const debts = requireArrayShape(data, "root_debts", "$.evidence", errors);
   for (const [index, rawDebt] of (debts ?? []).entries()) {
@@ -20898,8 +20898,8 @@ function regressionEvidenceShapeErrors(value) {
       "origin",
       "observation_ids"
     ], path, errors);
-    for (const field2 of ["debt_key", "normalizer", "state", "disposition"]) {
-      requireStringShape(debt, field2, path, errors);
+    for (const field3 of ["debt_key", "normalizer", "state", "disposition"]) {
+      requireStringShape(debt, field3, path, errors);
     }
     if (!hasOwn(debt, "cause_key")) errors.push(`${path}.cause_key: required`);
     requireArrayShape(debt, "observation_ids", path, errors);
@@ -21050,16 +21050,16 @@ var LEGACY_ACTION_NUMERIC_FIELDS = [
 function record2(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
 }
-function hasOwn(value, field2) {
-  return Object.prototype.hasOwnProperty.call(value, field2);
+function hasOwn(value, field3) {
+  return Object.prototype.hasOwnProperty.call(value, field3);
 }
 function schema15LegacyNumericFieldErrors(value, path = "$") {
   const data = record2(value);
   if (data?.schema_version !== REGRESSION_ACCOUNTING_SCHEMA_VERSION) return [];
   const errors = [];
-  for (const field2 of LEGACY_REGRESSION_NUMERIC_FIELDS) {
-    if (hasOwn(data, field2)) {
-      errors.push(`${path}.${field2}: legacy numeric regression field is forbidden by schema 1.5 accounting`);
+  for (const field3 of LEGACY_REGRESSION_NUMERIC_FIELDS) {
+    if (hasOwn(data, field3)) {
+      errors.push(`${path}.${field3}: legacy numeric regression field is forbidden by schema 1.5 accounting`);
     }
   }
   if (hasOwn(data, "action_checks") && !Array.isArray(data.action_checks)) {
@@ -21068,9 +21068,9 @@ function schema15LegacyNumericFieldErrors(value, path = "$") {
     for (const [index, rawAction] of data.action_checks.entries()) {
       const action = record2(rawAction);
       if (action === void 0) continue;
-      for (const field2 of LEGACY_ACTION_NUMERIC_FIELDS) {
-        if (hasOwn(action, field2)) {
-          errors.push(`${path}.action_checks[${index}].${field2}: legacy numeric action field is forbidden by schema 1.5 accounting`);
+      for (const field3 of LEGACY_ACTION_NUMERIC_FIELDS) {
+        if (hasOwn(action, field3)) {
+          errors.push(`${path}.action_checks[${index}].${field3}: legacy numeric action field is forbidden by schema 1.5 accounting`);
         }
       }
     }
@@ -21167,9 +21167,9 @@ function validateEvidenceClock(value, path, clock, errors) {
   }
   const item = object5(value);
   if (!item) return;
-  for (const [field2, entry] of Object.entries(item)) {
-    const entryPath = `${path}.${field2}`;
-    if (EVENT_TIMESTAMP_FIELDS.has(field2) && iso2(entry) && Date.parse(String(entry)) > clock.latestEventTimeMs) {
+  for (const [field3, entry] of Object.entries(item)) {
+    const entryPath = `${path}.${field3}`;
+    if (EVENT_TIMESTAMP_FIELDS.has(field3) && iso2(entry) && Date.parse(String(entry)) > clock.latestEventTimeMs) {
       errors.push(`${entryPath}: timestamp exceeds validation time plus max future skew (${clock.latestEventTimeIso})`);
     }
     validateEvidenceClock(entry, entryPath, clock, errors);
@@ -21640,7 +21640,7 @@ async function validateBoundExecutionRecords(bundle, report, manifest2, repo, gi
       const epath = `$.report.completion_debts[${index}].exception.ref`;
       const record5 = await evidenceRef(files, base, exception.ref, epath, errors, allowPlaceholders, clock, "mister-clean.operator-ruling");
       if (record5 && !allowPlaceholders) {
-        for (const field2 of ["actor", "at", "scope", "rationale"]) if (record5[field2] !== exception[field2]) errors.push(`${epath}: ruling disagrees on ${field2}`);
+        for (const field3 of ["actor", "at", "scope", "rationale"]) if (record5[field3] !== exception[field3]) errors.push(`${epath}: ruling disagrees on ${field3}`);
         if (record5.debt_id !== debt.id) errors.push(`${epath}: ruling debt_id mismatch`);
         if (record5.request_sha256 !== object5(bundle.criteria_discovery)?.request_sha256) errors.push(`${epath}: ruling must bind the exact operative request`);
         const retired = typeof exception.scope === "string" && exception.scope.startsWith("retired root ");
@@ -21728,9 +21728,9 @@ async function validateNativeGateControlRecord(controlValue, path, closingReposi
     "validation_error_count"
   ], path, errors);
   if (!control) return void 0;
-  for (const field2 of ["required_count", "passed_count", "absent_count", "validation_error_count"]) {
-    if (!Number.isInteger(control[field2]) || Number(control[field2]) < 0) {
-      errors.push(`${path}.${field2}: required nonnegative integer`);
+  for (const field3 of ["required_count", "passed_count", "absent_count", "validation_error_count"]) {
+    if (!Number.isInteger(control[field3]) || Number(control[field3]) < 0) {
+      errors.push(`${path}.${field3}: required nonnegative integer`);
     }
   }
   const evidenceRootPlaceholder = allowPlaceholders && findPlaceholders(control.evidence_root, `${path}.evidence_root`).length > 0;
@@ -21852,7 +21852,7 @@ async function validateSuccessorSnapshots(successor, regressionControl, requires
       );
       if (!snapshot) continue;
       if (snapshot.kind !== "repository_snapshot") errors.push(`${path}.snapshots.${name}.kind: expected repository_snapshot`);
-      for (const field2 of ["object", "command", "result"]) if (!text(snapshot[field2])) errors.push(`${path}.snapshots.${name}.${field2}: required`);
+      for (const field3 of ["object", "command", "result"]) if (!text(snapshot[field3])) errors.push(`${path}.snapshots.${name}.${field3}: required`);
       if (requiresRepositoryObjects) {
         const repositoryObject = validateRepositoryObject(
           snapshot.repository_object,
@@ -21892,7 +21892,7 @@ async function validateSuccessorTarget(successor, path, base, files, allowPlaceh
     if (!text(observation.commit)) errors.push(`${path}.target_observation.commit: required`);
     if (!allowPlaceholders && !iso2(observation.observed_at)) errors.push(`${path}.target_observation.observed_at: required ISO-8601 timestamp`);
     if (observation.kind === "remote_ref_resolution") {
-      for (const field2 of ["remote", "remote_ref"]) if (!text(observation[field2])) errors.push(`${path}.target_observation.${field2}: required`);
+      for (const field3 of ["remote", "remote_ref"]) if (!text(observation[field3])) errors.push(`${path}.target_observation.${field3}: required`);
     } else if (observation.kind === "local_ref_resolution") {
       await evidenceRef(files, base, observation.policy_evidence, `${path}.target_observation.policy_evidence`, errors, allowPlaceholders, clock, "mister-clean.local-target-policy");
     }
@@ -21901,8 +21901,8 @@ async function validateSuccessorTarget(successor, path, base, files, allowPlaceh
 async function validateSuccessorTopology(bundle, successor, path, base, files, clean, allowPlaceholders, clock, errors) {
   const topology = requireObject(successor.topology, ["worktrees", "branches", "remote_refs", "stashes", "processes", "dirty", "unowned", "unmerged", "blocking_processes"], `${path}.topology`, errors);
   if (topology) {
-    for (const field2 of ["worktrees", "branches", "remote_refs", "stashes", "processes"]) {
-      if (!Array.isArray(topology[field2])) errors.push(`${path}.topology.${field2}: required array`);
+    for (const field3 of ["worktrees", "branches", "remote_refs", "stashes", "processes"]) {
+      if (!Array.isArray(topology[field3])) errors.push(`${path}.topology.${field3}: required array`);
     }
     if (topology.process_census_ref !== void 0 || clean) {
       const censusRecord = await evidenceRef(
@@ -21934,9 +21934,9 @@ async function validateSuccessorTopology(bundle, successor, path, base, files, c
       branches: ["name", "commit", "merged", "owner", "purpose", "disposition"],
       remote_refs: ["name", "commit", "merged", "owner", "purpose", "disposition"]
     };
-    for (const [field2, fields] of Object.entries(specs)) {
-      for (const [index, raw] of array2(topology[field2]).entries()) {
-        const rpath = `${path}.topology.${field2}[${index}]`;
+    for (const [field3, fields] of Object.entries(specs)) {
+      for (const [index, raw] of array2(topology[field3]).entries()) {
+        const rpath = `${path}.topology.${field3}[${index}]`;
         const row = requireObject(raw, fields, rpath, errors);
         if (!row) continue;
         if (!owned(row.owner)) {
@@ -21944,14 +21944,14 @@ async function validateSuccessorTopology(bundle, successor, path, base, files, c
           if (clean) errors.push(`${rpath}.owner: CLEAN requires a named owner`);
         }
         for (const key of ["purpose", "disposition"]) if (!text(row[key])) errors.push(`${rpath}.${key}: required`);
-        if (field2 === "worktrees") {
+        if (field3 === "worktrees") {
           if (!Number.isInteger(row.dirty_count) || Number(row.dirty_count) < 0) errors.push(`${rpath}.dirty_count: required nonnegative integer`);
           if (clean && Number(row.dirty_count) > 0) {
             errors.push(`${rpath}: unresolved topology row prevents CLEAN`);
             const record5 = await evidenceRef(files, base, row.policy_ref, `${rpath}.policy_ref`, errors, allowPlaceholders, clock, "mister-clean.topology-policy");
             if (record5 && !allowPlaceholders) {
               const expected = {
-                surface: field2,
+                surface: field3,
                 identity: row.path,
                 commit: row.head,
                 request_sha256: object5(bundle.criteria_discovery)?.request_sha256
@@ -21967,7 +21967,7 @@ async function validateSuccessorTopology(bundle, successor, path, base, files, c
             const record5 = await evidenceRef(files, base, row.policy_ref, `${rpath}.policy_ref`, errors, allowPlaceholders, clock, "mister-clean.topology-policy");
             if (record5 && !allowPlaceholders) {
               const expected = {
-                surface: field2,
+                surface: field3,
                 identity: row.name,
                 commit: row.commit,
                 request_sha256: object5(bundle.criteria_discovery)?.request_sha256
@@ -21988,12 +21988,12 @@ async function validateSuccessorTopology(bundle, successor, path, base, files, c
         reportedUnowned += 1;
         if (clean) errors.push(`${ppath}.owner: CLEAN requires a named owner`);
       }
-      for (const field2 of ["purpose", "disposition"]) if (!text(process2[field2])) errors.push(`${ppath}.${field2}: required`);
+      for (const field3 of ["purpose", "disposition"]) if (!text(process2[field3])) errors.push(`${ppath}.${field3}: required`);
       if (typeof process2.blocking !== "boolean") errors.push(`${ppath}.blocking: required boolean`);
     }
-    for (const field2 of ["dirty", "unowned", "unmerged", "blocking_processes"]) {
-      if (!Number.isInteger(topology[field2]) || Number(topology[field2]) < 0) errors.push(`${path}.topology.${field2}: required nonnegative integer`);
-      else if (clean && topology[field2] !== 0) errors.push(`${path}.topology.${field2}: CLEAN requires zero`);
+    for (const field3 of ["dirty", "unowned", "unmerged", "blocking_processes"]) {
+      if (!Number.isInteger(topology[field3]) || Number(topology[field3]) < 0) errors.push(`${path}.topology.${field3}: required nonnegative integer`);
+      else if (clean && topology[field3] !== 0) errors.push(`${path}.topology.${field3}: CLEAN requires zero`);
     }
     const reportedBlocking = array2(topology.processes).filter((raw) => object5(raw)?.blocking === true).length;
     if (topology.blocking_processes !== reportedBlocking) errors.push(`${path}.topology.blocking_processes: must equal blocking process rows (${reportedBlocking})`);
@@ -22017,7 +22017,7 @@ async function validateSuccessorCurrentState(successor, path, base, files, clean
       if (current.state === "designated") {
         const record5 = await evidenceRef(files, base, current.designation, `${currentPath}.designation`, errors, allowPlaceholders, clock, "mister-clean.current-state-designation");
         if (record5 && !allowPlaceholders) {
-          for (const field2 of ["path", "sha256", "commit"]) if (record5[field2] !== current[field2]) errors.push(`${currentPath}.designation: bound designation disagrees on ${field2}`);
+          for (const field3 of ["path", "sha256", "commit"]) if (record5[field3] !== current[field3]) errors.push(`${currentPath}.designation: bound designation disagrees on ${field3}`);
         }
       }
     }
@@ -22031,16 +22031,16 @@ async function validateSuccessorGates(report, successor, path, base, files, clea
     const gpath = `${path}.gates[${index}]`;
     const gate = requireObject(raw, ["id", "kind", "object", "command", "expected_status", "observed_status", "semantic_status", "verified", "total", "warnings", "debt", "skipped", "evidence_ref"], gpath, errors);
     if (!gate) continue;
-    for (const field2 of ["id", "kind", "object", "command"]) if (!text(gate[field2])) errors.push(`${gpath}.${field2}: required`);
+    for (const field3 of ["id", "kind", "object", "command"]) if (!text(gate[field3])) errors.push(`${gpath}.${field3}: required`);
     if (!GATE_KINDS.has(String(gate.kind))) errors.push(`${gpath}.kind: unsupported gate kind`);
     if (!allowPlaceholders && !executedText(gate.command)) errors.push(`${gpath}.command: must describe an executed gate`);
-    for (const field2 of ["expected_status", "observed_status"]) if (!Number.isInteger(gate[field2])) errors.push(`${gpath}.${field2}: required integer`);
-    for (const field2 of ["verified", "total", "warnings", "debt", "skipped"]) if (!Number.isInteger(gate[field2]) || Number(gate[field2]) < 0) errors.push(`${gpath}.${field2}: required nonnegative integer`);
+    for (const field3 of ["expected_status", "observed_status"]) if (!Number.isInteger(gate[field3])) errors.push(`${gpath}.${field3}: required integer`);
+    for (const field3 of ["verified", "total", "warnings", "debt", "skipped"]) if (!Number.isInteger(gate[field3]) || Number(gate[field3]) < 0) errors.push(`${gpath}.${field3}: required nonnegative integer`);
     if (clean && gate.expected_status !== gate.observed_status) errors.push(`${gpath}: observed_status must equal expected_status`);
     if (clean && gate.semantic_status !== "pass") errors.push(`${gpath}.semantic_status: CLEAN requires pass`);
     if (clean && gate.total === 0) errors.push(`${gpath}.total: zero-scope gate cannot establish CLEAN`);
     if (clean && gate.verified !== gate.total) errors.push(`${gpath}: verified must equal total`);
-    for (const field2 of ["warnings", "debt", "skipped"]) if (clean && gate[field2] !== 0) errors.push(`${gpath}.${field2}: CLEAN requires zero`);
+    for (const field3 of ["warnings", "debt", "skipped"]) if (clean && gate[field3] !== 0) errors.push(`${gpath}.${field3}: CLEAN requires zero`);
     const record5 = await evidenceRef(files, base, gate.evidence_ref, `${gpath}.evidence_ref`, errors, allowPlaceholders, clock, "mister-clean.gate-result");
     if (record5 && !allowPlaceholders) {
       const expected = {
@@ -22067,16 +22067,16 @@ async function validateSuccessorGates(report, successor, path, base, files, clea
 async function validateSuccessorDebris(successor, path, base, files, clean, allowPlaceholders, clock, errors) {
   const debris = requireObject(successor.debris, ["removed", "retained", "unclassified", "evidence"], `${path}.debris`, errors);
   if (debris) {
-    for (const field2 of ["removed", "retained", "unclassified"]) {
-      if (!Number.isInteger(debris[field2]) || Number(debris[field2]) < 0) errors.push(`${path}.debris.${field2}: required nonnegative integer`);
+    for (const field3 of ["removed", "retained", "unclassified"]) {
+      if (!Number.isInteger(debris[field3]) || Number(debris[field3]) < 0) errors.push(`${path}.debris.${field3}: required nonnegative integer`);
     }
     if (clean && debris.unclassified !== 0) errors.push(`${path}.debris.unclassified: CLEAN requires zero`);
     if (!Array.isArray(debris.evidence) || array2(debris.evidence).length === 0) errors.push(`${path}.debris.evidence: required`);
     else {
       for (const [index, ref] of array2(debris.evidence).entries()) {
         const record5 = await evidenceRef(files, base, ref, `${path}.debris.evidence[${index}]`, errors, allowPlaceholders, clock, "mister-clean.debris-census");
-        if (record5 && !allowPlaceholders) for (const field2 of ["removed", "retained", "unclassified"]) {
-          if (record5[field2] !== debris[field2]) errors.push(`${path}.debris.evidence[${index}]: bound debris record disagrees on ${field2}`);
+        if (record5 && !allowPlaceholders) for (const field3 of ["removed", "retained", "unclassified"]) {
+          if (record5[field3] !== debris[field3]) errors.push(`${path}.debris.evidence[${index}]: bound debris record disagrees on ${field3}`);
         }
       }
     }
@@ -22087,28 +22087,28 @@ async function validateSuccessorHandoff(successor, path, clean, errors) {
   if (handoff) {
     if (!Array.isArray(handoff.entrypoints) || !array2(handoff.entrypoints).every(text)) errors.push(`${path}.handoff.entrypoints: required string array`);
     else if (clean && array2(handoff.entrypoints).length === 0) errors.push(`${path}.handoff.entrypoints: CLEAN requires at least one entrypoint`);
-    for (const field2 of ["next_owner", "next_action"]) if (!text(handoff[field2])) errors.push(`${path}.handoff.${field2}: required`);
+    for (const field3 of ["next_owner", "next_action"]) if (!text(handoff[field3])) errors.push(`${path}.handoff.${field3}: required`);
   }
 }
 async function validateSuccessorFinalReview(bundle, report, successor, path, base, files, clean, allowPlaceholders, clock, errors) {
   const review = requireObject(successor.final_review, ["mechanism", "status", "reviewer", "implementer", "reviewer_execution", "implementer_execution", "criteria_reviewed", "planning_reviewed", "findings_total", "findings_paid", "unresolved", "evidence_ref"], `${path}.final_review`, errors);
   if (review) {
-    for (const field2 of ["mechanism", "reviewer", "implementer"]) if (!text(review[field2])) errors.push(`${path}.final_review.${field2}: required`);
+    for (const field3 of ["mechanism", "reviewer", "implementer"]) if (!text(review[field3])) errors.push(`${path}.final_review.${field3}: required`);
     if (identity3(review.reviewer) && identity3(review.reviewer) === identity3(review.implementer)) errors.push(`${path}.final_review: reviewer must differ from implementer`);
     const executionIdentities = [];
-    for (const field2 of ["reviewer_execution", "implementer_execution"]) {
-      const execution = requireObject(review[field2], ["harness", "session_id", "receipt_id"], `${path}.final_review.${field2}`, errors);
+    for (const field3 of ["reviewer_execution", "implementer_execution"]) {
+      const execution = requireObject(review[field3], ["harness", "session_id", "receipt_id"], `${path}.final_review.${field3}`, errors);
       if (!execution) continue;
-      for (const key of ["harness", "session_id", "receipt_id"]) if (!text(execution[key])) errors.push(`${path}.final_review.${field2}.${key}: required`);
+      for (const key of ["harness", "session_id", "receipt_id"]) if (!text(execution[key])) errors.push(`${path}.final_review.${field3}.${key}: required`);
       executionIdentities.push([identity3(execution.harness), identity3(execution.session_id), identity3(execution.receipt_id)]);
     }
     if (executionIdentities.length === 2 && stableEqual2(executionIdentities[0], executionIdentities[1])) errors.push(`${path}.final_review: reviewer and implementer require distinct execution identities`);
-    for (const field2 of ["criteria_reviewed", "planning_reviewed"]) {
-      if (typeof review[field2] !== "boolean") errors.push(`${path}.final_review.${field2}: required boolean`);
-      else if (clean && review[field2] !== true) errors.push(`${path}.final_review.${field2}: CLEAN requires true`);
+    for (const field3 of ["criteria_reviewed", "planning_reviewed"]) {
+      if (typeof review[field3] !== "boolean") errors.push(`${path}.final_review.${field3}: required boolean`);
+      else if (clean && review[field3] !== true) errors.push(`${path}.final_review.${field3}: CLEAN requires true`);
     }
     if (clean && review.status !== "passed") errors.push(`${path}.final_review.status: CLEAN requires passed`);
-    for (const field2 of ["findings_total", "findings_paid", "unresolved"]) if (!Number.isInteger(review[field2]) || Number(review[field2]) < 0) errors.push(`${path}.final_review.${field2}: required nonnegative integer`);
+    for (const field3 of ["findings_total", "findings_paid", "unresolved"]) if (!Number.isInteger(review[field3]) || Number(review[field3]) < 0) errors.push(`${path}.final_review.${field3}: required nonnegative integer`);
     if (clean && review.unresolved !== 0) errors.push(`${path}.final_review.unresolved: CLEAN requires zero`);
     if (clean && review.findings_total !== review.findings_paid) errors.push(`${path}.final_review: findings_total must equal findings_paid`);
     const record5 = await evidenceRef(files, base, review.evidence_ref, `${path}.final_review.evidence_ref`, errors, allowPlaceholders, clock, "mister-clean.independent-review");
@@ -22600,14 +22600,14 @@ async function validateDetectorCoverage(record5, report, base, files, clean, all
       ["detector_registry_sha256", sha2569(new TextEncoder().encode(spec.detector))],
       ["runtime_identity_sha256", runtimeIdentitySha256]
     ] : [["detector_sha256", sha2569(new TextEncoder().encode(spec.detector))]];
-    for (const [field2, expected] of [
+    for (const [field3, expected] of [
       ["scope", spec.scope],
       ["command", spec.command],
       ["detector", spec.detector],
       ["command_sha256", sha2569(new TextEncoder().encode(spec.command))],
       ...identityFields
     ]) {
-      if (execution[field2] !== expected) errors.push(`${executionPath}.${field2}: must match canonical ${spec.id} registry entry`);
+      if (execution[field3] !== expected) errors.push(`${executionPath}.${field3}: must match canonical ${spec.id} registry entry`);
     }
     if (!Number.isInteger(execution.exit_code)) errors.push(`${executionPath}.exit_code: required integer`);
     if (!iso2(execution.observed_at)) errors.push(`${executionPath}.observed_at: required ISO-8601 timestamp`);
@@ -22794,8 +22794,8 @@ async function validateRegressionComparatorEvidence(check, checkPath, input) {
       ...requiresDetectorCoverage ? ["detector_id"] : []
     ], comparatorPath, errors);
     if (!comparator) continue;
-    for (const field2 of ["id", "command", "scope", "detector"]) {
-      if (!text(comparator[field2])) errors.push(`${comparatorPath}.${field2}: required`);
+    for (const field3 of ["id", "command", "scope", "detector"]) {
+      if (!text(comparator[field3])) errors.push(`${comparatorPath}.${field3}: required`);
     }
     const comparatorId = String(comparator.id ?? "");
     let registeredDetectorId;
@@ -22814,8 +22814,8 @@ async function validateRegressionComparatorEvidence(check, checkPath, input) {
           errors.push(`${comparatorPath}.detector_id: duplicate detector family within action check`);
         }
         seenComparatorDetectorIds.add(spec.id);
-        for (const [field2, expected] of [["scope", spec.scope], ["command", spec.command], ["detector", spec.detector]]) {
-          if (comparator[field2] !== expected) errors.push(`${comparatorPath}.${field2}: must match canonical ${spec.id} registry entry`);
+        for (const [field3, expected] of [["scope", spec.scope], ["command", spec.command], ["detector", spec.detector]]) {
+          if (comparator[field3] !== expected) errors.push(`${comparatorPath}.${field3}: must match canonical ${spec.id} registry entry`);
         }
       }
     }
@@ -22866,12 +22866,12 @@ async function validateRegressionComparatorEvidence(check, checkPath, input) {
         ["detector_registry_sha256", detectorSha256, "detector registry label"],
         ["runtime_identity_sha256", coverageRuntimeIdentitySha256, "bound detector runtime identity"]
       ] : [["detector_sha256", detectorSha256, "detector registry label"]];
-      for (const [field2, expected, description] of [
+      for (const [field3, expected, description] of [
         ["command_sha256", commandSha256, "comparator command"],
         ...observationIdentityFields
       ]) {
-        if (!(allowPlaceholders && text(observation[field2]) && String(observation[field2]).includes("<")) && observation[field2] !== expected) {
-          errors.push(`${observationPath}.${field2}: must equal the SHA-256 of the ${description}`);
+        if (!(allowPlaceholders && text(observation[field3]) && String(observation[field3]).includes("<")) && observation[field3] !== expected) {
+          errors.push(`${observationPath}.${field3}: must equal the SHA-256 of the ${description}`);
         }
       }
       if (!(allowPlaceholders && text(observation.result_sha256) && observation.result_sha256.includes("<")) && (typeof observation.result_sha256 !== "string" || !HEX643.test(observation.result_sha256))) {
@@ -23055,7 +23055,7 @@ async function loadRegressionValidationContext(bundle, report, manifest2, base, 
     "policy",
     "baseline_object",
     "closing_object",
-    ...REGRESSION_COUNT_FIELDS.filter((field2) => field2 !== "action_checks"),
+    ...REGRESSION_COUNT_FIELDS.filter((field3) => field3 !== "action_checks"),
     "action_checks"
   ], recordPath, errors);
   if (!(/* @__PURE__ */ new Set(["1.2", "1.3", "1.4", "1.5", REGRESSION_DELTA_SCHEMA_VERSION])).has(String(record5.schema_version ?? ""))) {
@@ -23070,17 +23070,17 @@ async function loadRegressionValidationContext(bundle, report, manifest2, base, 
   if (record5.policy !== REGRESSION_POLICY) {
     errors.push(`${recordPath}.policy: expected ${REGRESSION_POLICY}`);
   }
-  for (const field2 of ["policy", "baseline_object", "closing_object"]) {
-    if (control[field2] !== record5[field2]) errors.push(`${recordPath}: bound regression record disagrees on ${field2}`);
+  for (const field3 of ["policy", "baseline_object", "closing_object"]) {
+    if (control[field3] !== record5[field3]) errors.push(`${recordPath}: bound regression record disagrees on ${field3}`);
   }
   if (modern) {
     if (control.accounting_schema !== "1.5") errors.push(`${path}.accounting_schema: must equal 1.5 for regression schema ${schemaVersion}`);
     errors.push(...schema15LegacyNumericFieldErrors({ ...record5, schema_version: "1.5" }, recordPath));
     errors.push(...schema15LegacyNumericFieldErrors({ ...control, schema_version: "1.5" }, path));
   } else {
-    for (const field2 of REGRESSION_COUNT_FIELDS) {
-      const recordValue = field2 === "action_checks" ? array2(record5.action_checks).length : record5[field2];
-      if (control[field2] !== recordValue) errors.push(`${recordPath}: bound regression record disagrees on ${field2}`);
+    for (const field3 of REGRESSION_COUNT_FIELDS) {
+      const recordValue = field3 === "action_checks" ? array2(record5.action_checks).length : record5[field3];
+      if (control[field3] !== recordValue) errors.push(`${recordPath}: bound regression record disagrees on ${field3}`);
     }
   }
   let baselineRepositoryObject;
@@ -23133,12 +23133,12 @@ async function loadRegressionValidationContext(bundle, report, manifest2, base, 
     errors.push(`${recordPath}.closing_object: legacy record must equal report repo.commit`);
   }
   if (!modern) {
-    for (const field2 of REGRESSION_COUNT_FIELDS.filter((name) => name !== "action_checks")) {
-      if (!Number.isInteger(record5[field2]) || Number(record5[field2]) < 0) {
-        errors.push(`${recordPath}.${field2}: required nonnegative integer`);
+    for (const field3 of REGRESSION_COUNT_FIELDS.filter((name) => name !== "action_checks")) {
+      if (!Number.isInteger(record5[field3]) || Number(record5[field3]) < 0) {
+        errors.push(`${recordPath}.${field3}: required nonnegative integer`);
       }
     }
-    const countsValid = REGRESSION_COUNT_FIELDS.filter((field2) => field2 !== "action_checks").every((field2) => Number.isInteger(record5[field2]) && Number(record5[field2]) >= 0);
+    const countsValid = REGRESSION_COUNT_FIELDS.filter((field3) => field3 !== "action_checks").every((field3) => Number.isInteger(record5[field3]) && Number(record5[field3]) >= 0);
     if (countsValid) {
       const baselineExpected = Number(record5.baseline_paid) + Number(record5.baseline_open);
       if (record5.baseline_findings !== baselineExpected) {
@@ -23291,7 +23291,7 @@ function validateActionObservationAccounting(input) {
         { phase: "after", observation_ids: [...afterObservationIds] }
       ]);
       derivedActionObservations.push(modernAction);
-      for (const field2 of [
+      for (const field3 of [
         "before_observation_ids",
         "observed_observation_ids",
         "closing_observation_ids",
@@ -23299,8 +23299,8 @@ function validateActionObservationAccounting(input) {
         "resolved_before_boundary_observation_ids",
         "open_at_boundary_observation_ids"
       ]) {
-        if (!stableEqual2(check[field2], modernAction[field2])) {
-          errors.push(`${checkPath}.${field2}: must equal the comparator-evidence-derived observation set`);
+        if (!stableEqual2(check[field3], modernAction[field3])) {
+          errors.push(`${checkPath}.${field3}: must equal the comparator-evidence-derived observation set`);
         }
       }
     } catch (error) {
@@ -23471,8 +23471,8 @@ async function validateRegressionActionChain(context) {
     if (manifestAction?.hygiene_contract === ACTION_HYGIENE_CONTRACT && !stableEqual2(check.action_hygiene, manifestAction.action_hygiene)) {
       errors.push(`${checkPath}.action_hygiene: must equal the canonical terminal action hygiene summary`);
     }
-    for (const field2 of ["action_id", "before_object", "after_object"]) {
-      if (!text(check[field2])) errors.push(`${checkPath}.${field2}: required`);
+    for (const field3 of ["action_id", "before_object", "after_object"]) {
+      if (!text(check[field3])) errors.push(`${checkPath}.${field3}: required`);
     }
     let beforeRepositoryObject;
     let afterRepositoryObject;
@@ -23506,8 +23506,8 @@ async function validateRegressionActionChain(context) {
     }
     if (!iso2(check.observed_at)) errors.push(`${checkPath}.observed_at: required ISO-8601 timestamp`);
     if (!modern) {
-      for (const field2 of ["introduced", "paid_before_boundary", "open_at_boundary"]) {
-        if (!Number.isInteger(check[field2]) || Number(check[field2]) < 0) errors.push(`${checkPath}.${field2}: required nonnegative integer`);
+      for (const field3 of ["introduced", "paid_before_boundary", "open_at_boundary"]) {
+        if (!Number.isInteger(check[field3]) || Number(check[field3]) < 0) errors.push(`${checkPath}.${field3}: required nonnegative integer`);
       }
       if (Number.isInteger(check.introduced) && Number.isInteger(check.paid_before_boundary) && Number.isInteger(check.open_at_boundary)) {
         const accounted = Number(check.paid_before_boundary) + Number(check.open_at_boundary);
@@ -24218,7 +24218,7 @@ function privilegedContextEscape(value) {
   return false;
 }
 function stepExposesPrivilegedContext(step) {
-  return DECLARATIVE_STEP_FIELDS.some((field2) => privilegedContextEscape(get(step, field2)));
+  return DECLARATIVE_STEP_FIELDS.some((field3) => privilegedContextEscape(get(step, field3)));
 }
 function jobExposesPrivilegedContext(job) {
   return privilegedContextEscape(get(job, "container")) || privilegedContextEscape(get(job, "env"));
@@ -26149,9 +26149,9 @@ function exceptionSignatureErrors(input) {
   if (signature.algorithm !== "Ed25519" || typeof signature.key_id !== "string" || typeof signature.signature_base64url !== "string") {
     errors.push("the ruling signature must be {algorithm: Ed25519, key_id, signature_base64url}");
   }
-  for (const field2 of RULING_DEBT_BINDINGS) {
-    if (canonicalJson(sortedStrings(ruling[field2]) ?? null) !== canonicalJson(sortedStrings(debt[field2] ?? (field2 === "debt_key" ? null : [])) ?? null)) {
-      errors.push(`the signed ruling's ${field2} differs from its debt's`);
+  for (const field3 of RULING_DEBT_BINDINGS) {
+    if (canonicalJson(sortedStrings(ruling[field3]) ?? null) !== canonicalJson(sortedStrings(debt[field3] ?? (field3 === "debt_key" ? null : [])) ?? null)) {
+      errors.push(`the signed ruling's ${field3} differs from its debt's`);
     }
   }
   if (!input.policyBytes) {
@@ -26830,8 +26830,8 @@ function guardAuthorityEnvelope(value, kind, manifest2, bundle, guard, path, err
   }
   if (envelope.request_ref !== manifest2.request_ref) errors.push(`${path}.request_ref: must equal manifest.request_ref`);
   if (envelope.run_id !== bundle.run_id) errors.push(`${path}.run_id: must equal bundle.run_id`);
-  for (const field2 of ["run_id", "round_id", "pod_id", "task_id"]) {
-    if (!text(envelope[field2])) errors.push(`${path}.${field2}: required canonical selected-receipt binding`);
+  for (const field3 of ["run_id", "round_id", "pod_id", "task_id"]) {
+    if (!text(envelope[field3])) errors.push(`${path}.${field3}: required canonical selected-receipt binding`);
   }
   const target = requireExactObject(envelope.target, ["ref", "expected_commit"], `${path}.target`, errors);
   const manifestTarget = object5(object5(manifest2.coordination)?.target);
@@ -26884,8 +26884,8 @@ function guardAuthorityEnvelope(value, kind, manifest2, bundle, guard, path, err
       }
     }
     const fields = ["run_id", "round_id", "pod_id", "task_id"];
-    for (const [index, field2] of fields.entries()) {
-      if (envelope[field2] !== selectedTuple[index]) errors.push(`${path}.${field2}: must equal the selected four-receipt tuple`);
+    for (const [index, field3] of fields.entries()) {
+      if (envelope[field3] !== selectedTuple[index]) errors.push(`${path}.${field3}: must equal the selected four-receipt tuple`);
     }
   }
   if (kind === "commit") {
@@ -27813,9 +27813,9 @@ async function validatePlanning(bundle, repo, files, clean, allowPlaceholders, e
     else if (systemIds.has(system.id)) errors.push(`${spath}.id: duplicate ${JSON.stringify(system.id)}`);
     else systemIds.add(system.id);
     if (!PLANNING_KINDS.has(String(system.kind))) errors.push(`${spath}.kind: expected one of ${JSON.stringify([...PLANNING_KINDS].sort())}`);
-    for (const field2 of ["sources", "schema_sources", "validators"]) {
-      if (!Array.isArray(system[field2]) || array2(system[field2]).length === 0 || !array2(system[field2]).every(text)) {
-        errors.push(`${spath}.${field2}: required nonempty string array`);
+    for (const field3 of ["sources", "schema_sources", "validators"]) {
+      if (!Array.isArray(system[field3]) || array2(system[field3]).length === 0 || !array2(system[field3]).every(text)) {
+        errors.push(`${spath}.${field3}: required nonempty string array`);
       }
     }
     const corpus = requireObject(system.corpus, ["roots", "include_globs", "total", "classified", "unclassified", "artifacts"], `${spath}.corpus`, errors);
@@ -28038,7 +28038,7 @@ async function validateBundleUnsafe(data, bundlePath, options = {}, bound = {}) 
   if (!bundle) return { errors, ok: false };
   if (bundle.record_type !== "mister-clean.closure-bundle") errors.push("$.record_type: expected mister-clean.closure-bundle");
   if (bundle.schema_version !== "1.0") errors.push("$.schema_version: expected 1.0");
-  for (const field2 of ["run_id", "request_ref"]) if (!text(bundle[field2])) errors.push(`$.${field2}: required`);
+  for (const field3 of ["run_id", "request_ref"]) if (!text(bundle[field3])) errors.push(`$.${field3}: required`);
   const base = dirname12(resolve20(bundlePath));
   const reportLoad = await loadRef(ports.files, base, bundle.report, "$.report", errors, allowPlaceholders);
   const manifestLoad = await loadRef(ports.files, base, bundle.manifest, "$.manifest", errors, allowPlaceholders);
@@ -28058,7 +28058,7 @@ async function validateBundleUnsafe(data, bundlePath, options = {}, bound = {}) 
   if (!allowPlaceholders && !iso2(object5(report.target_binding)?.measured_at)) errors.push("$.report.target_binding.measured_at: required ISO-8601 timestamp");
   if (bundle.request_ref !== object5(report.authorization_basis)?.ref) errors.push("$.request_ref: must equal report authorization_basis.ref");
   if (bundle.request_ref !== manifest2.request_ref) errors.push("$.request_ref: must equal manifest request_ref");
-  for (const field2 of ["id", "commit"]) if (object5(report.repo)?.[field2] !== object5(manifest2.repo)?.[field2]) errors.push(`$.report/manifest.repo.${field2}: must match`);
+  for (const field3 of ["id", "commit"]) if (object5(report.repo)?.[field3] !== object5(manifest2.repo)?.[field3]) errors.push(`$.report/manifest.repo.${field3}: must match`);
   if (report.mode !== manifest2.mode) errors.push("$.report/manifest.mode: must match");
   const reportActions = array2(report.actions).map(object5).filter(Boolean);
   const manifestActions = array2(manifest2.actions).map(object5).filter(Boolean);
@@ -30607,8 +30607,8 @@ function comparatorRecords(context, before, after, actionId2) {
     const first = beforeById.get(detectorId);
     const last = afterById.get(detectorId);
     if (!first || !last) throw new Error(`missing ${detectorId} action-bound detector execution`);
-    for (const field2 of ["scope", "command", "detector", "command_sha256", "detector_registry_sha256", "runtime_identity_sha256"]) {
-      if (first[field2] !== last[field2]) throw new Error(`${detectorId} ${field2} changed across the frozen action boundary`);
+    for (const field3 of ["scope", "command", "detector", "command_sha256", "detector_registry_sha256", "runtime_identity_sha256"]) {
+      if (first[field3] !== last[field3]) throw new Error(`${detectorId} ${field3} changed across the frozen action boundary`);
     }
     const comparatorId = `${actionId2}:${detectorId}`;
     const observation = (phase, execution, snapshot) => {
@@ -31444,6 +31444,490 @@ var nodeCloseoutEngine = {
   generatePackageManifest
 };
 
+// src/eval-row.ts
+var EVAL_ROW_VERSIONS = ["1", "2"];
+var EVAL_ROW_SCHEMA_IDS = {
+  "1": "mister-clean.eval-row/1",
+  "2": "mister-clean.eval-row/2"
+};
+var TASK_KINDS = ["writer", "judge", "other"];
+var IDENTITY_SOURCES = ["route_response", "harness_log", "config", "pane_title"];
+var DATA_RETENTIONS = ["may_retain_or_train", "no_train", "unknown"];
+var SELECTIONS = ["cheapest_accepted", "best_unaccepted"];
+var EXHAUSTION_KINDS = ["none", "context", "output_tokens", "time", "rate_limit", "credit", "other"];
+var TOKENS_SOURCES = ["route_usage", "harness_log", "none"];
+var COST_SOURCES = ["route_reported", "computed_from_price", "free", "unpriced"];
+var TIERS = ["system_one", "specialised", "cheap_generalist", "frontier", "tailored"];
+var TIER_REGISTRY_VERSIONS = ["tier-drop.registry/1", "tier-drop.registry/2"];
+var EVIDENCE_KINDS = ["harness_log", "answer", "gate_receipt", "judge_input"];
+var NOT_STARTED_KINDS = ["host_probe", "host_caps", "host_family_rule", "seat_start", "other"];
+var GATE_OUTCOMES = {
+  "1": ["accepted", "rejected", "not_judged", "error"],
+  "2": ["accepted", "rejected", "not_judged", "error", "not_started"]
+};
+var PHASE_SCOUT_LABEL_PREFIX = "isolated phase, stand-in inputs";
+var SHA256_PATTERN = "^[0-9a-f]{64}$";
+var GIT_COMMIT_PATTERN = "^[0-9a-f]{40}$";
+var DECIMAL_PATTERN = "^(0|[1-9][0-9]*)(\\.[0-9]{1,8})?$";
+var RELATIVE_PATH_FORBIDDEN_PATTERNS = [
+  "^[/\\\\~]",
+  "^[A-Za-z][A-Za-z0-9+.-]*:",
+  "(^|[/\\\\])\\.\\.([/\\\\]|$)"
+];
+var SHA2562 = new RegExp(SHA256_PATTERN, "u");
+var GIT_COMMIT = new RegExp(GIT_COMMIT_PATTERN, "u");
+var DECIMAL = new RegExp(DECIMAL_PATTERN, "u");
+var FORBIDDEN_PATHS = RELATIVE_PATH_FORBIDDEN_PATTERNS.map((pattern) => new RegExp(pattern, "u"));
+function field2(name, kind, nullable = false) {
+  return { name, kind, nullable };
+}
+function enumOf(values) {
+  return { type: "enum", values };
+}
+var TEXT = { type: "string" };
+var DIGEST = { type: "sha256" };
+var PATH = { type: "relative_path" };
+var COUNT = { type: "integer", minimum: 0 };
+var EVIDENCE_REFERENCE = {
+  type: "object",
+  fields: [field2("path", PATH), field2("sha256", DIGEST)]
+};
+var FIELDS_V1 = [
+  field2("schema", enumOf([EVAL_ROW_SCHEMA_IDS["1"]])),
+  field2("row_id", DIGEST),
+  field2("emitted_at", { type: "timestamp" }),
+  field2("emitter", { type: "object", fields: [field2("repo", TEXT), field2("commit", { type: "git_commit" })] }),
+  field2("run_id", TEXT),
+  field2("lineage_id", TEXT),
+  field2("task_id", TEXT),
+  field2("task_kind", enumOf(TASK_KINDS)),
+  field2("input_sha256", DIGEST),
+  field2("attempt", { type: "integer", minimum: 1 }),
+  field2("harness", TEXT),
+  field2("harness_version", TEXT, true),
+  field2("model_requested", TEXT),
+  field2("model_served", TEXT, true),
+  field2("route", TEXT),
+  field2("serving_provider", TEXT, true),
+  field2("identity_source", enumOf(IDENTITY_SOURCES)),
+  field2("reasoning", TEXT),
+  field2("reasoning_param", TEXT, true),
+  field2("free_route", { type: "boolean" }),
+  field2("data_retention", enumOf(DATA_RETENTIONS)),
+  field2("gate_outcome", enumOf(GATE_OUTCOMES["1"])),
+  field2("gate_receipt", EVIDENCE_REFERENCE, true),
+  field2("selection", enumOf(SELECTIONS), true),
+  field2("finding_classes", {
+    type: "array",
+    minItems: 0,
+    items: {
+      type: "object",
+      fields: [field2("class", TEXT), field2("count", { type: "integer", minimum: 1 }), field2("blocking", { type: "boolean" })]
+    }
+  }),
+  field2("exhaustion", {
+    type: "object",
+    fields: [field2("exhausted", { type: "boolean" }), field2("kind", enumOf(EXHAUSTION_KINDS)), field2("detail", TEXT, true)]
+  }),
+  field2("started_at", { type: "timestamp" }),
+  field2("finished_at", { type: "timestamp" }),
+  field2("wall_time_ms", COUNT),
+  field2("tokens", {
+    type: "object",
+    fields: [field2("input", COUNT, true), field2("output", COUNT, true), field2("reasoning", COUNT, true), field2("cached_input", COUNT, true)]
+  }),
+  field2("tokens_source", enumOf(TOKENS_SOURCES)),
+  field2("cost_usd", { type: "decimal" }, true),
+  field2("cost_source", enumOf(COST_SOURCES)),
+  field2(
+    "price_ref",
+    {
+      type: "object",
+      fields: [field2("export_version", TEXT), field2("export_sha256", DIGEST), field2("record", TEXT), field2("stale", { type: "true" }, true)]
+    },
+    true
+  ),
+  field2("model_ref", TEXT, true),
+  field2("route_ref", TEXT, true),
+  field2("tier", enumOf(TIERS), true),
+  field2(
+    "tier_registry",
+    {
+      type: "object",
+      fields: [field2("schema_version", enumOf(TIER_REGISTRY_VERSIONS)), field2("sha256", DIGEST), field2("model_id", TEXT)]
+    },
+    true
+  ),
+  field2("evidence", {
+    type: "array",
+    minItems: 1,
+    items: { type: "object", fields: [field2("kind", enumOf(EVIDENCE_KINDS)), field2("path", PATH), field2("sha256", DIGEST)] }
+  })
+];
+var VERSION_2_REPLACEMENTS = [
+  field2("schema", enumOf([EVAL_ROW_SCHEMA_IDS["2"]])),
+  field2("gate_outcome", enumOf(GATE_OUTCOMES["2"]))
+];
+var VERSION_2_ADDITIONS = [
+  field2(
+    "not_started",
+    {
+      type: "object",
+      fields: [
+        field2("kind", enumOf(NOT_STARTED_KINDS)),
+        field2("detail", TEXT),
+        field2("operation_record", EVIDENCE_REFERENCE, true)
+      ]
+    },
+    true
+  ),
+  field2("label", TEXT, true)
+];
+var DECLARATIONS = {
+  "1": FIELDS_V1,
+  "2": [
+    ...FIELDS_V1.map((base) => VERSION_2_REPLACEMENTS.find((replacement) => replacement.name === base.name) ?? base),
+    ...VERSION_2_ADDITIONS
+  ]
+};
+function isRecord2(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function typeName(value) {
+  if (value === null) return "null";
+  return Array.isArray(value) ? "array" : typeof value;
+}
+function shown(value) {
+  const text3 = JSON.stringify(value) ?? String(value);
+  return text3.length > 48 ? `${text3.slice(0, 45)}...` : text3;
+}
+function stringField(row, key) {
+  const value = row[key];
+  return typeof value === "string" ? value : void 0;
+}
+function versionOf(schema) {
+  return EVAL_ROW_VERSIONS.find((version) => EVAL_ROW_SCHEMA_IDS[version] === schema);
+}
+function expectation(kind) {
+  switch (kind.type) {
+    case "string":
+      return "a string";
+    case "sha256":
+      return "a string of 64 lowercase hex digits";
+    case "git_commit":
+      return "a string of 40 lowercase hex digits";
+    case "timestamp":
+      return "a UTC timestamp YYYY-MM-DDTHH:MM:SS.sssZ";
+    case "decimal":
+      return "a decimal string with at most 8 places";
+    case "relative_path":
+      return "a relative path string";
+    case "boolean":
+      return "a boolean";
+    case "true":
+      return "true or null";
+    case "integer":
+      return `an integer of at least ${kind.minimum}`;
+    case "enum":
+      return `one of ${kind.values.join(", ")}`;
+    case "object":
+      return "an object";
+    case "array":
+      return "an array";
+  }
+}
+function validateString(value, kind, path, report, accept, code) {
+  if (typeof value !== "string") {
+    report(path, "R4_wrong_type", `expected ${expectation(kind)}, got ${typeName(value)}`);
+  } else if (!accept(value)) {
+    report(path, code, `expected ${expectation(kind)}, got ${shown(value)}`);
+  }
+}
+function validateValue(value, kind, nullable, path, report) {
+  if (value === null) {
+    if (!nullable) report(path, "R4_wrong_type", `expected ${expectation(kind)}, got null`);
+    return;
+  }
+  switch (kind.type) {
+    case "string":
+      if (typeof value !== "string") report(path, "R4_wrong_type", `expected a string, got ${typeName(value)}`);
+      return;
+    case "sha256":
+      validateString(value, kind, path, report, (text3) => SHA2562.test(text3), "R4_bad_format");
+      return;
+    case "git_commit":
+      validateString(value, kind, path, report, (text3) => GIT_COMMIT.test(text3), "R4_bad_format");
+      return;
+    case "timestamp":
+      validateString(value, kind, path, report, (text3) => isTimestamp(text3, "canonical_utc"), "R4_bad_format");
+      return;
+    case "decimal":
+      validateString(value, kind, path, report, (text3) => DECIMAL.test(text3), "R4_bad_format");
+      return;
+    case "relative_path":
+      if (typeof value !== "string") report(path, "R4_wrong_type", `expected a string, got ${typeName(value)}`);
+      else if (value.length === 0 || FORBIDDEN_PATHS.some((forbidden) => forbidden.test(value))) {
+        report(path, "R7_path_not_relative", "a path must be non-empty, relative to the run folder, and have no .. segment");
+      }
+      return;
+    case "boolean":
+      if (typeof value !== "boolean") report(path, "R4_wrong_type", `expected a boolean, got ${typeName(value)}`);
+      return;
+    case "true":
+      if (typeof value !== "boolean") report(path, "R4_wrong_type", `expected true or null, got ${typeName(value)}`);
+      else if (!value) report(path, "R4_bad_format", "expected true or null, got false");
+      return;
+    case "integer":
+      if (typeof value !== "number" || !Number.isSafeInteger(value)) {
+        report(path, "R4_wrong_type", `expected an integer, got ${typeof value === "number" ? shown(value) : typeName(value)}`);
+      } else if (value < kind.minimum) {
+        report(path, "R4_out_of_range", `expected ${expectation(kind)}, got ${value}`);
+      }
+      return;
+    case "enum":
+      if (typeof value !== "string") report(path, "R4_wrong_type", `expected a string, got ${typeName(value)}`);
+      else if (!kind.values.includes(value)) report(path, "R5_not_in_set", `expected ${expectation(kind)}, got ${shown(value)}`);
+      return;
+    case "object": {
+      if (!isRecord2(value)) {
+        report(path, "R4_wrong_type", `expected an object, got ${typeName(value)}`);
+        return;
+      }
+      const declared = new Set(kind.fields.map((entry) => entry.name));
+      for (const key of Object.keys(value)) {
+        if (!declared.has(key)) report(`${path}.${key}`, "R2_unknown_key", "key is not declared for this version");
+      }
+      for (const entry of kind.fields) {
+        const entryPath = `${path}.${entry.name}`;
+        if (!Object.hasOwn(value, entry.name)) {
+          report(entryPath, "R3_missing_key", entry.nullable ? "required key is absent; a nullable key carries null" : "required key is absent");
+        } else {
+          validateValue(value[entry.name], entry.kind, entry.nullable, entryPath, report);
+        }
+      }
+      return;
+    }
+    case "array":
+      if (!Array.isArray(value)) {
+        report(path, "R4_wrong_type", `expected an array, got ${typeName(value)}`);
+        return;
+      }
+      if (value.length < kind.minItems) report(path, "R7_too_few_items", `expected at least ${kind.minItems} entries, got ${value.length}`);
+      value.forEach((item, index) => validateValue(item, kind.items, false, `${path}[${index}]`, report));
+      return;
+  }
+}
+var ID_STRING_KEYS = ["run_id", "lineage_id", "task_id", "harness", "model_requested", "route", "reasoning"];
+function computeEvalRowId(row) {
+  const parts = {};
+  for (const key of ID_STRING_KEYS) {
+    const value = row[key];
+    if (typeof value !== "string") return void 0;
+    parts[key] = value;
+  }
+  const attempt = row.attempt;
+  if (typeof attempt !== "number" || !Number.isSafeInteger(attempt)) return void 0;
+  parts.attempt = attempt;
+  try {
+    return canonicalSha256(parts);
+  } catch {
+    return void 0;
+  }
+}
+function checkDependencies(row, version, report) {
+  const outcome = stringField(row, "gate_outcome");
+  const outcomeKnown = outcome !== void 0 && GATE_OUTCOMES[version].includes(outcome);
+  if (outcomeKnown && Object.hasOwn(row, "gate_receipt")) {
+    const needsReceipt = outcome === "accepted" || outcome === "rejected";
+    if (needsReceipt !== (row.gate_receipt !== null)) {
+      report(
+        "$.gate_receipt",
+        "R7_gate_receipt_dependency",
+        needsReceipt ? `gate_outcome ${outcome} requires a gate_receipt` : `gate_outcome ${outcome} requires gate_receipt null`
+      );
+    }
+  }
+  const costSource = stringField(row, "cost_source");
+  const cost = row.cost_usd;
+  if (Object.hasOwn(row, "cost_usd") && (cost === null || typeof cost === "string" && DECIMAL.test(cost))) {
+    if (costSource === "free" && cost !== "0") report("$.cost_usd", "R7_cost_free_not_zero", `a free row carries cost_usd "0", got ${shown(cost)}`);
+    if (costSource === "unpriced" && cost !== null) report("$.cost_usd", "R7_cost_unpriced_not_null", `an unpriced row carries cost_usd null, got ${shown(cost)}`);
+  }
+  if (costSource === "computed_from_price" && Object.hasOwn(row, "price_ref") && row.price_ref === null) {
+    report("$.price_ref", "R7_price_ref_required", "cost_source computed_from_price requires a price_ref");
+  }
+  if (Object.hasOwn(row, "tier") && Object.hasOwn(row, "tier_registry")) {
+    const hasTier = row.tier !== null;
+    if (hasTier !== (row.tier_registry !== null)) {
+      report("$.tier_registry", "R7_tier_registry_dependency", hasTier ? "a tier requires its tier_registry" : "tier_registry requires a tier; both are null together");
+    }
+  }
+  const findings = row.finding_classes;
+  if (Array.isArray(findings)) {
+    let previous;
+    findings.forEach((entry, index) => {
+      const name = isRecord2(entry) ? entry.class : void 0;
+      if (typeof name !== "string") {
+        previous = void 0;
+        return;
+      }
+      if (previous !== void 0 && name === previous) {
+        report(`$.finding_classes[${index}].class`, "R7_finding_classes_repeated", `class ${shown(name)} appears more than once`);
+      } else if (previous !== void 0 && name < previous) {
+        report(`$.finding_classes[${index}].class`, "R7_finding_classes_unsorted", `class ${shown(name)} sorts before ${shown(previous)}`);
+      }
+      previous = name;
+    });
+  }
+  if (version === "2") {
+    if (outcomeKnown && Object.hasOwn(row, "not_started")) {
+      const notStarted = outcome === "not_started";
+      if (notStarted !== (row.not_started !== null)) {
+        report(
+          "$.not_started",
+          "R8_not_started_dependency",
+          notStarted ? "gate_outcome not_started requires a not_started object" : `gate_outcome ${outcome} requires not_started null`
+        );
+      }
+      if (notStarted && Object.hasOwn(row, "selection") && row.selection !== null) {
+        report("$.selection", "R8_not_started_selection", "a not_started row carries selection null");
+      }
+      if (notStarted && Array.isArray(findings) && findings.length > 0) {
+        report("$.finding_classes", "R8_not_started_findings", "a not_started row carries no finding classes");
+      }
+    }
+    const label = stringField(row, "label");
+    if (label?.startsWith(PHASE_SCOUT_LABEL_PREFIX) === true && outcome === "accepted") {
+      report("$.label", "R8_label_accepted", "a phase scout row is never accepted");
+    }
+  }
+}
+function countRow(row, version, tally) {
+  tally.versions[version] += 1;
+  const outcome = stringField(row, "gate_outcome");
+  if (outcome === void 0 || !GATE_OUTCOMES[version].includes(outcome)) return;
+  if (outcome === "not_started") {
+    tally.notStarted += 1;
+    return;
+  }
+  tally.results += 1;
+  tally.byOutcome.set(outcome, (tally.byOutcome.get(outcome) ?? 0) + 1);
+}
+function splitLines2(text3) {
+  if (text3.length === 0) return { rows: [], finalLf: true };
+  const rows = text3.split("\n");
+  const finalLf = text3.endsWith("\n");
+  if (finalLf) rows.pop();
+  return { rows, finalLf };
+}
+function countLines(bytes2) {
+  let lines2 = 0;
+  for (const byte of bytes2) if (byte === 10) lines2 += 1;
+  return bytes2.length > 0 && bytes2[bytes2.length - 1] !== 10 ? lines2 + 1 : lines2;
+}
+function sidecarState(bytes2, sidecar, allowUnclosed) {
+  if (sidecar === null) {
+    if (allowUnclosed) return { closed: "unclosed" };
+    return {
+      closed: "sidecar_missing",
+      problem: { line: null, path: "sidecar", code: "R10_sidecar_missing", detail: "the file has no sha256 sidecar; pass --no-sidecar to validate an unclosed file" }
+    };
+  }
+  const token = sidecar.trim().split(/\s+/u)[0] ?? "";
+  if (!SHA2562.test(token)) {
+    return {
+      closed: "sidecar_mismatch",
+      problem: { line: null, path: "sidecar", code: "R10_sidecar_malformed", detail: "the sidecar's first token must be 64 lowercase hex digits" }
+    };
+  }
+  const digest4 = sha256Bytes(bytes2);
+  if (token !== digest4) {
+    return {
+      closed: "sidecar_mismatch",
+      problem: { line: null, path: "sidecar", code: "R10_sidecar_mismatch", detail: `the sidecar names ${token} but the file's sha256 is ${digest4}` }
+    };
+  }
+  return { closed: "sidecar_match" };
+}
+function validateEvalRowFile(jsonl, sidecar, options = {}) {
+  const problems = [];
+  const tally = { versions: { "1": 0, "2": 0 }, results: 0, notStarted: 0, byOutcome: /* @__PURE__ */ new Map() };
+  const closeState = sidecarState(jsonl, sidecar, options.allowUnclosed === true);
+  let lines2 = countLines(jsonl);
+  let text3;
+  try {
+    text3 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(jsonl);
+  } catch {
+    problems.push({ line: null, path: "$", code: "R9_invalid_utf8", detail: "the file is not valid UTF-8" });
+  }
+  if (text3 !== void 0) {
+    const split = splitLines2(text3);
+    lines2 = split.rows.length;
+    const seenRowIds = /* @__PURE__ */ new Map();
+    split.rows.forEach((raw, index) => {
+      const line = index + 1;
+      const report = (path, code, detail) => problems.push({ line, path, code, detail });
+      let content = raw;
+      if (content.endsWith("\r")) {
+        report("$", "R9_crlf", "lines end with LF only, not CRLF");
+        content = content.slice(0, -1);
+      }
+      if (!split.finalLf && line === split.rows.length) report("$", "R9_missing_final_lf", "the last line does not end with LF");
+      if (content.trim().length === 0) {
+        report("$", "R9_blank_line", "a blank or whitespace-only line is not a row");
+        return;
+      }
+      let parsed;
+      try {
+        parsed = JSON.parse(content);
+      } catch {
+        report("$", "R9_not_json", "the line is not valid JSON");
+        return;
+      }
+      if (!isRecord2(parsed)) {
+        report("$", "R4_wrong_type", `expected an object, got ${typeName(parsed)}`);
+        return;
+      }
+      let canonical2;
+      try {
+        canonical2 = canonicalJson(parsed);
+      } catch {
+        canonical2 = void 0;
+      }
+      if (canonical2 !== content) report("$", "R9_not_canonical", "the line is not byte-equal to the canonical JSON (RFC 8785) of what it parses to");
+      const version = versionOf(parsed.schema);
+      if (version === void 0) {
+        report("$.schema", "R1_schema_value", Object.hasOwn(parsed, "schema") ? `expected one of ${Object.values(EVAL_ROW_SCHEMA_IDS).join(", ")}, got ${shown(parsed.schema)}` : "required key is absent");
+        return;
+      }
+      validateValue(parsed, { type: "object", fields: DECLARATIONS[version] }, false, "$", report);
+      const rowId = parsed.row_id;
+      if (typeof rowId === "string" && SHA2562.test(rowId)) {
+        const expected = computeEvalRowId(parsed);
+        if (expected !== void 0 && expected !== rowId) {
+          report("$.row_id", "R6_row_id_mismatch", `the sha256 of the canonical identity object is ${expected}, the row says ${rowId}`);
+        }
+        const first = seenRowIds.get(rowId);
+        if (first === void 0) seenRowIds.set(rowId, line);
+        else report("$.row_id", "R9_duplicate_row_id", `row_id repeats the one on line ${first}`);
+      }
+      checkDependencies(parsed, version, report);
+      countRow(parsed, version, tally);
+    });
+  }
+  if (closeState.problem !== void 0) problems.push(closeState.problem);
+  const byGateOutcome = {};
+  for (const key of [...tally.byOutcome.keys()].sort()) byGateOutcome[key] = tally.byOutcome.get(key) ?? 0;
+  return {
+    valid: problems.length === 0,
+    closed: closeState.closed,
+    lines: lines2,
+    versions: { "1": tally.versions["1"], "2": tally.versions["2"] },
+    problems,
+    summary: { results: tally.results, not_started: tally.notStarted, by_gate_outcome: byGateOutcome }
+  };
+}
+
 // src/mister-clean-invocation-journal.ts
 import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync7, readFileSync as readFileSync17 } from "fs";
 import { createHash as createHash26, randomUUID as randomUUID7 } from "crypto";
@@ -32059,9 +32543,9 @@ function runReceiptErrors(value) {
   } else if (validation) {
     if (typeof validation.bundle_sha256 !== "string" || !HEX646.test(validation.bundle_sha256)) errors.push("$.validation.bundle_sha256: expected lowercase SHA-256");
     if (validation.subject_commit !== null && (typeof validation.subject_commit !== "string" || !HEX40.test(validation.subject_commit))) errors.push("$.validation.subject_commit: expected null or Git object id");
-    for (const field2 of ["trust_policy_pins", "trust_policy_pins_used"]) {
-      const pins = validation[field2];
-      if (!Array.isArray(pins) || pins.some((pin) => typeof pin !== "string" || !HEX646.test(pin))) errors.push(`$.validation.${field2}: expected lowercase SHA-256 array`);
+    for (const field3 of ["trust_policy_pins", "trust_policy_pins_used"]) {
+      const pins = validation[field3];
+      if (!Array.isArray(pins) || pins.some((pin) => typeof pin !== "string" || !HEX646.test(pin))) errors.push(`$.validation.${field3}: expected lowercase SHA-256 array`);
     }
     if (typeof validation.live !== "boolean") errors.push("$.validation.live: expected boolean");
   }
@@ -32890,13 +33374,44 @@ async function runAction(args, io, runtimeAttestation) {
   io.stdout(`${status.toLocaleUpperCase("und")} action=${result.actionId} object=${result.repositoryObject.sha256} bundle=${result.bundlePath}`);
   return 0;
 }
+function runValidateEvalRows(path, args, io) {
+  const sidecarOption = removeOption(args, "--sidecar");
+  const noSidecar = removeFlag(args, "--no-sidecar");
+  const json = removeFlag(args, "--json");
+  assertNoArgs(args);
+  if (noSidecar && sidecarOption !== void 0) throw new UsageError("--sidecar and --no-sidecar cannot be combined");
+  let bytes2;
+  try {
+    bytes2 = readFileSync22(path);
+  } catch (error) {
+    io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
+  const sidecarPath = sidecarOption ?? join23(dirname20(path), `${basename15(path, extname6(path))}.sha256`);
+  const sidecar = noSidecar || !existsSync18(sidecarPath) ? null : readFileSync22(sidecarPath, "utf8");
+  const report = validateEvalRowFile(bytes2, sidecar, { allowUnclosed: noSidecar });
+  if (json) {
+    io.stdout(JSON.stringify(report, null, 2));
+    return report.valid ? 0 : 1;
+  }
+  if (!report.valid) {
+    for (const problem of report.problems) {
+      io.stderr(`ERROR: ${problem.line === null ? "file" : `line ${problem.line}`} ${problem.path} ${problem.code}: ${problem.detail}`);
+    }
+    io.stderr(`FAIL errors=${report.problems.length}`);
+    return 1;
+  }
+  io.stdout(`PASS kind=eval-rows path=${path} closed=${report.closed} lines=${report.lines} results=${report.summary.results} not_started=${report.summary.not_started}`);
+  return 0;
+}
 async function runValidate(args, io, runtimeAttestation, onValidated) {
   const kind = args.shift();
   const path = args.shift();
-  if (!kind || !(/* @__PURE__ */ new Set(["report", "manifest", "bundle"])).has(kind)) {
-    throw new UsageError("validate requires report, manifest, or bundle");
+  if (!kind || !(/* @__PURE__ */ new Set(["report", "manifest", "bundle", "eval-rows"])).has(kind)) {
+    throw new UsageError("validate requires report, manifest, bundle, or eval-rows");
   }
   if (!path) throw new UsageError(`validate ${kind} requires a path`);
+  if (kind === "eval-rows") return runValidateEvalRows(path, args, io);
   const template = removeFlag(args, "--template");
   const structural = removeFlag(args, "--structural");
   const repo = removeOption(args, "--repo");
