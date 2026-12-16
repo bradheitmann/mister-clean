@@ -35,6 +35,7 @@ import {
 import { TRUST_POLICY_PIN_FLAG, trustPolicyPins, validateReceiptVerdict } from "./closeout/trust-root.js";
 import type { FileRuntimeAttestationBinding } from "./runtime-binding.js";
 import { canonicalJson } from "./canonical-json.js";
+import { validateDecisionEvidenceFile } from "./decision-evidence.js";
 import { validateEvalRowFile } from "./eval-row.js";
 import type { ValidatedBundleBinding } from "./closeout/bundle-runtime.js";
 import type { MisterCleanRunLifecycle } from "./mister-clean-lifecycle.js";
@@ -340,7 +341,21 @@ interface ValidatedBundle {
   readonly validation: ReceiptValidation;
 }
 
-function runValidateEvalRows(path: string, args: string[], io: CliIO): number {
+interface RecordFileReport {
+  readonly valid: boolean;
+  readonly closed: string;
+  readonly lines: number;
+  readonly problems: ReadonlyArray<{ readonly line: number | null; readonly path: string; readonly code: string; readonly detail: string }>;
+}
+
+function runValidateRecordFile<Report extends RecordFileReport>(
+  kind: string,
+  validate: (bytes: Uint8Array, sidecar: string | null, options: { readonly allowUnclosed: boolean }) => Report,
+  summarize: (report: Report) => string,
+  path: string,
+  args: string[],
+  io: CliIO,
+): number {
   const sidecarOption = removeOption(args, "--sidecar");
   const noSidecar = removeFlag(args, "--no-sidecar");
   const json = removeFlag(args, "--json");
@@ -355,7 +370,7 @@ function runValidateEvalRows(path: string, args: string[], io: CliIO): number {
   }
   const sidecarPath = sidecarOption ?? join(dirname(path), `${basename(path, extname(path))}.sha256`);
   const sidecar = noSidecar || !existsSync(sidecarPath) ? null : readFileSync(sidecarPath, "utf8");
-  const report = validateEvalRowFile(bytes, sidecar, { allowUnclosed: noSidecar });
+  const report = validate(bytes, sidecar, { allowUnclosed: noSidecar });
   if (json) {
     io.stdout(JSON.stringify(report, null, 2));
     return report.valid ? 0 : 1;
@@ -367,8 +382,23 @@ function runValidateEvalRows(path: string, args: string[], io: CliIO): number {
     io.stderr(`FAIL errors=${report.problems.length}`);
     return 1;
   }
-  io.stdout(`PASS kind=eval-rows path=${path} closed=${report.closed} lines=${report.lines} results=${report.summary.results} not_started=${report.summary.not_started}`);
+  io.stdout(`PASS kind=${kind} path=${path} closed=${report.closed} lines=${report.lines} ${summarize(report)}`);
   return 0;
+}
+
+function runValidateEvalRows(path: string, args: string[], io: CliIO): number {
+  return runValidateRecordFile("eval-rows", validateEvalRowFile, (report) => `results=${report.summary.results} not_started=${report.summary.not_started}`, path, args, io);
+}
+
+function runValidateDecisionEvidence(path: string, args: string[], io: CliIO): number {
+  return runValidateRecordFile(
+    "decision-evidence",
+    validateDecisionEvidenceFile,
+    (report) => `decisions=${report.summary.decisions} aggregates=${report.summary.aggregates}`,
+    path,
+    args,
+    io,
+  );
 }
 
 async function runValidate(
@@ -379,11 +409,12 @@ async function runValidate(
 ): Promise<number> {
   const kind = args.shift();
   const path = args.shift();
-  if (!kind || !new Set(["report", "manifest", "bundle", "eval-rows"]).has(kind)) {
-    throw new UsageError("validate requires report, manifest, bundle, or eval-rows");
+  if (!kind || !new Set(["report", "manifest", "bundle", "eval-rows", "decision-evidence"]).has(kind)) {
+    throw new UsageError("validate requires report, manifest, bundle, eval-rows, or decision-evidence");
   }
   if (!path) throw new UsageError(`validate ${kind} requires a path`);
   if (kind === "eval-rows") return runValidateEvalRows(path, args, io);
+  if (kind === "decision-evidence") return runValidateDecisionEvidence(path, args, io);
   const template = removeFlag(args, "--template");
   const structural = removeFlag(args, "--structural");
   const repo = removeOption(args, "--repo");
