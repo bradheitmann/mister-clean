@@ -3994,10 +3994,10 @@ var require_resolve_block_map = __commonJS({
       let offset = bm.offset;
       let commentEnd = null;
       for (const collItem of bm.items) {
-        const { start, key, sep: sep21, value } = collItem;
+        const { start, key, sep: sep22, value } = collItem;
         const keyProps = resolveProps.resolveProps(start, {
           indicator: "explicit-key-ind",
-          next: key ?? sep21?.[0],
+          next: key ?? sep22?.[0],
           offset,
           onError,
           parentIndent: bm.indent,
@@ -4011,7 +4011,7 @@ var require_resolve_block_map = __commonJS({
             else if ("indent" in key && key.indent !== bm.indent)
               onError(offset, "BAD_INDENT", startColMsg);
           }
-          if (!keyProps.anchor && !keyProps.tag && !sep21) {
+          if (!keyProps.anchor && !keyProps.tag && !sep22) {
             commentEnd = keyProps.end;
             if (keyProps.comment) {
               if (map2.comment)
@@ -4035,7 +4035,7 @@ var require_resolve_block_map = __commonJS({
         ctx.atKey = false;
         if (utilMapIncludes.mapIncludes(ctx, map2.items, keyNode))
           onError(keyStart, "DUPLICATE_KEY", "Map keys must be unique");
-        const valueProps = resolveProps.resolveProps(sep21 ?? [], {
+        const valueProps = resolveProps.resolveProps(sep22 ?? [], {
           indicator: "map-value-ind",
           next: value,
           offset: keyNode.range[2],
@@ -4051,7 +4051,7 @@ var require_resolve_block_map = __commonJS({
             if (ctx.options.strict && keyProps.start < valueProps.found.offset - 1024)
               onError(keyNode.range, "KEY_OVER_1024_CHARS", "The : indicator must be at most 1024 chars after the start of an implicit block mapping key");
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep21, null, valueProps, onError);
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : composeEmptyNode(ctx, offset, sep22, null, valueProps, onError);
           if (ctx.schema.compat)
             utilFlowIndentCheck.flowIndentCheck(bm.indent, value, onError);
           offset = valueNode.range[2];
@@ -4142,7 +4142,7 @@ var require_resolve_end = __commonJS({
       let comment = "";
       if (end) {
         let hasSpace = false;
-        let sep21 = "";
+        let sep22 = "";
         for (const token of end) {
           const { source, type } = token;
           switch (type) {
@@ -4156,13 +4156,13 @@ var require_resolve_end = __commonJS({
               if (!comment)
                 comment = cb;
               else
-                comment += sep21 + cb;
-              sep21 = "";
+                comment += sep22 + cb;
+              sep22 = "";
               break;
             }
             case "newline":
               if (comment)
-                sep21 += source;
+                sep22 += source;
               hasSpace = true;
               break;
             default:
@@ -4205,18 +4205,18 @@ var require_resolve_flow_collection = __commonJS({
       let offset = fc.offset + fc.start.source.length;
       for (let i = 0; i < fc.items.length; ++i) {
         const collItem = fc.items[i];
-        const { start, key, sep: sep21, value } = collItem;
+        const { start, key, sep: sep22, value } = collItem;
         const props = resolveProps.resolveProps(start, {
           flow: fcName,
           indicator: "explicit-key-ind",
-          next: key ?? sep21?.[0],
+          next: key ?? sep22?.[0],
           offset,
           onError,
           parentIndent: fc.indent,
           startOnNewline: false
         });
         if (!props.found) {
-          if (!props.anchor && !props.tag && !sep21 && !value) {
+          if (!props.anchor && !props.tag && !sep22 && !value) {
             if (i === 0 && props.comma)
               onError(props.comma, "UNEXPECTED_TOKEN", `Unexpected , in ${fcName}`);
             else if (i < fc.items.length - 1)
@@ -4270,8 +4270,8 @@ var require_resolve_flow_collection = __commonJS({
             }
           }
         }
-        if (!isMap && !sep21 && !props.found) {
-          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep21, null, props, onError);
+        if (!isMap && !sep22 && !props.found) {
+          const valueNode = value ? composeNode(ctx, value, props, onError) : composeEmptyNode(ctx, props.end, sep22, null, props, onError);
           coll.items.push(valueNode);
           offset = valueNode.range[2];
           if (isBlock(value))
@@ -4283,7 +4283,7 @@ var require_resolve_flow_collection = __commonJS({
           if (isBlock(key))
             onError(keyNode.range, "BLOCK_IN_FLOW", blockMsg);
           ctx.atKey = false;
-          const valueProps = resolveProps.resolveProps(sep21 ?? [], {
+          const valueProps = resolveProps.resolveProps(sep22 ?? [], {
             flow: fcName,
             indicator: "map-value-ind",
             next: value,
@@ -4294,8 +4294,8 @@ var require_resolve_flow_collection = __commonJS({
           });
           if (valueProps.found) {
             if (!isMap && !props.found && ctx.options.strict) {
-              if (sep21)
-                for (const st of sep21) {
+              if (sep22)
+                for (const st of sep22) {
                   if (st === valueProps.found)
                     break;
                   if (st.type === "newline") {
@@ -4312,7 +4312,7 @@ var require_resolve_flow_collection = __commonJS({
             else
               onError(valueProps.start, "MISSING_CHAR", `Missing , or : between ${fcName} items`);
           }
-          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep21, null, valueProps, onError) : null;
+          const valueNode = value ? composeNode(ctx, value, valueProps, onError) : valueProps.found ? composeEmptyNode(ctx, valueProps.end, sep22, null, valueProps, onError) : null;
           if (valueNode) {
             if (isBlock(value))
               onError(valueNode.range, "BLOCK_IN_FLOW", blockMsg);
@@ -4492,7 +4492,7 @@ var require_resolve_block_scalar = __commonJS({
           chompStart = i + 1;
       }
       let value = "";
-      let sep21 = "";
+      let sep22 = "";
       let prevMoreIndented = false;
       for (let i = 0; i < contentStart; ++i)
         value += lines2[i][0].slice(trimIndent) + "\n";
@@ -4509,24 +4509,24 @@ var require_resolve_block_scalar = __commonJS({
           indent = "";
         }
         if (type === Scalar.Scalar.BLOCK_LITERAL) {
-          value += sep21 + indent.slice(trimIndent) + content;
-          sep21 = "\n";
+          value += sep22 + indent.slice(trimIndent) + content;
+          sep22 = "\n";
         } else if (indent.length > trimIndent || content[0] === "	") {
-          if (sep21 === " ")
-            sep21 = "\n";
-          else if (!prevMoreIndented && sep21 === "\n")
-            sep21 = "\n\n";
-          value += sep21 + indent.slice(trimIndent) + content;
-          sep21 = "\n";
+          if (sep22 === " ")
+            sep22 = "\n";
+          else if (!prevMoreIndented && sep22 === "\n")
+            sep22 = "\n\n";
+          value += sep22 + indent.slice(trimIndent) + content;
+          sep22 = "\n";
           prevMoreIndented = true;
         } else if (content === "") {
-          if (sep21 === "\n")
+          if (sep22 === "\n")
             value += "\n";
           else
-            sep21 = "\n";
+            sep22 = "\n";
         } else {
-          value += sep21 + content;
-          sep21 = " ";
+          value += sep22 + content;
+          sep22 = " ";
           prevMoreIndented = false;
         }
       }
@@ -4708,25 +4708,25 @@ var require_resolve_flow_scalar = __commonJS({
       if (!match)
         return source;
       let res = match[1];
-      let sep21 = " ";
+      let sep22 = " ";
       let pos = first.lastIndex;
       line.lastIndex = pos;
       while (match = line.exec(source)) {
         if (match[1] === "") {
-          if (sep21 === "\n")
-            res += sep21;
+          if (sep22 === "\n")
+            res += sep22;
           else
-            sep21 = "\n";
+            sep22 = "\n";
         } else {
-          res += sep21 + match[1];
-          sep21 = " ";
+          res += sep22 + match[1];
+          sep22 = " ";
         }
         pos = line.lastIndex;
       }
       const last = /[ \t]*(.*)/sy;
       last.lastIndex = pos;
       match = last.exec(source);
-      return res + sep21 + (match?.[1] ?? "");
+      return res + sep22 + (match?.[1] ?? "");
     }
     function doubleQuotedValue(source, onError) {
       let res = "";
@@ -5536,14 +5536,14 @@ var require_cst_stringify = __commonJS({
         }
       }
     }
-    function stringifyItem({ start, key, sep: sep21, value }) {
+    function stringifyItem({ start, key, sep: sep22, value }) {
       let res = "";
       for (const st of start)
         res += st.source;
       if (key)
         res += stringifyToken(key);
-      if (sep21)
-        for (const st of sep21)
+      if (sep22)
+        for (const st of sep22)
           res += st.source;
       if (value)
         res += stringifyToken(value);
@@ -6710,18 +6710,18 @@ var require_parser = __commonJS({
         if (this.type === "map-value-ind") {
           const prev = getPrevProps(this.peek(2));
           const start = getFirstKeyStartProps(prev);
-          let sep21;
+          let sep22;
           if (scalar3.end) {
-            sep21 = scalar3.end;
-            sep21.push(this.sourceToken);
+            sep22 = scalar3.end;
+            sep22.push(this.sourceToken);
             delete scalar3.end;
           } else
-            sep21 = [this.sourceToken];
+            sep22 = [this.sourceToken];
           const map2 = {
             type: "block-map",
             offset: scalar3.offset,
             indent: scalar3.indent,
-            items: [{ start, key: scalar3, sep: sep21 }]
+            items: [{ start, key: scalar3, sep: sep22 }]
           };
           this.onKeyLine = true;
           this.stack[this.stack.length - 1] = map2;
@@ -6874,15 +6874,15 @@ var require_parser = __commonJS({
                 } else if (isFlowToken(it.key) && !includesToken(it.sep, "newline")) {
                   const start2 = getFirstKeyStartProps(it.start);
                   const key = it.key;
-                  const sep21 = it.sep;
-                  sep21.push(this.sourceToken);
+                  const sep22 = it.sep;
+                  sep22.push(this.sourceToken);
                   delete it.key;
                   delete it.sep;
                   this.stack.push({
                     type: "block-map",
                     offset: this.offset,
                     indent: this.indent,
-                    items: [{ start: start2, key, sep: sep21 }]
+                    items: [{ start: start2, key, sep: sep22 }]
                   });
                 } else if (start.length > 0) {
                   it.sep = it.sep.concat(start, this.sourceToken);
@@ -7076,13 +7076,13 @@ var require_parser = __commonJS({
             const prev = getPrevProps(parent);
             const start = getFirstKeyStartProps(prev);
             fixFlowSeqItems(fc);
-            const sep21 = fc.end.splice(1, fc.end.length);
-            sep21.push(this.sourceToken);
+            const sep22 = fc.end.splice(1, fc.end.length);
+            sep22.push(this.sourceToken);
             const map2 = {
               type: "block-map",
               offset: fc.offset,
               indent: fc.indent,
-              items: [{ start, key: fc, sep: sep21 }]
+              items: [{ start, key: fc, sep: sep22 }]
             };
             this.onKeyLine = true;
             this.stack[this.stack.length - 1] = map2;
@@ -7361,8 +7361,8 @@ var require_dist = __commonJS({
 });
 
 // src/cli.ts
-import { existsSync as existsSync18, readFileSync as readFileSync22, realpathSync as realpathSync12, statSync as statSync8, writeFileSync as writeFileSync10 } from "fs";
-import { basename as basename15, dirname as dirname20, extname as extname6, isAbsolute as isAbsolute24, join as join23, relative as relative20, resolve as resolve29, sep as sep20 } from "path";
+import { existsSync as existsSync18, readFileSync as readFileSync23, realpathSync as realpathSync13, statSync as statSync9, writeFileSync as writeFileSync11 } from "fs";
+import { basename as basename16, dirname as dirname21, extname as extname6, isAbsolute as isAbsolute25, join as join24, relative as relative21, resolve as resolve30, sep as sep21 } from "path";
 import { fileURLToPath as fileURLToPath3, pathToFileURL } from "url";
 
 // src/attestation.ts
@@ -31444,6 +31444,13 @@ var nodeCloseoutEngine = {
   generatePackageManifest
 };
 
+// src/customer-test.ts
+import { Buffer as Buffer2 } from "buffer";
+import { spawn as spawn3 } from "child_process";
+import { mkdirSync as mkdirSync7, mkdtempSync as mkdtempSync3, readdirSync as readdirSync9, readFileSync as readFileSync16, realpathSync as realpathSync10, rmSync as rmSync6, statSync as statSync5, writeFileSync as writeFileSync8 } from "fs";
+import { tmpdir as tmpdir7 } from "os";
+import { basename as basename13, dirname as dirname16, isAbsolute as isAbsolute22, join as join18, relative as relative18, resolve as resolve26, sep as sep18 } from "path";
+
 // src/eval-row.ts
 var EVAL_ROW_VERSIONS = ["1", "2", "3", "4"];
 var EVAL_ROW_SCHEMA_IDS = {
@@ -32055,6 +32062,685 @@ function validateEvalRowFile(jsonl, sidecar, options = {}) {
   };
 }
 
+// src/customer-test.ts
+var CUSTOMER_TEST_SCHEMA_ID = "customer-test/1";
+var CUSTOMER_TEST_RESULT_SCHEMA_ID = "mister-clean.customer-test-result/1";
+var CUSTOMER_TEST_SUMMARY_SCHEMA_ID = "mister-clean.customer-test-summary/1";
+var CUSTOMER_TEST_TMP_PREFIX = "mister-clean-customer-test-";
+var CUSTOMER_TEST_MIN_TIMEOUT_S = 1;
+var CUSTOMER_TEST_MAX_TIMEOUT_S = 600;
+var CUSTOMER_TEST_KILL_GRACE_MS = 1e3;
+var GIT_DEADLINE_MS = 3e4;
+var DRAIN_MS = 1e3;
+var STDOUT_LIMIT_BYTES = 256 * 1024 * 1024;
+var STDERR_TAIL_BYTES = 4096;
+var PLACEHOLDER_ARTIFACT = "{artifact}";
+var PLACEHOLDER_SHA256 = "{sha256}";
+var PLACEHOLDERS = [PLACEHOLDER_ARTIFACT, PLACEHOLDER_SHA256];
+var TEST_ID_PATTERN = "^[a-z0-9][a-z0-9-]*\\.[a-z0-9][a-z0-9-]*\\.[1-9][0-9]*$";
+var TEXT2 = { type: "string" };
+var NONEMPTY = { type: "pattern", pattern: "^[\\s\\S]+$", expected: "a non-empty string" };
+var PATH2 = { type: "relative_path" };
+var DATE = { type: "pattern", pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", expected: "a date YYYY-MM-DD" };
+var TEST_ID = { type: "pattern", pattern: TEST_ID_PATTERN, expected: "an id of the form <consumer>.<focus>.<n>" };
+var ENV_NAME = { type: "pattern", pattern: "^[A-Za-z_][A-Za-z0-9_]*$", expected: "an environment variable name" };
+var MUTANT_KINDS = ["artifact_patch"];
+var MUTANT_EXPECTATIONS = ["fail"];
+var ARTIFACT_KIND = {
+  type: "object",
+  fields: [field2("name", NONEMPTY), field2("version", NONEMPTY), field2("sha256", { type: "sha256" }), field2("fetch", NONEMPTY)]
+};
+var MUTANT_KIND = {
+  type: "object",
+  fields: [field2("kind", enumOf(MUTANT_KINDS)), field2("ref", PATH2), field2("expect", enumOf(MUTANT_EXPECTATIONS))]
+};
+var REQUIRED_FIELDS = [
+  field2("schema", enumOf([CUSTOMER_TEST_SCHEMA_ID])),
+  field2("id", TEST_ID),
+  field2("focus", NONEMPTY),
+  field2("owner", NONEMPTY),
+  field2("created", DATE),
+  field2("artifact", ARTIFACT_KIND),
+  field2("expect", enumOf(["pass"])),
+  field2("writes", enumOf(["none"]))
+];
+var OPTIONAL_FIELDS = [field2("fixture", PATH2), field2("updated", DATE)];
+var RUN_KEYS = ["argv", "cwd", "timeout_s", "env"];
+var COMPOSITE_KEYS = ["run", "mutant"];
+var DECLARED_KEYS = /* @__PURE__ */ new Set([
+  ...REQUIRED_FIELDS.map((entry) => entry.name),
+  ...OPTIONAL_FIELDS.map((entry) => entry.name),
+  ...COMPOSITE_KEYS
+]);
+var FORBIDDEN_PATHS2 = RELATIVE_PATH_FORBIDDEN_PATTERNS.map((pattern) => new RegExp(pattern, "u"));
+var TEST_ID_SHAPE = new RegExp(TEST_ID_PATTERN, "u");
+var PLACEHOLDER_SHAPE = /\{[A-Za-z_][A-Za-z0-9_]*\}/gu;
+function isRelativePath(value) {
+  return typeof value === "string" && value.length > 0 && !FORBIDDEN_PATHS2.some((forbidden) => forbidden.test(value));
+}
+function placeholderProblem(text3) {
+  if (PLACEHOLDERS.includes(text3)) return void 0;
+  const found = text3.match(PLACEHOLDER_SHAPE);
+  if (found === null) return void 0;
+  if (found.some((entry) => PLACEHOLDERS.includes(entry))) {
+    return { code: "placeholder_embedded", detail: `a placeholder is the whole value, never part of a longer one; got ${shown(text3)}` };
+  }
+  return { code: "placeholder_unknown", detail: `the only placeholders are ${PLACEHOLDERS.join(" and ")}; got ${shown(text3)}` };
+}
+function validateCustomerTestManifest(value, context) {
+  const problems = [];
+  const emit = (path, code, detail) => {
+    problems.push({ path, code, detail });
+  };
+  if (!isRecord2(value)) {
+    emit("$", "wrong_type", `expected an object, got ${typeName(value)}`);
+    return { valid: false, problems };
+  }
+  for (const key of Object.keys(value)) {
+    if (!DECLARED_KEYS.has(key)) emit(`$.${key}`, "unknown_key", "key is not declared for customer-test/1");
+  }
+  for (const entry of REQUIRED_FIELDS) {
+    if (Object.hasOwn(value, entry.name)) validateKind(value[entry.name], entry.kind, entry.nullable, `$.${entry.name}`, emit);
+  }
+  for (const name of [...REQUIRED_FIELDS.map((entry) => entry.name), ...COMPOSITE_KEYS]) {
+    if (!Object.hasOwn(value, name)) emit(`$.${name}`, "missing_key", "required key is absent");
+  }
+  for (const entry of OPTIONAL_FIELDS) {
+    if (Object.hasOwn(value, entry.name)) validateKind(value[entry.name], entry.kind, entry.nullable, `$.${entry.name}`, emit);
+  }
+  if (Object.hasOwn(value, "run")) validateRun(value.run, emit, context);
+  if (Object.hasOwn(value, "mutant")) validateMutants(value.mutant, emit, context);
+  const focus = value.focus;
+  if (typeof focus === "string" && focus.length > 0 && focus !== context.directoryName) {
+    emit("$.focus", "focus_directory_mismatch", `focus must equal the manifest's directory name ${shown(context.directoryName)}, got ${shown(focus)}`);
+  }
+  const id = value.id;
+  if (typeof id === "string" && typeof focus === "string" && TEST_ID_SHAPE.test(id)) {
+    const segment = id.split(".")[1];
+    if (segment !== focus) emit("$.id", "id_focus_mismatch", `the focus segment of the id must equal focus ${shown(focus)}, got ${shown(segment)}`);
+  }
+  const fixture = value.fixture;
+  if (isRelativePath(fixture) && !context.present(fixture, "file")) {
+    emit("$.fixture", "not_present", `${shown(fixture)} is not a file in the consumer checkout`);
+  }
+  return { valid: problems.length === 0, problems };
+}
+function validateRun(value, emit, context) {
+  if (!isRecord2(value)) {
+    emit("$.run", "wrong_type", `expected an object, got ${typeName(value)}`);
+    return;
+  }
+  for (const key of Object.keys(value)) {
+    if (!RUN_KEYS.includes(key)) emit(`$.run.${key}`, "unknown_key", "key is not declared for customer-test/1");
+  }
+  for (const key of RUN_KEYS) {
+    if (!Object.hasOwn(value, key)) emit(`$.run.${key}`, "missing_key", "required key is absent");
+  }
+  if (Object.hasOwn(value, "argv")) {
+    validateKind(value.argv, { type: "array", items: TEXT2, minItems: 1 }, false, "$.run.argv", emit);
+    if (Array.isArray(value.argv)) {
+      value.argv.forEach((entry, index) => {
+        if (typeof entry !== "string") return;
+        const problem = placeholderProblem(entry);
+        if (problem !== void 0) emit(`$.run.argv[${index}]`, problem.code, problem.detail);
+        else if (index === 0 && PLACEHOLDERS.includes(entry)) {
+          emit("$.run.argv[0]", "placeholder_executable", "the executable is never a placeholder");
+        }
+      });
+    }
+  }
+  if (Object.hasOwn(value, "cwd")) {
+    validateKind(value.cwd, PATH2, false, "$.run.cwd", emit);
+    if (isRelativePath(value.cwd) && !context.present(value.cwd, "directory")) {
+      emit("$.run.cwd", "not_present", `${shown(value.cwd)} is not a directory in the consumer checkout`);
+    }
+  }
+  if (Object.hasOwn(value, "timeout_s")) {
+    validateKind(value.timeout_s, { type: "integer", minimum: CUSTOMER_TEST_MIN_TIMEOUT_S }, false, "$.run.timeout_s", emit);
+    if (typeof value.timeout_s === "number" && Number.isSafeInteger(value.timeout_s) && value.timeout_s > CUSTOMER_TEST_MAX_TIMEOUT_S) {
+      emit("$.run.timeout_s", "out_of_range", `expected an integer of at most ${CUSTOMER_TEST_MAX_TIMEOUT_S}, got ${value.timeout_s}`);
+    }
+  }
+  if (Object.hasOwn(value, "env")) {
+    const env = value.env;
+    if (!isRecord2(env)) {
+      emit("$.run.env", "wrong_type", `expected an object, got ${typeName(env)}`);
+      return;
+    }
+    for (const [name, entry] of Object.entries(env)) {
+      const path = `$.run.env.${name}`;
+      validateKind(name, ENV_NAME, false, path, emit);
+      validateKind(entry, TEXT2, false, path, emit);
+      if (typeof entry === "string") {
+        const problem = placeholderProblem(entry);
+        if (problem !== void 0) emit(path, problem.code, problem.detail);
+      }
+    }
+  }
+}
+function validateMutants(value, emit, context) {
+  const check = (entry, path) => {
+    validateKind(entry, MUTANT_KIND, false, path, emit);
+    if (isRecord2(entry) && isRelativePath(entry.ref) && !context.present(entry.ref, "file")) {
+      emit(`${path}.ref`, "not_present", `${shown(entry.ref)} is not a file in the consumer checkout`);
+    }
+  };
+  if (Array.isArray(value)) {
+    if (value.length === 0) emit("$.mutant", "too_few_items", "expected at least 1 entries, got 0");
+    value.forEach((entry, index) => check(entry, `$.mutant[${index}]`));
+  } else {
+    check(value, "$.mutant");
+  }
+}
+function parseCustomerTestManifest(value) {
+  const manifest2 = value;
+  const artifact = manifest2.artifact;
+  const run = manifest2.run;
+  const mutant = manifest2.mutant;
+  const entries2 = Array.isArray(mutant) ? mutant : [mutant];
+  return {
+    id: manifest2.id,
+    focus: manifest2.focus,
+    artifact: {
+      name: artifact.name,
+      version: artifact.version,
+      sha256: artifact.sha256,
+      fetch: artifact.fetch
+    },
+    fixture: typeof manifest2.fixture === "string" ? manifest2.fixture : null,
+    run: {
+      argv: run.argv,
+      cwd: run.cwd,
+      timeout_s: run.timeout_s,
+      env: run.env
+    },
+    mutants: entries2.map((entry) => ({ ref: entry.ref }))
+  };
+}
+var CustomerTestInputError = class extends Error {
+};
+function presenceIn(root) {
+  return (path, type) => {
+    try {
+      const entry = statSync5(join18(root, path));
+      return type === "file" ? entry.isFile() : entry.isDirectory();
+    } catch {
+      return false;
+    }
+  };
+}
+function readManifestJson(path) {
+  let text3;
+  try {
+    text3 = readFileSync16(path, "utf8");
+  } catch (error) {
+    throw new CustomerTestInputError(`${path}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  try {
+    return JSON.parse(text3);
+  } catch {
+    throw new CustomerTestInputError(`${path}: not valid JSON`);
+  }
+}
+function validateManifestFile(path, consumerRoot) {
+  const absolute2 = resolve26(path);
+  return validateCustomerTestManifest(readManifestJson(absolute2), {
+    directoryName: basename13(dirname16(absolute2)),
+    present: presenceIn(consumerRoot)
+  });
+}
+function problemLines(path, problems) {
+  return problems.map((problem) => `${path} ${problem.path} ${problem.code}: ${problem.detail}`);
+}
+function discoverManifests(consumerRoot, focus) {
+  const directory = join18(consumerRoot, "customer-tests", focus);
+  let names;
+  try {
+    names = readdirSync9(directory);
+  } catch (error) {
+    throw new CustomerTestInputError(`${directory}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+  const manifests = names.filter((name) => name.endsWith(".json")).sort().map((name) => join18(directory, name));
+  if (manifests.length === 0) throw new CustomerTestInputError(`${directory}: no customer-test manifests (*.json)`);
+  return manifests;
+}
+var HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u;
+function parseHunks(patchText) {
+  const lines2 = patchText.split("\n");
+  if (lines2[lines2.length - 1] === "") lines2.pop();
+  let index = lines2.findIndex((line) => line.startsWith("@@ "));
+  if (index < 0) return { reason: "the patch has no hunk" };
+  const hunks = [];
+  while (index < lines2.length) {
+    const header = (lines2[index] ?? "").match(HUNK_HEADER);
+    if (header === null) return { reason: `line ${index + 1} of the patch is not a hunk header` };
+    const oldStart = Number(header[1]);
+    const oldCount = header[2] === void 0 ? 1 : Number(header[2]);
+    const newCount = header[4] === void 0 ? 1 : Number(header[4]);
+    let oldRemaining = oldCount;
+    let newRemaining = newCount;
+    const oldLines = [];
+    const newLines = [];
+    index += 1;
+    while (oldRemaining > 0 || newRemaining > 0) {
+      const line = lines2[index];
+      if (line === void 0) return { reason: "the patch ends inside a hunk" };
+      const text3 = line.slice(1);
+      if (line.startsWith(" ") && oldRemaining > 0 && newRemaining > 0) {
+        oldLines.push(text3);
+        newLines.push(text3);
+        oldRemaining -= 1;
+        newRemaining -= 1;
+      } else if (line.startsWith("-") && oldRemaining > 0) {
+        oldLines.push(text3);
+        oldRemaining -= 1;
+      } else if (line.startsWith("+") && newRemaining > 0) {
+        newLines.push(text3);
+        newRemaining -= 1;
+      } else {
+        return { reason: `line ${index + 1} of the patch does not fit its hunk header` };
+      }
+      index += 1;
+    }
+    hunks.push({ oldStart, oldCount, oldLines, newLines });
+  }
+  return { hunks };
+}
+function applyUnifiedDiff(target, patchText) {
+  let text3;
+  try {
+    text3 = new TextDecoder("utf-8", { fatal: true }).decode(target);
+  } catch {
+    return { applied: false, reason: "the artifact is not valid UTF-8" };
+  }
+  const parsed = parseHunks(patchText);
+  if ("reason" in parsed) return { applied: false, reason: parsed.reason };
+  const lines2 = text3.split("\n");
+  const finalNewline = text3.endsWith("\n");
+  if (finalNewline) lines2.pop();
+  const output = [];
+  let cursor = 0;
+  for (const [number, hunk] of parsed.hunks.entries()) {
+    const start = hunk.oldCount === 0 ? hunk.oldStart : hunk.oldStart - 1;
+    if (start < cursor || start + hunk.oldLines.length > lines2.length) {
+      return { applied: false, reason: `hunk ${number + 1} lies outside the artifact at line ${hunk.oldStart}` };
+    }
+    for (const [offset, expected] of hunk.oldLines.entries()) {
+      if (lines2[start + offset] !== expected) {
+        return { applied: false, reason: `hunk ${number + 1}: line ${start + offset + 1} of the artifact does not match the patch` };
+      }
+    }
+    output.push(...lines2.slice(cursor, start), ...hunk.newLines);
+    cursor = start + hunk.oldLines.length;
+  }
+  output.push(...lines2.slice(cursor));
+  const joined = output.join("\n");
+  return { applied: true, bytes: new TextEncoder().encode(finalNewline ? `${joined}
+` : joined) };
+}
+function decodeText(bytes2) {
+  return new TextDecoder().decode(bytes2);
+}
+function safeName(name) {
+  const leaf = basename13(name);
+  return leaf === "" || leaf === "." || leaf === ".." ? "artifact" : leaf;
+}
+function expandArgv(argv2, artifactPath, pin) {
+  const expanded = [];
+  for (const entry of argv2) {
+    if (entry === PLACEHOLDER_ARTIFACT) expanded.push(artifactPath);
+    else if (entry === PLACEHOLDER_SHA256) {
+      if (pin !== null) expanded.push(pin);
+    } else expanded.push(entry);
+  }
+  return expanded;
+}
+function scrubbedEnvironment2(base, runEnv, artifactPath, pin, temporaryDirectory) {
+  const environment = { PATH: base.PATH, HOME: base.HOME, TMPDIR: temporaryDirectory };
+  for (const [name, entry] of Object.entries(runEnv)) {
+    if (entry === PLACEHOLDER_ARTIFACT) environment[name] = artifactPath;
+    else if (entry === PLACEHOLDER_SHA256) environment[name] = pin ?? "";
+    else environment[name] = entry;
+  }
+  return environment;
+}
+function planCustomerTestRuns(input) {
+  const { manifest: manifest2 } = input;
+  const pin = manifest2.artifact.sha256;
+  const mutantRefs = manifest2.mutants.map((entry) => entry.ref);
+  const refused = (refusal, mutants2) => ({
+    refusal,
+    pinned: null,
+    current: null,
+    neutralControl: null,
+    mutants: mutants2.map((entry) => ({ ref: entry.ref, run: null, reason: entry.reason }))
+  });
+  if (sha256Bytes(input.pinnedBytes) !== pin) {
+    return refused("pinned_sha_mismatch", mutantRefs.map((ref) => ({ ref, run: null, reason: null })));
+  }
+  let counter = 0;
+  const build = (key, ref, name, bytes2, withPin) => {
+    const directory = join18(input.workRoot, `run-${counter}`);
+    counter += 1;
+    const artifactPath = join18(directory, "artifact", safeName(name));
+    const runPin = withPin ? pin : null;
+    return {
+      key,
+      ref,
+      directory,
+      artifactPath,
+      bytes: bytes2,
+      cwd: join18(input.consumerRoot, manifest2.run.cwd),
+      argv: expandArgv(manifest2.run.argv, artifactPath, runPin),
+      env: scrubbedEnvironment2(input.environment, manifest2.run.env, artifactPath, runPin, join18(directory, "tmp")),
+      timeoutMs: manifest2.run.timeout_s * 1e3
+    };
+  };
+  const pinnedName = manifest2.fixture ?? manifest2.artifact.fetch;
+  const pinned = build("pinned", null, pinnedName, input.pinnedBytes, true);
+  const current = input.currentBytes === null ? null : build("current", null, input.currentName, input.currentBytes, false);
+  const withLf = new Uint8Array(input.pinnedBytes.length + 1);
+  withLf.set(input.pinnedBytes);
+  withLf[input.pinnedBytes.length] = 10;
+  const neutralControl = build("neutral_control", null, pinnedName, withLf, false);
+  const mutants = [];
+  let unapplicable = false;
+  for (const ref of mutantRefs) {
+    const patch = input.patches.get(ref);
+    const outcome = patch === void 0 ? { applied: false, reason: "the patch was not read" } : applyUnifiedDiff(input.pinnedBytes, patch);
+    if (outcome.applied) {
+      mutants.push({ ref, run: build("mutant", ref, pinnedName, outcome.bytes, false), reason: null });
+    } else {
+      unapplicable = true;
+      mutants.push({ ref, run: null, reason: outcome.reason });
+    }
+  }
+  if (unapplicable) return refused("mutant_not_applicable", mutants);
+  return { refusal: null, pinned, current, neutralControl, mutants };
+}
+function runProcess(spec) {
+  return new Promise((resolveOutcome) => {
+    let child;
+    try {
+      child = spawn3(spec.file, [...spec.args], {
+        cwd: spec.cwd,
+        env: { ...spec.env },
+        stdio: ["ignore", spec.keepStdout ? "pipe" : "ignore", "pipe"],
+        detached: true,
+        shell: false
+      });
+    } catch (error) {
+      resolveOutcome({ exit: null, timedOut: false, stdout: Buffer2.alloc(0), stderrTail: "", spawnError: error instanceof Error ? error.message : String(error) });
+      return;
+    }
+    const chunks = [];
+    let collected = 0;
+    let stderrTail = "";
+    let timedOut = false;
+    let settled = false;
+    let exitCode = null;
+    let spawnError = null;
+    let deadlineTimer;
+    let graceTimer;
+    let drainTimer;
+    child.stdout?.on("data", (chunk) => {
+      if (collected < STDOUT_LIMIT_BYTES) {
+        chunks.push(chunk);
+        collected += chunk.length;
+      }
+    });
+    child.stderr?.on("data", (chunk) => {
+      stderrTail = (stderrTail + decodeText(chunk)).slice(-STDERR_TAIL_BYTES);
+    });
+    const killGroup = (signal) => {
+      const pid = child.pid;
+      if (pid === void 0) return;
+      try {
+        process.kill(-pid, signal);
+      } catch {
+        try {
+          child.kill(signal);
+        } catch {
+          return;
+        }
+      }
+    };
+    const settle = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadlineTimer);
+      clearTimeout(graceTimer);
+      clearTimeout(drainTimer);
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      resolveOutcome({ exit: timedOut ? null : exitCode, timedOut, stdout: Buffer2.concat(chunks), stderrTail, spawnError });
+    };
+    const terminate = () => {
+      killGroup("SIGTERM");
+      graceTimer = setTimeout(() => killGroup("SIGKILL"), spec.killGraceMs);
+    };
+    child.on("error", (error) => {
+      spawnError = error.message;
+      settle();
+    });
+    child.on("exit", (code) => {
+      exitCode = code;
+      clearTimeout(deadlineTimer);
+      clearTimeout(graceTimer);
+      if (timedOut) killGroup("SIGKILL");
+      drainTimer = setTimeout(settle, DRAIN_MS);
+    });
+    child.on("close", settle);
+    deadlineTimer = setTimeout(() => {
+      timedOut = true;
+      terminate();
+    }, spec.deadlineMs);
+  });
+}
+function runGit3(root, args, base) {
+  return runProcess({
+    file: "git",
+    args,
+    cwd: root,
+    env: { PATH: base.PATH, HOME: base.HOME, GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" },
+    deadlineMs: GIT_DEADLINE_MS,
+    killGraceMs: CUSTOMER_TEST_KILL_GRACE_MS,
+    keepStdout: true
+  });
+}
+async function gitText(root, args, base) {
+  const outcome = await runGit3(root, args, base);
+  if (outcome.exit !== 0) {
+    const why = outcome.timedOut ? "timed out" : outcome.stderrTail.trim() || outcome.spawnError || `exit ${outcome.exit}`;
+    throw new CustomerTestInputError(`git ${args.join(" ")} in ${root}: ${why}`);
+  }
+  return decodeText(outcome.stdout);
+}
+function consumerStatus(consumer, base) {
+  return gitText(consumer, ["-c", "status.showUntrackedFiles=all", "status", "--porcelain"], base);
+}
+async function gitShow(upstream, commit, path, base) {
+  const outcome = await runGit3(upstream, ["show", `${commit}:${path}`], base);
+  return outcome.exit === 0 ? outcome.stdout : null;
+}
+function readConsumerFile(consumer, path) {
+  try {
+    return readFileSync16(join18(consumer, path));
+  } catch (error) {
+    throw new CustomerTestInputError(`${join18(consumer, path)}: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+async function runOneTest(manifest2, world) {
+  const started = world.clock();
+  const currentPath = world.currentPath ?? manifest2.artifact.fetch;
+  let passPinned = false;
+  let passCurrent = false;
+  let neutralPass = false;
+  let exits = { pinned: null, current: null, neutral_control: null };
+  let mutantResults = manifest2.mutants.map((entry) => ({ ref: entry.ref, red: false, exit: null }));
+  let refusal = world.runRefusal;
+  const finish = () => ({
+    schema: CUSTOMER_TEST_RESULT_SCHEMA_ID,
+    id: manifest2.id,
+    consumer_commit: world.consumerCommit,
+    upstream_commit: world.upstreamCommit,
+    current_path: currentPath,
+    pass_pinned: passPinned,
+    pass_current: passCurrent,
+    neutral_control_pass: neutralPass,
+    mutants: mutantResults,
+    exit: exits,
+    duration_ms: world.clock() - started,
+    refusal,
+    pass: refusal === null && passPinned && passCurrent && neutralPass && mutantResults.every((entry) => entry.red)
+  });
+  if (refusal !== null) return finish();
+  if (manifest2.fixture === null) {
+    throw new CustomerTestInputError(`${manifest2.id}: the manifest has no fixture, so the runner has no pinned bytes`);
+  }
+  const pinnedBytes = readConsumerFile(world.consumer, manifest2.fixture);
+  const currentBytes = await gitShow(world.upstream, world.upstreamCommit, currentPath, world.environment);
+  const patches = /* @__PURE__ */ new Map();
+  for (const entry of manifest2.mutants) patches.set(entry.ref, decodeText(readConsumerFile(world.consumer, entry.ref)));
+  const workRoot = mkdtempSync3(join18(tmpdir7(), CUSTOMER_TEST_TMP_PREFIX));
+  try {
+    const plan = planCustomerTestRuns({
+      manifest: manifest2,
+      consumerRoot: world.consumer,
+      pinnedBytes,
+      currentBytes,
+      currentName: currentPath,
+      patches,
+      workRoot,
+      environment: world.environment
+    });
+    if (plan.refusal !== null || plan.pinned === null || plan.neutralControl === null) {
+      refusal = plan.refusal ?? "pinned_sha_mismatch";
+      return finish();
+    }
+    let halted = false;
+    const step = async (run, label) => {
+      const before = await consumerStatus(world.consumer, world.environment);
+      mkdirSync7(dirname16(run.artifactPath), { recursive: true });
+      mkdirSync7(run.env.TMPDIR ?? join18(run.directory, "tmp"), { recursive: true });
+      writeFileSync8(run.artifactPath, run.bytes);
+      const outcome = await runProcess({
+        file: run.argv[0] ?? "",
+        args: run.argv.slice(1),
+        cwd: run.cwd,
+        env: run.env,
+        deadlineMs: run.timeoutMs,
+        killGraceMs: world.killGraceMs,
+        keepStdout: false
+      });
+      const after = await consumerStatus(world.consumer, world.environment);
+      if (before !== after) {
+        refusal ??= "wrote_outside_temp";
+        halted = true;
+      } else if (outcome.timedOut) {
+        refusal ??= "timeout";
+        halted = true;
+      }
+      const detail = outcome.spawnError ?? outcome.stderrTail;
+      if (outcome.exit !== 0 && detail.length > 0) world.onDiagnostic?.(manifest2.id, label, detail);
+      return outcome;
+    };
+    const pinnedOutcome = await step(plan.pinned, "pinned");
+    exits = { ...exits, pinned: pinnedOutcome.exit };
+    passPinned = pinnedOutcome.exit === 0;
+    if (!halted && plan.current !== null) {
+      const outcome = await step(plan.current, "current");
+      exits = { ...exits, current: outcome.exit };
+      passCurrent = outcome.exit === 0;
+    }
+    if (!halted) {
+      const outcome = await step(plan.neutralControl, "neutral control");
+      exits = { ...exits, neutral_control: outcome.exit };
+      neutralPass = outcome.exit === 0;
+      if (!halted && !neutralPass) {
+        refusal ??= "hash_sensitive";
+        halted = true;
+      }
+    }
+    const results = [];
+    for (const entry of plan.mutants) {
+      if (halted || entry.run === null) {
+        results.push({ ref: entry.ref, red: false, exit: null });
+        continue;
+      }
+      const outcome = await step(entry.run, `mutant ${entry.ref}`);
+      if (outcome.exit === 0) refusal ??= "mutant_not_red";
+      results.push({ ref: entry.ref, red: outcome.exit !== null && outcome.exit !== 0, exit: outcome.exit });
+    }
+    mutantResults = results;
+    return finish();
+  } finally {
+    rmSync6(workRoot, { recursive: true, force: true });
+  }
+}
+function insideDirectory(root, path) {
+  try {
+    const within2 = relative18(realpathSync10(root), realpathSync10(path));
+    return within2 !== "" && within2 !== ".." && !within2.startsWith(`..${sep18}`) && !isAbsolute22(within2);
+  } catch {
+    return false;
+  }
+}
+async function runCustomerTests(options) {
+  const consumer = resolve26(options.consumer);
+  const upstream = resolve26(options.upstream);
+  const manifests = [];
+  const failures = [];
+  for (const path of options.manifestPaths) {
+    const absolute2 = resolve26(path);
+    if (!insideDirectory(consumer, absolute2)) {
+      failures.push(`${path}: the manifest is not inside the consumer checkout`);
+      continue;
+    }
+    const validation = validateManifestFile(absolute2, consumer);
+    if (validation.valid) manifests.push(parseCustomerTestManifest(readManifestJson(absolute2)));
+    else failures.push(...problemLines(path, validation.problems));
+  }
+  if (failures.length > 0) throw new CustomerTestInputError(failures.join("\n"));
+  const environment = options.environment;
+  const consumerCommit = (await gitText(consumer, ["rev-parse", "--verify", "HEAD^{commit}"], environment)).trim();
+  const upstreamCommit = (await gitText(upstream, ["rev-parse", "--verify", "refs/heads/main^{commit}"], environment)).trim();
+  const head = await runGit3(consumer, ["symbolic-ref", "-q", "HEAD"], environment);
+  const onMain = head.exit === 0 && decodeText(head.stdout).trim() === "refs/heads/main";
+  let runRefusal = null;
+  if (!onMain) runRefusal = "consumer_not_on_main";
+  else if ((await consumerStatus(consumer, environment)).length > 0) runRefusal = "consumer_dirty";
+  const world = {
+    consumer,
+    upstream,
+    consumerCommit,
+    upstreamCommit,
+    currentPath: options.currentPath,
+    environment,
+    clock: options.clock ?? Date.now,
+    killGraceMs: options.killGraceMs ?? CUSTOMER_TEST_KILL_GRACE_MS,
+    runRefusal,
+    onDiagnostic: options.onDiagnostic
+  };
+  const results = [];
+  for (const manifest2 of manifests) results.push(await runOneTest(manifest2, world));
+  const passed = results.filter((entry) => entry.pass).length;
+  const refused = results.filter((entry) => entry.refusal !== null).length;
+  return {
+    results,
+    summary: {
+      schema: CUSTOMER_TEST_SUMMARY_SCHEMA_ID,
+      tests: results.length,
+      passed,
+      failed: results.length - passed - refused,
+      refused
+    }
+  };
+}
+function reportLines(report) {
+  return [...report.results.map((entry) => canonicalJson(entry)), canonicalJson(report.summary)];
+}
+
 // src/decision-evidence.ts
 var DECISION_EVIDENCE_SCHEMA_ID = "mister-clean.decision-evidence/1";
 var DECISION_EVIDENCE_RECORDS = ["decision", "aggregate"];
@@ -32079,7 +32765,7 @@ var CONFIDENCE_FLOOR = 1e-15;
 var CONFIDENCE_CEILING = 1 - 1e-15;
 var SCALE = 100000000n;
 var SCALE_PLACES = 8;
-var TEXT2 = { type: "string" };
+var TEXT3 = { type: "string" };
 var DIGEST2 = { type: "sha256" };
 var DECIMAL2 = { type: "decimal" };
 var COUNT2 = { type: "integer", minimum: 0 };
@@ -32089,10 +32775,10 @@ var IDENTITY = {
   type: "object",
   fields: [
     field2("model", ATLAS_REF, true),
-    field2("build", TEXT2),
-    field2("route", { type: "object", fields: [field2("wire_id", TEXT2), field2("provider_id", TEXT2)] }),
-    field2("harness", { type: "object", fields: [field2("id", TEXT2), field2("version", TEXT2)] }),
-    field2("reasoning", { type: "object", fields: [field2("level", TEXT2), field2("param", TEXT2, true)] })
+    field2("build", TEXT3),
+    field2("route", { type: "object", fields: [field2("wire_id", TEXT3), field2("provider_id", TEXT3)] }),
+    field2("harness", { type: "object", fields: [field2("id", TEXT3), field2("version", TEXT3)] }),
+    field2("reasoning", { type: "object", fields: [field2("level", TEXT3), field2("param", TEXT3, true)] })
   ]
 };
 var DECIMAL_LIST = { type: "array", items: DECIMAL2, minItems: 0 };
@@ -32104,7 +32790,7 @@ var DECISION_FIELDS = [
   field2("protocol", {
     type: "object",
     fields: [
-      field2("endpoint", TEXT2),
+      field2("endpoint", TEXT3),
       field2("structured_output", enumOf(STRUCTURED_OUTPUTS)),
       field2("prompt_sha256", DIGEST2),
       field2("temperature", DECIMAL2, true),
@@ -32115,17 +32801,17 @@ var DECISION_FIELDS = [
   field2("question", {
     type: "object",
     fields: [
-      field2("question_id", TEXT2),
+      field2("question_id", TEXT3),
       field2("question_type", enumOf(QUESTION_TYPES)),
       field2("abstain_allowed", FLAG),
-      field2("label_set", { type: "array", items: TEXT2, minItems: 0 }),
+      field2("label_set", { type: "array", items: TEXT3, minItems: 0 }),
       field2("input_sha256", DIGEST2),
       field2("prefill_tokens", COUNT2)
     ]
   }),
   field2("answer", {
     type: "object",
-    fields: [field2("label", TEXT2, true), field2("abstained", FLAG), field2("parse", enumOf(PARSE_STATES))]
+    fields: [field2("label", TEXT3, true), field2("abstained", FLAG), field2("parse", enumOf(PARSE_STATES))]
   }),
   field2("probabilities", {
     type: "object",
@@ -32145,7 +32831,7 @@ var DECISION_FIELDS = [
     type: "object",
     fields: [field2("total", enumOf(TOTAL_SOURCES)), field2("decision", enumOf(DECISION_SOURCES)), field2("prefill", enumOf(PREFILL_SOURCES))]
   }),
-  field2("ground_truth", { type: "object", fields: [field2("label", TEXT2, true), field2("split", enumOf(SPLITS)), field2("source_sha256", DIGEST2)] }),
+  field2("ground_truth", { type: "object", fields: [field2("label", TEXT3, true), field2("split", enumOf(SPLITS)), field2("source_sha256", DIGEST2)] }),
   field2("execution", { type: "object", fields: [field2("exit_code", { type: "integer" }, true), field2("timed_out", FLAG)] })
 ];
 var PERCENTILES = { type: "object", fields: [field2("p50", COUNT2, true), field2("p95", COUNT2, true)] };
@@ -32156,12 +32842,12 @@ var AGGREGATE_FIELDS = [
     type: "object",
     fields: [
       field2("identity", IDENTITY),
-      field2("endpoint", TEXT2),
+      field2("endpoint", TEXT3),
       field2("structured_output", enumOf(STRUCTURED_OUTPUTS)),
       field2("temperature", DECIMAL2, true),
       field2("cache_state", enumOf(CACHE_STATES)),
       field2("scoring", enumOf(SCORINGS), true),
-      field2("question_id", TEXT2),
+      field2("question_id", TEXT3),
       field2("split", enumOf(SPLITS)),
       field2("source_sha256", DIGEST2)
     ]
@@ -32630,14 +33316,14 @@ function validateDecisionEvidenceFile(jsonl, sidecar, options = {}) {
 }
 
 // src/mister-clean-invocation-journal.ts
-import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync7, readFileSync as readFileSync17 } from "fs";
+import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync8, readFileSync as readFileSync18 } from "fs";
 import { createHash as createHash26, randomUUID as randomUUID7 } from "crypto";
-import { basename as basename14, dirname as dirname17, isAbsolute as isAbsolute22 } from "path";
+import { basename as basename15, dirname as dirname18, isAbsolute as isAbsolute23 } from "path";
 
 // src/sealed-segments.ts
-import { chmodSync as chmodSync2, existsSync as existsSync12, readFileSync as readFileSync16, renameSync as renameSync4, statSync as statSync5, writeFileSync as writeFileSync8 } from "fs";
+import { chmodSync as chmodSync2, existsSync as existsSync12, readFileSync as readFileSync17, renameSync as renameSync4, statSync as statSync6, writeFileSync as writeFileSync9 } from "fs";
 import { createHash as createHash25 } from "crypto";
-import { basename as basename13, dirname as dirname16, join as join18 } from "path";
+import { basename as basename14, dirname as dirname17, join as join19 } from "path";
 var SEGMENT_MANIFEST_RECORD_TYPE = "mister-clean.segment-manifest";
 var SEGMENT_MANIFEST_SCHEMA_VERSION = "1";
 var SealedSegmentTamperedError = class extends Error {
@@ -32658,14 +33344,14 @@ var SegmentStoreInvalidError = class extends Error {
   }
 };
 function segmentLayout(livePath) {
-  const directory = dirname16(livePath);
-  const name = basename13(livePath);
+  const directory = dirname17(livePath);
+  const name = basename14(livePath);
   const base = name.endsWith(".jsonl") ? name.slice(0, -".jsonl".length) : name;
   const ordinal = (value) => String(value).padStart(6, "0");
   return {
     directory,
     livePath,
-    manifestPath: join18(directory, `${base}.segments.json`),
+    manifestPath: join19(directory, `${base}.segments.json`),
     sealedFile: (value) => `${base}.${ordinal(value)}.jsonl`,
     keyIndexFile: (value) => `${base}.${ordinal(value)}.keys.json`
   };
@@ -32674,7 +33360,7 @@ var readObservers = [];
 var utf83 = new TextDecoder("utf-8", { fatal: true });
 function readSegmentFile(path) {
   for (const observer of readObservers) observer(path);
-  return readFileSync16(path);
+  return readFileSync17(path);
 }
 function sha25612(bytes2) {
   return createHash25("sha256").update(bytes2).digest("hex");
@@ -32686,7 +33372,7 @@ function segmentLines(text3, label) {
 }
 function writeAtomically(path, text3, mode) {
   const temporary = `${path}.tmp`;
-  writeFileSync8(temporary, text3, { encoding: "utf8", mode });
+  writeFileSync9(temporary, text3, { encoding: "utf8", mode });
   renameSync4(temporary, path);
 }
 function emptyManifest() {
@@ -32698,11 +33384,11 @@ function parseManifest2(layout) {
   try {
     parsed = JSON.parse(utf83.decode(readSegmentFile(layout.manifestPath)));
   } catch {
-    throw new SegmentStoreInvalidError(`segment manifest ${basename13(layout.manifestPath)} is not valid JSON`);
+    throw new SegmentStoreInvalidError(`segment manifest ${basename14(layout.manifestPath)} is not valid JSON`);
   }
   const record5 = parsed;
   if (!record5 || record5.record_type !== SEGMENT_MANIFEST_RECORD_TYPE || record5.schema_version !== SEGMENT_MANIFEST_SCHEMA_VERSION || !Array.isArray(record5.segments)) {
-    throw new SegmentStoreInvalidError(`segment manifest ${basename13(layout.manifestPath)} is not a ${SEGMENT_MANIFEST_RECORD_TYPE}/${SEGMENT_MANIFEST_SCHEMA_VERSION}`);
+    throw new SegmentStoreInvalidError(`segment manifest ${basename14(layout.manifestPath)} is not a ${SEGMENT_MANIFEST_RECORD_TYPE}/${SEGMENT_MANIFEST_SCHEMA_VERSION}`);
   }
   for (const [index, segment] of record5.segments.entries()) {
     if (segment.file !== layout.sealedFile(index + 1) || !/^[0-9a-f]{64}$/u.test(String(segment.sha256))) {
@@ -32713,14 +33399,14 @@ function parseManifest2(layout) {
 }
 function recordSealedSegment(layout, manifest2, ordinal, summarize, sealedAt) {
   const file = layout.sealedFile(ordinal);
-  const bytes2 = readSegmentFile(join18(layout.directory, file));
+  const bytes2 = readSegmentFile(join19(layout.directory, file));
   const summary = summarize(segmentLines(utf83.decode(bytes2), file));
   let keyIndex = null;
   if (summary.keys !== void 0) {
     const keyFile = layout.keyIndexFile(ordinal);
     const keyText = `${canonicalJson([...summary.keys].sort())}
 `;
-    const keyPath = join18(layout.directory, keyFile);
+    const keyPath = join19(layout.directory, keyFile);
     if (existsSync12(keyPath)) chmodSync2(keyPath, 384);
     writeAtomically(keyPath, keyText, 384);
     chmodSync2(keyPath, 256);
@@ -32746,7 +33432,7 @@ function openSegments(layout, summarize, now = () => (/* @__PURE__ */ new Date()
   let manifest2 = parseManifest2(layout);
   for (; ; ) {
     const ordinal = manifest2.segments.length + 1;
-    const orphan = join18(layout.directory, layout.sealedFile(ordinal));
+    const orphan = join19(layout.directory, layout.sealedFile(ordinal));
     if (!existsSync12(orphan)) return manifest2;
     chmodSync2(orphan, 256);
     manifest2 = recordSealedSegment(layout, manifest2, ordinal, summarize, now());
@@ -32757,10 +33443,10 @@ function sealLiveSegmentIfFull(layout, input) {
   const now = input.now ?? (() => (/* @__PURE__ */ new Date()).toISOString());
   const manifest2 = openSegments(layout, input.summarize, now);
   if (!existsSync12(layout.livePath)) return false;
-  const size = statSync5(layout.livePath).size;
+  const size = statSync6(layout.livePath).size;
   if (size === 0 || size + input.incomingBytes <= input.maxSize) return false;
   const ordinal = manifest2.segments.length + 1;
-  const sealedPath = join18(layout.directory, layout.sealedFile(ordinal));
+  const sealedPath = join19(layout.directory, layout.sealedFile(ordinal));
   if (existsSync12(sealedPath)) throw new SegmentStoreInvalidError(`refusing to overwrite sealed segment ${layout.sealedFile(ordinal)}`);
   renameSync4(layout.livePath, sealedPath);
   chmodSync2(sealedPath, 256);
@@ -32769,14 +33455,14 @@ function sealLiveSegmentIfFull(layout, input) {
   return true;
 }
 function readSealedSegment(layout, segment) {
-  const bytes2 = readSegmentFile(join18(layout.directory, segment.file));
+  const bytes2 = readSegmentFile(join19(layout.directory, segment.file));
   const observed = sha25612(bytes2);
   if (observed !== segment.sha256) throw new SealedSegmentTamperedError(segment.file, segment.sha256, observed);
   return utf83.decode(bytes2);
 }
 function readSegmentKeys(layout, segment) {
   if (segment.key_index === null) throw new SegmentStoreInvalidError(`sealed segment ${segment.file} has no key index`);
-  const bytes2 = readSegmentFile(join18(layout.directory, segment.key_index.file));
+  const bytes2 = readSegmentFile(join19(layout.directory, segment.key_index.file));
   const observed = sha25612(bytes2);
   if (observed !== segment.key_index.sha256) throw new SealedSegmentTamperedError(segment.key_index.file, segment.key_index.sha256, observed);
   const keys = JSON.parse(utf83.decode(bytes2));
@@ -32850,12 +33536,12 @@ var AppendOnlyLocalMisterCleanInvocationJournal = class {
   #betweenSealSteps;
   /** `segmentMaxBytes` and `betweenSealSteps` exist for tests (a small cap; a crash between sealing steps). */
   constructor(path, options = {}) {
-    if (!isAbsolute22(path)) throw new Error("MISTER_CLEAN_INVOCATION_JOURNAL_PATH must be an absolute machine-local path");
+    if (!isAbsolute23(path)) throw new Error("MISTER_CLEAN_INVOCATION_JOURNAL_PATH must be an absolute machine-local path");
     this.#path = path;
     this.#segments = segmentLayout(path);
     this.#segmentMaxBytes = options.segmentMaxBytes ?? INVOCATION_JOURNAL_SEGMENT_MAX_BYTES;
     this.#betweenSealSteps = options.betweenSealSteps;
-    mkdirSync7(dirname17(path), { recursive: true });
+    mkdirSync8(dirname18(path), { recursive: true });
     this.#assertExistingIntegrity();
   }
   recordStart(input) {
@@ -32904,8 +33590,8 @@ var AppendOnlyLocalMisterCleanInvocationJournal = class {
    * live segment only; whole-history checks belong to the reader. */
   #assertExistingIntegrity() {
     openSegments(this.#segments, summarizeJournalSegment);
-    const live = existsSync13(this.#path) ? readFileSync17(this.#path, "utf8") : "";
-    for (const { line, at } of journalSegmentLines(live, basename14(this.#path), true)) parseJournalLine(line, at);
+    const live = existsSync13(this.#path) ? readFileSync18(this.#path, "utf8") : "";
+    for (const { line, at } of journalSegmentLines(live, basename15(this.#path), true)) parseJournalLine(line, at);
   }
 };
 function invocationJournalPathFromEnvironment(environment) {
@@ -32913,7 +33599,7 @@ function invocationJournalPathFromEnvironment(environment) {
   const stateRoot = environment.XDG_STATE_HOME ?? (environment.HOME === void 0 || environment.HOME.trim().length === 0 ? void 0 : `${environment.HOME}/.local/state`);
   const path = override === void 0 || override.trim().length === 0 ? stateRoot === void 0 ? void 0 : `${stateRoot}/mister-clean/invocations.jsonl` : override;
   if (path === void 0) throw new Error("Mister Clean requires HOME or XDG_STATE_HOME to resolve its machine-local invocation journal");
-  if (!isAbsolute22(path)) throw new Error("MISTER_CLEAN_INVOCATION_JOURNAL_PATH must be an absolute machine-local path");
+  if (!isAbsolute23(path)) throw new Error("MISTER_CLEAN_INVOCATION_JOURNAL_PATH must be an absolute machine-local path");
   return path;
 }
 function journalFromEnvironment(environment) {
@@ -32922,8 +33608,8 @@ function journalFromEnvironment(environment) {
 
 // src/closeout/finding-anchors.ts
 import { createHash as createHash27 } from "crypto";
-import { existsSync as existsSync14, readFileSync as readFileSync18, statSync as statSync6 } from "fs";
-import { join as join19 } from "path";
+import { existsSync as existsSync14, readFileSync as readFileSync19, statSync as statSync7 } from "fs";
+import { join as join20 } from "path";
 var RECEIPT_FAMILIES = PHASE_IDS;
 var ANCHOR_KINDS = ["line_content", "value_digest", "detail_digest", "whole_repo", "legacy", "file"];
 function sha256Text(value) {
@@ -32952,9 +33638,9 @@ function posixPath(prefix, path) {
 }
 function workingTreeBlobOids(repository, paths) {
   const regular = [...new Set(paths)].filter((path) => {
-    const absolute2 = join19(repository, path);
+    const absolute2 = join20(repository, path);
     try {
-      return existsSync14(absolute2) && statSync6(absolute2).isFile();
+      return existsSync14(absolute2) && statSync7(absolute2).isFile();
     } catch {
       return false;
     }
@@ -32984,7 +33670,7 @@ function githubActionsRefText(repository, ref) {
   if (line === null || !Number.isInteger(line) || line < 1) return { text: "", line: null };
   let text3;
   try {
-    text3 = readFileSync18(join19(repository, path), "utf8");
+    text3 = readFileSync19(join20(repository, path), "utf8");
   } catch {
     return { text: "", line };
   }
@@ -33122,7 +33808,7 @@ function receiptFindingsFromAudit(family, audit, context) {
     pathsToHash.add(path);
   }
   const oids = (context.blobOids ?? ((paths) => workingTreeBlobOids(context.repository, paths)))([...pathsToHash]);
-  const auditRoot = prefix ? join19(context.repository, prefix) : context.repository;
+  const auditRoot = prefix ? join20(context.repository, prefix) : context.repository;
   const anchored = [];
   const seen = /* @__PURE__ */ new Set();
   for (const { row, path } of rows) {
@@ -33148,13 +33834,13 @@ function receiptFindingsFromAudit(family, audit, context) {
 }
 
 // src/closeout/second-pass.ts
-import { existsSync as existsSync16, readFileSync as readFileSync20, realpathSync as realpathSync11, statSync as statSync7 } from "fs";
-import { dirname as dirname19, join as join21, relative as relative19, resolve as resolve27, sep as sep19 } from "path";
+import { existsSync as existsSync16, readFileSync as readFileSync21, realpathSync as realpathSync12, statSync as statSync8 } from "fs";
+import { dirname as dirname20, join as join22, relative as relative20, resolve as resolve28, sep as sep20 } from "path";
 
 // src/run-receipt.ts
-import { appendFileSync as appendFileSync2, existsSync as existsSync15, mkdirSync as mkdirSync8, readFileSync as readFileSync19, realpathSync as realpathSync10, writeFileSync as writeFileSync9 } from "fs";
+import { appendFileSync as appendFileSync2, existsSync as existsSync15, mkdirSync as mkdirSync9, readFileSync as readFileSync20, realpathSync as realpathSync11, writeFileSync as writeFileSync10 } from "fs";
 import { createHash as createHash28, randomUUID as randomUUID8 } from "crypto";
-import { dirname as dirname18, isAbsolute as isAbsolute23, join as join20, relative as relative18, resolve as resolve26, sep as sep18 } from "path";
+import { dirname as dirname19, isAbsolute as isAbsolute24, join as join21, relative as relative19, resolve as resolve27, sep as sep19 } from "path";
 var RUN_RECEIPT_RECORD_TYPE = "mister-clean.run-receipt";
 var RUN_RECEIPT_SCHEMA_VERSION = "1";
 var RECEIPT_INDEX_FILE = "receipts.index.jsonl";
@@ -33196,7 +33882,7 @@ function exactKeys(record5, expected, path, errors) {
   return false;
 }
 function isRepositoryRelativePath(path) {
-  if (path.length === 0 || isAbsolute23(path) || path.startsWith("/") || path.includes("\\")) return false;
+  if (path.length === 0 || isAbsolute24(path) || path.startsWith("/") || path.includes("\\")) return false;
   if (/^[A-Za-z]:/u.test(path) || /[\u0000-\u001f\u007f]/u.test(path)) return false;
   return path === "." || path.split("/").every((part) => part.length > 0 && part !== "..");
 }
@@ -33270,7 +33956,7 @@ function runReceiptErrors(value) {
   const agent = object8(record5.agent);
   if (agent && exactKeys(agent, ["identity_status", "card_ref", "source"], "$.agent", errors)) {
     if (!["receipt", "title_only", "contract_only", "unobserved"].includes(String(agent.identity_status))) errors.push("$.agent.identity_status: expected receipt, title_only, contract_only or unobserved");
-    if (agent.card_ref !== null && (typeof agent.card_ref !== "string" || agent.card_ref.length === 0 || isAbsolute23(agent.card_ref) || agent.card_ref.includes("/"))) errors.push("$.agent.card_ref: expected null or an opaque reference without path separators");
+    if (agent.card_ref !== null && (typeof agent.card_ref !== "string" || agent.card_ref.length === 0 || isAbsolute24(agent.card_ref) || agent.card_ref.includes("/"))) errors.push("$.agent.card_ref: expected null or an opaque reference without path separators");
     if (agent.source !== null && !["flag", "env", "lifecycle"].includes(String(agent.source))) errors.push("$.agent.source: expected flag, env, lifecycle or null");
     if (agent.identity_status === "unobserved" && (agent.card_ref !== null || agent.source !== null)) errors.push("$.agent: unobserved identity carries no card_ref or source");
     if (agent.identity_status !== "unobserved" && (agent.card_ref === null || agent.source === null)) errors.push("$.agent: an observed identity requires card_ref and source");
@@ -33315,7 +34001,7 @@ function receiptPrivacyViolations(receipt) {
   for (const [index, finding4] of receipt.findings.entries()) {
     if (!isRepositoryRelativePath(finding4.path)) violations.push(`$.findings[${index}].path is not repository-relative`);
   }
-  if (receipt.agent.card_ref !== null && (isAbsolute23(receipt.agent.card_ref) || receipt.agent.card_ref.includes("/"))) {
+  if (receipt.agent.card_ref !== null && (isAbsolute24(receipt.agent.card_ref) || receipt.agent.card_ref.includes("/"))) {
     violations.push("$.agent.card_ref must not be a path");
   }
   if (/^remote:[^/]*@/u.test(receipt.repository_id) || /:\/\/[^/]*@/u.test(receipt.repository_id)) {
@@ -33330,27 +34016,27 @@ function receiptRootFromEnvironment(environment) {
   const stateRoot = environment.XDG_STATE_HOME ?? (environment.HOME === void 0 || environment.HOME.trim().length === 0 ? void 0 : `${environment.HOME}/.local/state`);
   const root = override === void 0 || override.trim().length === 0 ? stateRoot === void 0 ? void 0 : `${stateRoot}/mister-clean/receipts` : override;
   if (root === void 0) throw new Error("Mister Clean requires HOME, XDG_STATE_HOME or MISTER_CLEAN_RECEIPT_ROOT to resolve its receipt root");
-  if (!isAbsolute23(root)) throw new Error("MISTER_CLEAN_RECEIPT_ROOT must be an absolute machine-local path");
+  if (!isAbsolute24(root)) throw new Error("MISTER_CLEAN_RECEIPT_ROOT must be an absolute machine-local path");
   return root;
 }
 function realOrResolved(path) {
-  const resolved = resolve26(path);
+  const resolved = resolve27(path);
   const pending = [];
   let cursor = resolved;
   for (; ; ) {
     try {
-      return join20(realpathSync10(cursor), ...[...pending].reverse());
+      return join21(realpathSync11(cursor), ...[...pending].reverse());
     } catch {
     }
-    const parent = dirname18(cursor);
+    const parent = dirname19(cursor);
     if (parent === cursor) return resolved;
     pending.push(cursor.slice(parent.length + 1));
     cursor = parent;
   }
 }
 function containedIn(root, candidate) {
-  const relation = relative18(realOrResolved(root), realOrResolved(candidate));
-  return relation === "" || !relation.startsWith(`..${sep18}`) && relation !== ".." && !isAbsolute23(relation);
+  const relation = relative19(realOrResolved(root), realOrResolved(candidate));
+  return relation === "" || !relation.startsWith(`..${sep19}`) && relation !== ".." && !isAbsolute24(relation);
 }
 function indexEntries(text3, label, live) {
   if (text3.length === 0) return [];
@@ -33388,9 +34074,9 @@ var LocalRunReceiptStore = class {
   #betweenSealSteps;
   /** `segmentMaxBytes` and `betweenSealSteps` exist for tests (a small cap; a crash between sealing steps). */
   constructor(root, options = {}) {
-    if (!isAbsolute23(root)) throw new Error("receipt root must be an absolute machine-local path");
+    if (!isAbsolute24(root)) throw new Error("receipt root must be an absolute machine-local path");
     this.#root = root;
-    this.#index = segmentLayout(join20(root, RECEIPT_INDEX_FILE));
+    this.#index = segmentLayout(join21(root, RECEIPT_INDEX_FILE));
     this.#segmentMaxBytes = options.segmentMaxBytes ?? RECEIPT_INDEX_SEGMENT_MAX_BYTES;
     this.#betweenSealSteps = options.betweenSealSteps;
   }
@@ -33402,7 +34088,7 @@ var LocalRunReceiptStore = class {
     if (containedIn(repository, this.#root)) throw new ReceiptRootInsideRepositoryError(this.#root);
   }
   receiptPath(receipt) {
-    return join20(this.#root, repositoryIdSha256(receipt.repository_id), `${receipt.receipt_id.replace(/^mc-receipt:/u, "")}.json`);
+    return join21(this.#root, repositoryIdSha256(receipt.repository_id), `${receipt.receipt_id.replace(/^mc-receipt:/u, "")}.json`);
   }
   /** Validate, refuse private content, then write the receipt (0600) and append the index line. */
   write(receipt, repository) {
@@ -33412,8 +34098,8 @@ var LocalRunReceiptStore = class {
     const violations = receiptPrivacyViolations(receipt);
     if (violations.length > 0) throw new ReceiptPrivacyError(violations);
     const path = this.receiptPath(receipt);
-    mkdirSync8(dirname18(path), { recursive: true, mode: 448 });
-    writeFileSync9(path, `${canonicalJson(receipt)}
+    mkdirSync9(dirname19(path), { recursive: true, mode: 448 });
+    writeFileSync10(path, `${canonicalJson(receipt)}
 `, { encoding: "utf8", flag: "wx", mode: 384 });
     const entry = {
       receipt_id: receipt.receipt_id,
@@ -33426,7 +34112,7 @@ var LocalRunReceiptStore = class {
       finding_count: receipt.findings.length,
       verdict: receipt.verdict,
       observed_at: receipt.observed_at,
-      path: relative18(this.#root, path).split(sep18).join("/")
+      path: relative19(this.#root, path).split(sep19).join("/")
     };
     sealLiveSegmentIfFull(this.#index, {
       incomingBytes: new TextEncoder().encode(`${canonicalJson(entry)}
@@ -33435,17 +34121,17 @@ var LocalRunReceiptStore = class {
       summarize: summarizeReceiptIndexSegment,
       betweenSealSteps: this.#betweenSealSteps
     });
-    appendFileSync2(join20(this.#root, RECEIPT_INDEX_FILE), `${canonicalJson(entry)}
+    appendFileSync2(join21(this.#root, RECEIPT_INDEX_FILE), `${canonicalJson(entry)}
 `, { encoding: "utf8", flag: "a", mode: 384 });
     return path;
   }
   /** Read one receipt by id or by path; refuses anything that does not validate. */
   read(reference) {
-    const path = reference.startsWith("mc-receipt:") ? this.#pathForId(reference) : resolve26(reference);
+    const path = reference.startsWith("mc-receipt:") ? this.#pathForId(reference) : resolve27(reference);
     if (path === void 0 || !existsSync15(path)) throw new RunReceiptInvalidError([`receipt not found: ${reference}`]);
     let parsed;
     try {
-      parsed = JSON.parse(readFileSync19(path, "utf8"));
+      parsed = JSON.parse(readFileSync20(path, "utf8"));
     } catch {
       throw new RunReceiptInvalidError([`receipt is not valid JSON: ${reference}`]);
     }
@@ -33482,7 +34168,7 @@ var LocalRunReceiptStore = class {
       if (!readSegmentKeys(this.#index, segment).includes(receiptId)) continue;
       entry = indexEntries(readSealedSegment(this.#index, segment), segment.file, false).find((item) => item.receipt_id === receiptId);
     }
-    return entry === void 0 ? void 0 : join20(this.#root, entry.path);
+    return entry === void 0 ? void 0 : join21(this.#root, entry.path);
   }
 };
 function newReceiptId() {
@@ -33490,10 +34176,10 @@ function newReceiptId() {
 }
 function agentFromCard(reference, source) {
   if (reference === void 0 || reference.trim().length === 0) return { identity_status: "unobserved", card_ref: null, source: null };
-  const path = resolve26(reference);
+  const path = resolve27(reference);
   let parsed;
   try {
-    parsed = JSON.parse(readFileSync19(path, "utf8"));
+    parsed = JSON.parse(readFileSync20(path, "utf8"));
   } catch {
     throw new Error("agent card must be a readable JSON object");
   }
@@ -33504,7 +34190,7 @@ function agentFromCard(reference, source) {
   }
   if (status === "unobserved") return { identity_status: "unobserved", card_ref: null, source: null };
   const explicitId = typeof card.card_id === "string" && card.card_id.length > 0 && !card.card_id.includes("/") ? card.card_id : void 0;
-  const cardRef = explicitId ?? `sha256:${sha256Hex(readFileSync19(path, "utf8"))}`;
+  const cardRef = explicitId ?? `sha256:${sha256Hex(readFileSync20(path, "utf8"))}`;
   return { identity_status: status, card_ref: cardRef, source };
 }
 function agentFromEnvironment(flagValue, environment) {
@@ -33626,16 +34312,16 @@ function classifySecondPass(input) {
   return rows.sort((left, right) => left.family.localeCompare(right.family) || left.path.localeCompare(right.path) || left.fingerprint.localeCompare(right.fingerprint));
 }
 function captureReceiptSubject(root, options = {}) {
-  if (!existsSync16(resolve27(root)) || !statSync7(resolve27(root)).isDirectory()) return void 0;
-  const resolved = realpathSync11(resolve27(root));
+  if (!existsSync16(resolve28(root)) || !statSync8(resolve28(root)).isDirectory()) return void 0;
+  const resolved = realpathSync12(resolve28(root));
   const toplevel = runGit2(resolved, ["rev-parse", "--show-toplevel"], [0, 128]);
   if (toplevel.status !== 0 || toplevel.stdout.length === 0) return void 0;
-  const repository = realpathSync11(resolve27(toplevel.stdout));
+  const repository = realpathSync12(resolve28(toplevel.stdout));
   const headCommit = runGit2(repository, ["rev-parse", "--verify", "HEAD^{commit}"], [0, 128]);
   if (headCommit.status !== 0) return void 0;
   const headTree = runGit2(repository, ["rev-parse", "--verify", "HEAD^{tree}"]).stdout;
   const dirty = runGit2(repository, ["status", "--porcelain", "--untracked-files=normal"]).stdout.length > 0;
-  const relation = relative19(repository, resolved).split(sep19).join("/");
+  const relation = relative20(repository, resolved).split(sep20).join("/");
   return {
     repository,
     subject: {
@@ -33692,12 +34378,12 @@ function runReadOnlyFamilies(capture, root, families, options = {}) {
 }
 var LEGACY_BASELINE_FAMILIES = new Set(CLOSEOUT_PHASE_IDS);
 function legacyBaselineFromBundle(reference) {
-  const path = resolve27(reference);
+  const path = resolve28(reference);
   if (!existsSync16(path)) return void 0;
-  const directory = statSync7(path).isDirectory() ? path : dirname19(path);
-  const deltaPath = join21(directory, "regression-delta.json");
+  const directory = statSync8(path).isDirectory() ? path : dirname20(path);
+  const deltaPath = join22(directory, "regression-delta.json");
   if (!existsSync16(deltaPath)) return void 0;
-  const delta = JSON.parse(readFileSync20(deltaPath, "utf8"));
+  const delta = JSON.parse(readFileSync21(deltaPath, "utf8"));
   const coverage = delta.detector_coverage;
   const executions = Array.isArray(coverage?.executions) ? coverage.executions : void 0;
   const baseline = coverage?.baseline_repository_object;
@@ -33711,10 +34397,10 @@ function legacyBaselineFromBundle(reference) {
     const family = detectorId;
     families.push(family);
     const resultRef = execution.result_ref;
-    const resultPath = typeof resultRef?.path === "string" ? join21(directory, resultRef.path) : void 0;
+    const resultPath = typeof resultRef?.path === "string" ? join22(directory, resultRef.path) : void 0;
     let fingerprints;
     if (resultPath !== void 0 && existsSync16(resultPath)) {
-      fingerprints = findingFingerprintsFromAudit(detectorId, JSON.parse(readFileSync20(resultPath, "utf8")));
+      fingerprints = findingFingerprintsFromAudit(detectorId, JSON.parse(readFileSync21(resultPath, "utf8")));
     }
     fingerprints ??= Array.isArray(execution.finding_fingerprints) ? execution.finding_fingerprints : [];
     for (const legacy of fingerprints) {
@@ -33731,7 +34417,7 @@ function legacyBaselineFromBundle(reference) {
   }
   return {
     kind: "legacy_bundle",
-    ref: relative19(process.cwd(), deltaPath) || deltaPath,
+    ref: relative20(process.cwd(), deltaPath) || deltaPath,
     head_commit: headCommit,
     dirty: null,
     families,
@@ -33824,16 +34510,16 @@ function runSecondPass(input) {
 }
 
 // src/toolchain-pin.ts
-import { existsSync as existsSync17, readFileSync as readFileSync21 } from "fs";
-import { join as join22, resolve as resolve28 } from "path";
+import { existsSync as existsSync17, readFileSync as readFileSync22 } from "fs";
+import { join as join23, resolve as resolve29 } from "path";
 var BUN_VERSION_FILE = ".bun-version";
 function runningBunVersion() {
   return process.versions.bun ?? null;
 }
 function readBunPin(root) {
-  const path = join22(resolve28(root), BUN_VERSION_FILE);
+  const path = join23(resolve29(root), BUN_VERSION_FILE);
   if (!existsSync17(path)) return void 0;
-  const version = readFileSync21(path, "utf8").trim();
+  const version = readFileSync22(path, "utf8").trim();
   if (!/^\d+\.\d+\.\d+$/u.test(version)) throw new Error(`${BUN_VERSION_FILE} must hold one exact version, got ${JSON.stringify(version)}`);
   return version;
 }
@@ -33881,16 +34567,16 @@ function assertNoArgs(args) {
   if (args.length) throw new UsageError(`unexpected argument(s): ${args.join(" ")}`);
 }
 function inside2(root, candidate) {
-  const rootPath = resolve29(root);
-  const candidatePath = resolve29(candidate);
-  const relation = relative20(
-    existsSync18(rootPath) ? realpathSync12(rootPath) : rootPath,
-    existsSync18(candidatePath) ? realpathSync12(candidatePath) : candidatePath
+  const rootPath = resolve30(root);
+  const candidatePath = resolve30(candidate);
+  const relation = relative21(
+    existsSync18(rootPath) ? realpathSync13(rootPath) : rootPath,
+    existsSync18(candidatePath) ? realpathSync13(candidatePath) : candidatePath
   );
-  return relation === "" || !relation.startsWith(`..${sep20}`) && relation !== ".." && !relation.startsWith("/");
+  return relation === "" || !relation.startsWith(`..${sep21}`) && relation !== ".." && !relation.startsWith("/");
 }
 function readJson3(path) {
-  return JSON.parse(readFileSync22(path, "utf8"));
+  return JSON.parse(readFileSync23(path, "utf8"));
 }
 function record4(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value) ? value : void 0;
@@ -33905,7 +34591,7 @@ async function runSemantic(args, io) {
     const proposalsPath = removeOption(args, "--case-proposals", true);
     const runId = removeOption(args, "--run-id", true);
     const challengeNonce = removeOption(args, "--nonce", true);
-    const outputPath = resolve29(removeOption(args, "--output", true));
+    const outputPath = resolve30(removeOption(args, "--output", true));
     const json2 = removeFlag(args, "--json");
     assertNoArgs(args);
     if (inside2(repository, outputPath)) throw new UsageError("semantic v2 plan output must be outside the audited repository");
@@ -33931,7 +34617,7 @@ async function runSemantic(args, io) {
       runId,
       runtimeCases
     });
-    writeFileSync10(outputPath, `${canonicalJson(plan2)}
+    writeFileSync11(outputPath, `${canonicalJson(plan2)}
 `, { flag: "wx" });
     if (json2) io.stdout(JSON.stringify(plan2, null, 2));
     else io.stdout(`semantic-plan: WROTE candidates=${plan2.candidates.length} sha256=${plan2.plan_sha256} path=${outputPath}`);
@@ -34083,13 +34769,13 @@ function runValidateRecordFile(kind, validate, summarize, path, args, io) {
   if (noSidecar && sidecarOption !== void 0) throw new UsageError("--sidecar and --no-sidecar cannot be combined");
   let bytes2;
   try {
-    bytes2 = readFileSync22(path);
+    bytes2 = readFileSync23(path);
   } catch (error) {
     io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
     return 2;
   }
-  const sidecarPath = sidecarOption ?? join23(dirname20(path), `${basename15(path, extname6(path))}.sha256`);
-  const sidecar = noSidecar || !existsSync18(sidecarPath) ? null : readFileSync22(sidecarPath, "utf8");
+  const sidecarPath = sidecarOption ?? join24(dirname21(path), `${basename16(path, extname6(path))}.sha256`);
+  const sidecar = noSidecar || !existsSync18(sidecarPath) ? null : readFileSync23(sidecarPath, "utf8");
   const report = validate(bytes2, sidecar, { allowUnclosed: noSidecar });
   if (json) {
     io.stdout(JSON.stringify(report, null, 2));
@@ -34117,6 +34803,89 @@ function runValidateDecisionEvidence(path, args, io) {
     args,
     io
   );
+}
+var CUSTOMER_TEST_FOCUS = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+function runCustomerTestValidate(args, io) {
+  const json = removeFlag(args, "--json");
+  const option = args.find((entry) => entry.startsWith("--"));
+  if (option !== void 0) throw new UsageError(`unexpected argument(s): ${option}`);
+  if (args.length === 0) throw new UsageError("customer-test validate requires at least one manifest path");
+  let unreadable = false;
+  let invalid = false;
+  for (const path of args) {
+    let validation;
+    try {
+      validation = validateManifestFile(path, resolve30(dirname21(resolve30(path)), "..", ".."));
+    } catch (error) {
+      if (!(error instanceof CustomerTestInputError)) throw error;
+      io.stderr(`ERROR: ${error.message}`);
+      unreadable = true;
+      continue;
+    }
+    if (!validation.valid) invalid = true;
+    if (json) {
+      io.stdout(canonicalJson({ manifest: path, problems: validation.problems, valid: validation.valid }));
+    } else if (validation.valid) {
+      io.stdout(`PASS kind=customer-test path=${path}`);
+    } else {
+      for (const line of problemLines(path, validation.problems)) io.stderr(`ERROR: ${line}`);
+      io.stderr(`FAIL errors=${validation.problems.length}`);
+    }
+  }
+  return unreadable ? 2 : invalid ? 1 : 0;
+}
+function customerTestHumanLine(result) {
+  if (result.pass) return `PASS ${result.id}`;
+  if (result.refusal !== null) return `REFUSED ${result.id} ${result.refusal}`;
+  const red = result.mutants.filter((entry) => entry.red).length;
+  return `FAIL ${result.id} pinned=${result.pass_pinned} current=${result.pass_current} neutral_control=${result.neutral_control_pass} mutants_red=${red}/${result.mutants.length}`;
+}
+async function runCustomerTestRun(args, io) {
+  const consumer = removeOption(args, "--consumer", true);
+  const upstream = removeOption(args, "--upstream", true);
+  const focus = removeOption(args, "--focus");
+  const manifest2 = removeOption(args, "--manifest");
+  const currentPath = removeOption(args, "--current-path");
+  const out = removeOption(args, "--out", true);
+  const json = removeFlag(args, "--json");
+  assertNoArgs(args);
+  if (focus === void 0 === (manifest2 === void 0)) throw new UsageError("customer-test run requires exactly one of --focus or --manifest");
+  if (focus !== void 0 && !CUSTOMER_TEST_FOCUS.test(focus)) throw new UsageError("--focus must be a directory name under customer-tests/");
+  if (currentPath !== void 0 && !isRelativePath(currentPath)) throw new UsageError("--current-path must be a repository-relative path with no .. segment");
+  try {
+    const outPath = resolve30(out);
+    if (!existsSync18(dirname21(outPath))) throw new CustomerTestInputError(`${outPath}: the output directory does not exist`);
+    const manifestPaths = focus !== void 0 ? discoverManifests(resolve30(consumer), focus) : [resolve30(manifest2)];
+    const report = await runCustomerTests({
+      consumer,
+      upstream,
+      manifestPaths,
+      currentPath: currentPath ?? null,
+      environment: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" },
+      onDiagnostic: (id, label, tail) => io.stderr(`${id} ${label}: ${tail.trim()}`)
+    });
+    const lines2 = reportLines(report);
+    writeFileSync11(outPath, `${lines2.join("\n")}
+`);
+    if (json) {
+      for (const line of lines2) io.stdout(line);
+    } else {
+      for (const result of report.results) io.stdout(customerTestHumanLine(result));
+      const { tests, passed, failed, refused } = report.summary;
+      io.stdout(`customer-test: tests=${tests} passed=${passed} failed=${failed} refused=${refused} out=${out}`);
+    }
+    return report.summary.passed === report.summary.tests ? 0 : 1;
+  } catch (error) {
+    if (!(error instanceof CustomerTestInputError)) throw error;
+    for (const line of error.message.split("\n")) io.stderr(`ERROR: ${line}`);
+    return 2;
+  }
+}
+async function runCustomerTest(args, io) {
+  const subcommand = args.shift();
+  if (subcommand === "validate") return runCustomerTestValidate(args, io);
+  if (subcommand === "run") return runCustomerTestRun(args, io);
+  throw new UsageError("customer-test requires validate or run");
 }
 async function runValidate(args, io, runtimeAttestation, onValidated) {
   const kind = args.shift();
@@ -34149,19 +34918,19 @@ async function runValidate(args, io, runtimeAttestation, onValidated) {
   } catch (error) {
     throw new UsageError(error instanceof Error ? error.message : String(error));
   }
-  if (acceptedEvaluatorPath !== void 0 && !isAbsolute24(acceptedEvaluatorPath)) {
+  if (acceptedEvaluatorPath !== void 0 && !isAbsolute25(acceptedEvaluatorPath)) {
     throw new UsageError("--accepted-evaluator requires an absolute path");
   }
   if (structural && acceptedEvaluatorPath !== void 0) {
     throw new UsageError("--accepted-evaluator is only valid for live bundle validation");
   }
-  if (guardAuthorityPath !== void 0 && !isAbsolute24(guardAuthorityPath)) {
+  if (guardAuthorityPath !== void 0 && !isAbsolute25(guardAuthorityPath)) {
     throw new UsageError("--guard-authority requires an absolute path");
   }
   if (structural && guardAuthorityPath !== void 0) {
     throw new UsageError("--guard-authority is only valid for live bundle validation");
   }
-  if (template && !inside2(join23(packageRoot(import.meta.url), "assets"), path)) {
+  if (template && !inside2(join24(packageRoot(import.meta.url), "assets"), path)) {
     io.stderr("ERROR: --template is only valid for the skill's bundled assets/ templates; a real record must validate without placeholders");
     return 2;
   }
@@ -34185,7 +34954,7 @@ async function runValidate(args, io, runtimeAttestation, onValidated) {
     }
     if (!template && bound !== void 0) {
       onValidated?.({
-        root: repo ?? dirname20(resolve29(path)),
+        root: repo ?? dirname21(resolve30(path)),
         verdict: validateReceiptVerdict({ ok: result.ok, live: !structural, reportVerdict: bound.report_verdict }),
         validation: {
           bundle_sha256: bound.bundle_sha256,
@@ -34228,13 +34997,13 @@ async function runDetect(args, io) {
   const listOnly = removeFlag(args, "--list");
   const json = removeFlag(args, "--json");
   assertNoArgs(args);
-  if (!existsSync18(root) || !statSync8(root).isDirectory()) {
-    io.stderr(`ERROR: not a directory: ${resolve29(root)}`);
+  if (!existsSync18(root) || !statSync9(root).isDirectory()) {
+    io.stderr(`ERROR: not a directory: ${resolve30(root)}`);
     return 2;
   }
   const result = await nodeCloseoutEngine.detectStack(root);
   if (json) {
-    io.stdout(JSON.stringify({ resolved_root: resolve29(root), ...result }, null, 2));
+    io.stdout(JSON.stringify({ resolved_root: resolve30(root), ...result }, null, 2));
     return result.exitCode;
   }
   if (result.status === "unknown") {
@@ -34243,9 +35012,9 @@ async function runDetect(args, io) {
   }
   io.stdout(`detected: ${result.ecosystems.join(" ")}`);
   if (listOnly) return 0;
-  const reference = join23(packageRoot(import.meta.url), "references", "stack-adapters.md");
+  const reference = join24(packageRoot(import.meta.url), "references", "stack-adapters.md");
   if (!existsSync18(reference)) return 0;
-  const text3 = readFileSync22(reference, "utf8");
+  const text3 = readFileSync23(reference, "utf8");
   for (const ecosystem of result.ecosystems) {
     const header = `## ${ecosystem}`;
     const start = text3.indexOf(header);
@@ -34413,16 +35182,16 @@ async function runManifest(args, io) {
     }
   }
   const result = packageSurface ? await nodeCloseoutEngine.generatePackageManifest(root) : await nodeCloseoutEngine.generateManifest(root);
-  const path = join23(resolve29(root), "MANIFEST.sha256");
+  const path = join24(resolve30(root), "MANIFEST.sha256");
   if (check) {
-    if (!existsSync18(path) || readFileSync22(path, "utf8") !== result.content) {
+    if (!existsSync18(path) || readFileSync23(path, "utf8") !== result.content) {
       io.stderr("manifest: FAIL (MANIFEST.sha256 is stale)");
       return 1;
     }
     io.stdout(`manifest: PASS (${result.entries.length} entries)`);
     return 0;
   }
-  writeFileSync10(path, result.content, "utf8");
+  writeFileSync11(path, result.content, "utf8");
   io.stdout(`manifest: wrote ${result.entries.length} entries`);
   return 0;
 }
@@ -34463,8 +35232,8 @@ async function runCensus(args, io) {
       exclusions,
       output_path: output
     });
-    writeFileSync10(output, canonicalJson(census), { encoding: "utf8", flag: "wx" });
-    io.stdout(`CENSUS file_count=${census.summary.file_count} direct=${census.summary.direct_file_count} nested=${census.summary.nested_file_count} bytes=${census.summary.total_bytes} aggregate_sha256=${census.summary.aggregate_sha256} path=${resolve29(output)}`);
+    writeFileSync11(output, canonicalJson(census), { encoding: "utf8", flag: "wx" });
+    io.stdout(`CENSUS file_count=${census.summary.file_count} direct=${census.summary.direct_file_count} nested=${census.summary.nested_file_count} bytes=${census.summary.total_bytes} aggregate_sha256=${census.summary.aggregate_sha256} path=${resolve30(output)}`);
     return 0;
   }
   if (subcommand === "validate") {
@@ -34586,7 +35355,7 @@ async function runSecondPassCommand(args, io, runtimeAttestation, receipts, opti
   return result.exitCode;
 }
 function usage(io) {
-  io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest> ... (action: begin|finish; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
+  io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest|customer-test> ... (action: begin|finish; customer-test: validate|run; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
 }
 function receiptStoreFromEnvironment(environment) {
   return new LocalRunReceiptStore(receiptRootFromEnvironment(environment));
@@ -34598,7 +35367,7 @@ async function runCli(argv2, io = defaultIO(), lifecycle2 = void 0, journal = vo
   let lifecycleRunEventId = null;
   let terminalRecorded = false;
   try {
-    if (!(/* @__PURE__ */ new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest"])).has(String(command))) {
+    if (!(/* @__PURE__ */ new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest", "customer-test"])).has(String(command))) {
       usage(io);
       return 2;
     }
@@ -34643,8 +35412,8 @@ async function runCli(argv2, io = defaultIO(), lifecycle2 = void 0, journal = vo
           });
           if (receipts !== void 0 && prepared !== void 0) {
             const bundle = prepared.bundleDirectory;
-            const results = CLOSEOUT_BUNDLE_FILES.filter((entry) => existsSync18(join23(bundle, entry.file))).map((entry) => ({ family: entry.family, result: readJson3(join23(bundle, entry.file)) }));
-            const delta = record4(readJson3(join23(bundle, "regression-delta.json")));
+            const results = CLOSEOUT_BUNDLE_FILES.filter((entry) => existsSync18(join24(bundle, entry.file))).map((entry) => ({ family: entry.family, result: readJson3(join24(bundle, entry.file)) }));
+            const delta = record4(readJson3(join24(bundle, "regression-delta.json")));
             const baselineObject = record4(delta?.baseline_repository_object);
             const verdict = "NOT_CLEAN";
             writeRunReceipt(io, receipts, {
@@ -34689,6 +35458,7 @@ async function runCli(argv2, io = defaultIO(), lifecycle2 = void 0, journal = vo
       else if (command === "census") exitCode = await runCensus(args, io);
       else if (command === "manifest") exitCode = await runManifest(args, io);
       else if (command === "semantic") exitCode = await runSemantic(args, io);
+      else if (command === "customer-test") exitCode = await runCustomerTest(args, io);
       else exitCode = 2;
     }
     if (invocationId !== void 0) {
@@ -34712,9 +35482,9 @@ async function runCli(argv2, io = defaultIO(), lifecycle2 = void 0, journal = vo
 function isDirectInvocation(argvPath, moduleUrl) {
   if (!argvPath) return false;
   try {
-    return realpathSync12(argvPath) === realpathSync12(fileURLToPath3(moduleUrl));
+    return realpathSync13(argvPath) === realpathSync13(fileURLToPath3(moduleUrl));
   } catch {
-    const invokedPath = resolve29(argvPath);
+    const invokedPath = resolve30(argvPath);
     return invokedPath === fileURLToPath3(moduleUrl) || pathToFileURL(invokedPath).href === moduleUrl;
   }
 }
