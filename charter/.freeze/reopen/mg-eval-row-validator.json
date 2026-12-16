@@ -1,0 +1,63 @@
+{
+  "done_sha256": "1728c3850991b0919897efac87e8a29c49cca5f547f109e96c2b8144db7e0c8d",
+  "entries": [
+    {
+      "evidence_sha256": "3a90ba1938545e5c8b8a44b063024de35bc13f23bb73db341ebd9185ab6d1dfb",
+      "proof": "1",
+      "recorded_utc": "2026-12-16T02:38:05Z",
+      "run_id": "qa3-b157d29-p1"
+    },
+    {
+      "evidence_sha256": "9fe6b062a12f8e84369e82a34ddc00cf443d9ca26f83099d3795827d3030c3de",
+      "proof": "2",
+      "recorded_utc": "2026-12-16T02:38:05Z",
+      "run_id": "qa3-b157d29-p2"
+    },
+    {
+      "evidence_sha256": "089af71288d4e7a73f792ae5976cce2c344d764d089489af5cca346da98357b0",
+      "proof": "3",
+      "recorded_utc": "2026-12-16T02:38:05Z",
+      "run_id": "qa3-b157d29-p3"
+    },
+    {
+      "evidence_sha256": "28bbddbcefb315529565dafb85ae118620f6e2d3accadbbac0cd3d36bc52072d",
+      "proof": "4",
+      "recorded_utc": "2026-12-16T02:38:05Z",
+      "run_id": "qa3-b157d29-p4"
+    },
+    {
+      "evidence_sha256": "3c12ec1b914fd2f5df503fd836927da01056838aaf344ac111bc37d11e705129",
+      "proof": "5",
+      "recorded_utc": "2026-12-16T02:38:05Z",
+      "run_id": "qa3-b157d29-p5"
+    },
+    {
+      "evidence_sha256": "f0cb8fa482dd61addf07e006469033a80d594c1552be628be55e879cf841630c",
+      "proof": "6",
+      "recorded_utc": "2026-12-16T02:38:05Z",
+      "run_id": "qa3-b157d29-p6"
+    },
+    {
+      "evidence_sha256": "9a8d3673ee2d5d28852ec9e96473d5fdab59e25901b606fd0a326ad02ba58d39",
+      "proof": "7",
+      "recorded_utc": "2026-12-16T02:38:05Z",
+      "run_id": "qa3-b157d29-p7"
+    },
+    {
+      "evidence_sha256": "eed0d9a523108c9177014920bf01d4bca08c18cfc99e5b45b1e975e73bba9fe9",
+      "proof": "8",
+      "recorded_utc": "2026-12-16T02:38:05Z",
+      "run_id": "qa3-b157d29-p8"
+    },
+    {
+      "evidence_sha256": "7d316d9174d58c45e2468e55d6229442c32bd16e535a9857d0d30aaf34d9821e",
+      "proof": "9",
+      "recorded_utc": "2026-12-16T02:38:05Z",
+      "run_id": "qa3-b157d29-p9"
+    }
+  ],
+  "head": "b157d2911fa47d49932cf2207578ba32b57a0999",
+  "manifest_sha256": "ca083695b8052bdad7dbf2592adfe08811cb7221f855128d284a98a647b63aac",
+  "schema_version": "charter.reopen/1",
+  "slice": "mg-eval-row-validator"
+}

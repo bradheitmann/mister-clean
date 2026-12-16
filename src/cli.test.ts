@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -464,5 +464,121 @@ The credential validator is a security choke point and must be safe by construct
     const link = join(root, "mister-clean");
     symlinkSync(target, link);
     expect(isDirectInvocation(link, target.href)).toBe(true);
+  });
+});
+
+describe("validate eval-rows", () => {
+  const fixtureDirectory = fileURLToPath(new URL("./eval-row.fixtures/", import.meta.url));
+  const fixtureFile = (name: string): string => join(fixtureDirectory, name);
+
+  function copied(name: string, sidecar: boolean): string {
+    const root = fixture("eval-rows");
+    writeFileSync(join(root, name), readFileSync(fixtureFile(name)));
+    if (sidecar) {
+      const sidecarName = name.replace(/\.jsonl$/u, ".sha256");
+      writeFileSync(join(root, sidecarName), readFileSync(fixtureFile(sidecarName)));
+    }
+    return join(root, name);
+  }
+
+  it("exits 0 for a valid file and reads the sidecar beside it", async () => {
+    for (const name of ["valid-1.jsonl", "valid-2.jsonl"]) {
+      const output = capture();
+      expect(await runCli(["validate", "eval-rows", fixtureFile(name)], output.io)).toBe(0);
+      expect(output.stderr).toEqual([]);
+      expect(output.stdout).toHaveLength(1);
+      expect(output.stdout[0]).toContain("PASS kind=eval-rows");
+      expect(output.stdout[0]).toContain("closed=sidecar_match");
+    }
+  });
+
+  it("exits 1 for a file with a problem and prints the problem's code and line", async () => {
+    const output = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("negative-unknown-key.jsonl")], output.io)).toBe(1);
+    expect(output.stdout).toEqual([]);
+    expect(output.stderr).toEqual([
+      "ERROR: line 2 $.extra_field R2_unknown_key: key is not declared for this version",
+      "FAIL errors=1",
+    ]);
+  });
+
+  it("prints every problem of a file and exits 1 for a wrong sidecar", async () => {
+    const root = fixture("eval-rows-wrong-sidecar");
+    writeFileSync(join(root, "rows.jsonl"), readFileSync(fixtureFile("negative-crlf.jsonl")));
+    writeFileSync(join(root, "rows.sha256"), `${"0".repeat(64)}  rows.jsonl\n`);
+    const output = capture();
+    expect(await runCli(["validate", "eval-rows", join(root, "rows.jsonl")], output.io)).toBe(1);
+    expect(output.stderr.filter((line) => line.includes("R9_crlf"))).toHaveLength(3);
+    expect(output.stderr.some((line) => line.includes("file sidecar R10_sidecar_mismatch"))).toBe(true);
+    expect(output.stderr.at(-1)).toBe("FAIL errors=4");
+  });
+
+  it("exits 2 for a missing argument, an unknown flag, a missing file and conflicting sidecar flags", async () => {
+    const missing = capture();
+    expect(await runCli(["validate", "eval-rows"], missing.io)).toBe(2);
+    expect(missing.stderr).toContain("ERROR: validate eval-rows requires a path");
+
+    const flag = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("valid-1.jsonl"), "--bogus"], flag.io)).toBe(2);
+    expect(flag.stderr).toContain("ERROR: unexpected argument(s): --bogus");
+
+    const noValue = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("valid-1.jsonl"), "--sidecar"], noValue.io)).toBe(2);
+    expect(noValue.stderr).toContain("ERROR: --sidecar requires a value");
+
+    const both = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("valid-1.jsonl"), "--sidecar", fixtureFile("valid-1.sha256"), "--no-sidecar"], both.io)).toBe(2);
+    expect(both.stderr).toContain("ERROR: --sidecar and --no-sidecar cannot be combined");
+
+    const absent = capture();
+    expect(await runCli(["validate", "eval-rows", join(fixture("eval-rows-absent"), "none.jsonl")], absent.io)).toBe(2);
+    expect(absent.stderr).toHaveLength(1);
+    expect(absent.stderr[0]).toMatch(/^ERROR: /u);
+  });
+
+  it("refuses a missing sidecar unless --no-sidecar is given, which marks the report unclosed", async () => {
+    const path = copied("valid-1.jsonl", false);
+    const refused = capture();
+    expect(await runCli(["validate", "eval-rows", path], refused.io)).toBe(1);
+    expect(refused.stderr[0]).toContain("file sidecar R10_sidecar_missing");
+
+    const unclosed = capture();
+    expect(await runCli(["validate", "eval-rows", path, "--no-sidecar"], unclosed.io)).toBe(0);
+    expect(unclosed.stdout[0]).toContain("closed=unclosed");
+
+    const reported = capture();
+    expect(await runCli(["validate", "eval-rows", path, "--no-sidecar", "--json"], reported.io)).toBe(0);
+    expect(JSON.parse(reported.stdout.join("\n"))).toMatchObject({ valid: true, closed: "unclosed", problems: [] });
+  });
+
+  it("reads an explicit --sidecar from another place", async () => {
+    const path = copied("valid-2.jsonl", false);
+    const output = capture();
+    expect(await runCli(["validate", "eval-rows", path, "--sidecar", fixtureFile("valid-2.sha256")], output.io)).toBe(0);
+    expect(output.stdout[0]).toContain("closed=sidecar_match");
+    const wrong = capture();
+    expect(await runCli(["validate", "eval-rows", path, "--sidecar", fixtureFile("valid-1.sha256")], wrong.io)).toBe(1);
+    expect(wrong.stderr[0]).toContain("R10_sidecar_mismatch");
+  });
+
+  it("prints a report that parses with --json and exits by validity", async () => {
+    const valid = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("valid-2.jsonl"), "--json"], valid.io)).toBe(0);
+    expect(valid.stderr).toEqual([]);
+    expect(JSON.parse(valid.stdout.join("\n"))).toMatchObject({
+      valid: true,
+      closed: "sidecar_match",
+      lines: 4,
+      versions: { "1": 0, "2": 4 },
+      summary: { results: 3, not_started: 1 },
+    });
+
+    const invalid = capture();
+    expect(await runCli(["validate", "eval-rows", fixtureFile("negative-duplicate-row-id.jsonl"), "--json"], invalid.io)).toBe(1);
+    expect(invalid.stderr).toEqual([]);
+    expect(JSON.parse(invalid.stdout.join("\n"))).toMatchObject({
+      valid: false,
+      problems: [{ line: 3, path: "$.row_id", code: "R9_duplicate_row_id" }],
+    });
   });
 });

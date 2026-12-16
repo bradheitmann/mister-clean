@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
@@ -35,6 +35,7 @@ import {
 import { TRUST_POLICY_PIN_FLAG, trustPolicyPins, validateReceiptVerdict } from "./closeout/trust-root.js";
 import type { FileRuntimeAttestationBinding } from "./runtime-binding.js";
 import { canonicalJson } from "./canonical-json.js";
+import { validateEvalRowFile } from "./eval-row.js";
 import type { ValidatedBundleBinding } from "./closeout/bundle-runtime.js";
 import type { MisterCleanRunLifecycle } from "./mister-clean-lifecycle.js";
 import { journalFromEnvironment, type MisterCleanInvocationJournal } from "./mister-clean-invocation-journal.js";
@@ -339,6 +340,37 @@ interface ValidatedBundle {
   readonly validation: ReceiptValidation;
 }
 
+function runValidateEvalRows(path: string, args: string[], io: CliIO): number {
+  const sidecarOption = removeOption(args, "--sidecar");
+  const noSidecar = removeFlag(args, "--no-sidecar");
+  const json = removeFlag(args, "--json");
+  assertNoArgs(args);
+  if (noSidecar && sidecarOption !== undefined) throw new UsageError("--sidecar and --no-sidecar cannot be combined");
+  let bytes: Uint8Array;
+  try {
+    bytes = readFileSync(path);
+  } catch (error) {
+    io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
+  const sidecarPath = sidecarOption ?? join(dirname(path), `${basename(path, extname(path))}.sha256`);
+  const sidecar = noSidecar || !existsSync(sidecarPath) ? null : readFileSync(sidecarPath, "utf8");
+  const report = validateEvalRowFile(bytes, sidecar, { allowUnclosed: noSidecar });
+  if (json) {
+    io.stdout(JSON.stringify(report, null, 2));
+    return report.valid ? 0 : 1;
+  }
+  if (!report.valid) {
+    for (const problem of report.problems) {
+      io.stderr(`ERROR: ${problem.line === null ? "file" : `line ${problem.line}`} ${problem.path} ${problem.code}: ${problem.detail}`);
+    }
+    io.stderr(`FAIL errors=${report.problems.length}`);
+    return 1;
+  }
+  io.stdout(`PASS kind=eval-rows path=${path} closed=${report.closed} lines=${report.lines} results=${report.summary.results} not_started=${report.summary.not_started}`);
+  return 0;
+}
+
 async function runValidate(
   args: string[],
   io: CliIO,
@@ -347,10 +379,11 @@ async function runValidate(
 ): Promise<number> {
   const kind = args.shift();
   const path = args.shift();
-  if (!kind || !new Set(["report", "manifest", "bundle"]).has(kind)) {
-    throw new UsageError("validate requires report, manifest, or bundle");
+  if (!kind || !new Set(["report", "manifest", "bundle", "eval-rows"]).has(kind)) {
+    throw new UsageError("validate requires report, manifest, bundle, or eval-rows");
   }
   if (!path) throw new UsageError(`validate ${kind} requires a path`);
+  if (kind === "eval-rows") return runValidateEvalRows(path, args, io);
   const template = removeFlag(args, "--template");
   const structural = removeFlag(args, "--structural");
   const repo = removeOption(args, "--repo");

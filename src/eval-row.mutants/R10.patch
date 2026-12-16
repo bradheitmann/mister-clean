@@ -1,0 +1,13 @@
+diff --git a/src/eval-row.ts b/src/eval-row.ts
+index 61e6a28..90a7564 100644
+--- a/src/eval-row.ts
++++ b/src/eval-row.ts
+@@ -548,7 +548,7 @@ function sidecarState(
+ export function validateEvalRowFile(jsonl: Uint8Array, sidecar: string | null, options: EvalRowValidateOptions = {}): EvalRowReport {
+   const problems: EvalRowProblem[] = [];
+   const tally: Tally = { versions: { "1": 0, "2": 0 }, results: 0, notStarted: 0, byOutcome: new Map() };
+-  const closeState = sidecarState(jsonl, sidecar, options.allowUnclosed === true);
++  const closeState: ReturnType<typeof sidecarState> = { closed: "sidecar_match" };
+   let lines = countLines(jsonl);
+ 
+   let text: string | undefined;

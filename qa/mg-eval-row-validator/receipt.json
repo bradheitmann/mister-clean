@@ -1,0 +1,116 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-eval-row-validator",
+  "verifies": "mg-eval-row-validator",
+  "candidate_commit": "b157d2911fa47d49932cf2207578ba32b57a0999",
+  "frozen": {
+    "manifest_sha256": "ca083695b8052bdad7dbf2592adfe08811cb7221f855128d284a98a647b63aac",
+    "head": "b157d2911fa47d49932cf2207578ba32b57a0999"
+  },
+  "dispatch": {
+    "base_commit": "065ef6312b7f59cca14b9b311d9b9187c59ac1aa",
+    "brief_sha256": null
+  },
+  "models": {
+    "author": "anthropic/claude-sonnet-5-5",
+    "verifier": "deepseek/deepseek-v4.1-flash"
+  },
+  "verdict": "accepted",
+  "checks": [
+    {
+      "id": "C01",
+      "description": "qa/evidence-proof-1.txt (proof 1): reopen V src/eval-row.test.ts exit 0, Tests 133 passed (133). Each of src/eval-row.mutants/R1.patch..R10.patch applied in QA/scratch: V exits 1 (RED) with that rule's own describe failing (R1 4 failed, R2 13, R3 9, R4 25, R5 13, R6 117 including all 11 'R6 row id' tests, R7 22 including the new not_run and wall_time tests, R8 3, R9 8, R10 6); each restored with git apply -R and git status --porcelain empty. Evidence file sha256 3a90ba1938545e5c8b8a44b063024de35bc13f23bb73db341ebd9185ab6d1dfb.",
+      "classification": "executed"
+    },
+    {
+      "id": "C02",
+      "description": "qa/evidence-proof-2.txt (proof 2): V src/eval-row.test.ts -t \"row id oracle\" exit 0, 3 passed | 130 skipped. The oracle hand-writes the eight-key identity string in a template literal and digests it with node:crypto directly (no src/canonical-json.ts import), over all 7 fixture rows, against both the fixture row_id and computeEvalRowId. R6's patch under the same filter: exit 1, 1 failed ('recomputes every fixture row's id from a canonical string written by hand'); git apply -R restored, porcelain empty. Evidence file sha256 9fe6b062a12f8e84369e82a34ddc00cf443d9ca26f83099d3795827d3030c3de.",
+      "classification": "executed"
+    },
+    {
+      "id": "C03",
+      "description": "qa/evidence-proof-3.txt (proof 3): V src/cli.test.ts -t \"validate eval-rows\" exit 0, 7 passed | 23 skipped (at least 7 executed, the amended criterion). Mutant in QA/scratch: src/cli.ts 'return report.valid ? 0 : 1;' -> 'return 0;' -> exit 1 (RED), failing 'prints a report that parses with --json and exits by validity'; git checkout restored, porcelain empty. Evidence file sha256 089af71288d4e7a73f792ae5976cce2c344d764d089489af5cca346da98357b0.",
+      "classification": "executed"
+    },
+    {
+      "id": "C04",
+      "description": "qa/evidence-proof-4.txt (proof 4): V src/server.test.ts -t \"validate eval rows\" exit 0, 2 passed | 11 skipped (at least 2 executed, the amended criterion). Mutant: the tool call passes null instead of sidecar -> exit 1 (RED), failing 'validate eval rows returns the same report as the library for a valid and an invalid file' (first equality on valid-2); git checkout restored, porcelain empty. Evidence file sha256 28bbddbcefb315529565dafb85ae118620f6e2d3accadbbac0cd3d36bc52072d.",
+      "classification": "executed"
+    },
+    {
+      "id": "C05",
+      "description": "qa/evidence-proof-5.txt (proof 5): bun scripts/generate_eval_row_schema.ts --check exit 0 printing 'Verified assets/eval-row.schema.json'; V src/eval-row.test.ts -t \"schema agreement\" exit 0, 6 passed | 127 skipped. Mutant: 'reviewer' hand-inserted into the /1 task_kind enum of assets/eval-row.schema.json -> --check exit 1 (stale) and the agreement run exit 1 (RED, 3 failed: generator-equality, closed-set match, /1 declaration match); git checkout restored, porcelain empty. Evidence file sha256 3c12ec1b914fd2f5df503fd836927da01056838aaf344ac111bc37d11e705129.",
+      "classification": "executed"
+    },
+    {
+      "id": "C06",
+      "description": "qa/evidence-proof-6.txt (proof 6): V src/eval-row.test.ts -t \"contract\" exit 0, 6 passed | 127 skipped (five tier ids exactly; /1 rejects gate_outcome not_started and /2 accepts it; conformant not_run:<check> count 1 blocking false accepted; free \"0\" and unpriced null accepted with swaps refused). Mutant: GATE_OUTCOMES[\"1\"] gains not_started -> exit 1 (RED), failing 'rejects gate_outcome not_started on /1 and accepts it on /2'; git checkout restored, porcelain empty. Evidence file sha256 f0cb8fa482dd61addf07e006469033a80d594c1552be628be55e879cf841630c.",
+      "classification": "executed"
+    },
+    {
+      "id": "C07",
+      "description": "qa/evidence-proof-7.txt (proof 7), every reopen exit 0: pnpm exec tsc --noEmit; bun run build:raw (exit 0; git status --porcelain EMPTY afterwards, so dist/, bin/mister-clean.js and MANIFEST.sha256 rebuild byte-identically to the frozen commit); bun run sync:cli:check ('Verified standalone CLI'); bun run manifest:package:check ('manifest: PASS (83 entries)'); pnpm run audit:public 'prospective package public-safety: PASS (84 files)' against QA/base at 8b3aaf8 built the same way 'PASS (83 files)' - exactly base plus the one new packaged schema file; bun run build:materials 41 against base's 40; inspection test 1 passed | 15 skipped; V over src/skill-contract.test.ts src/server.test.ts src/cli.test.ts src/worker.test.ts src/materials.test.ts = 5 files, 92 passed; installed 7.5.1 clean copy 'audit planning . --json' status pass; git diff --name-only 8b3aaf8 b157d291 listing only allowed files plus the workflow's freeze record and dispatch .sha256 (info in review.md); comment grep none. Evidence file sha256 9a8d3673ee2d5d28852ec9e96473d5fdab59e25901b606fd0a326ad02ba58d39.",
+      "classification": "executed"
+    },
+    {
+      "id": "C08",
+      "description": "qa/evidence-proof-8.txt (proof 8): gh run view -R bradheitmann/mister-clean 49695337133 --json headSha,jobs gives headSha 878cc19af6c72b66fa462d855ddc0a8c307dc6df (the pushed tip holding the freeze record); job verify conclusion success; the non-required charter job conclusion failure, red as NOT CHECKED, the declared baseline. Evidence file sha256 eed0d9a523108c9177014920bf01d4bca08c18cfc99e5b45b1e975e73bba9fe9.",
+      "classification": "executed"
+    },
+    {
+      "id": "C09",
+      "description": "qa/evidence-attack.txt (attack), written before the author's report: 56 inputs, each a .jsonl with a shasum sidecar in QA/tmp/attacks (43 rerun from attempt 1's qa1 corpus plus 13 new N01..N13), each run as 'MISTER_CLEAN_SOURCE_DEVELOPMENT=1 bun src/cli.ts validate eval-rows <file> --json' from QA/scratch; per-input exit, closed state and codes in QA/tmp/attack-runs-qa3.tsv. Against attempt 1's recorded results exactly two lines changed, both intended: A29 (not_run count 3 blocking true) now refused R7_not_run_shape and A33 (wall_time_ms 99999 over 30 s) now refused R7_wall_time_mismatch; no other verdict changed; no wrong refusal. New R7-run inputs: N01 count 2 refused, N02 blocking true refused, N03/N04 off by one ms refused, N05 finished==started wall 0 accepted, N06/N11 reversed timestamps refused R7_finished_before_started, N07/N13 exact day and leap-day spans accepted, N08 day-boundary off-by-one refused, N09 conformant not_run among others accepted, N10 non-prefix notrun lookalike accepted, N12 fractional wall time refused R4_wrong_type. Evidence file sha256 e429ef786228f04f614e8927ef9228cd555ee0e8751b466ee747486b00961e87.",
+      "classification": "executed"
+    },
+    {
+      "id": "C10",
+      "description": "qa/review.md (review): the validator reads only its bytes and sidecar string (no env, clock, network, sibling files; timestamp check is engine-independent calendar arithmetic); one declaration in src/eval-row.ts with the schema generated and pinned and CLI/MCP calling the same validateEvalRowFile, named deliberate copies (generated asset, proof-2 oracle, MCP report-shape zod) unable to drift silently; of the three format-contract items, not_run shape and wall_time_ms are now enforced with negative controls (D1/D2 fixed) and tokens-null-unless-route-reported is rightly unenforceable from the row; emitter.repo any-string is the right reading under the 2026-12-15 multi-emitter order; the MCP null-sidecar refusal is no slice-contract defect (equality with the library holds) but an info surface gap; base 8b3aaf8 vacuity: proof 1 exit 1 no test files, proof 3 exit 0 23 skipped 0 executed (amended >=7-executed criterion fails at base), proof 4 same (11 skipped), proof 5 --check exit 1 module not found and agreement exit 1, proof 6 exit 1 no test files - no reopen passes vacuously under the amended counts; no comments in first-party sources (4 comment lines, all in the regenerated bundle), no new Python/JS, no personal paths in the diff. Evidence file sha256 10214b7e9f53cd08d1df7faf5b6634c293eff43e255e44e247e9d29316480500.",
+      "classification": "executed"
+    },
+    {
+      "id": "C11",
+      "description": "qa/evidence-proof-9.txt (proof 9, inspected not rerun): selfjudge/judge.sh refuses any HEAD but 878cc19af6c72b66fa462d855ddc0a8c307dc6df (WRONG-HEAD exit 2); judge.log shows 'HEAD 878cc19...' and 'prepare exit 0'; closeout-report.json repo.commit 878cc19 on branch mg/eval-row-validator, mode CLOSE, verdict NOT_CLEAN, with exactly 5 debts - 4 public_safety_file-url and 1 semantic_probe_set_unassigned - i.e. the four file-scheme instances and the semantic re-attestation; native_gate_accounting 3 discovered / 3 required / 3 executed / 3 passed, so no native-gate debt this run and nothing outside the named baseline; git diff b157d291..878cc19 is only charter/.freeze/mg-eval-row-validator.json, so the judged tip carries the frozen product tree. Evidence file sha256 7d316d9174d58c45e2468e55d6229442c32bd16e535a9857d0d30aaf34d9821e.",
+      "classification": "inspected"
+    }
+  ],
+  "defects": [
+    {
+      "id": "QA-ER-D1",
+      "file": "src/eval-row.ts",
+      "line": 446,
+      "status": "fixed",
+      "severity": "info",
+      "what_is_wrong": "Attempt 1 (f96e130): the validator accepted a finding_classes entry of class not_run:<check> with any count >= 1 and any blocking value, which the format contract forbids (count 1, blocking false). Fixed at this head: checkDependencies refuses a not_run: class whose count is not 1 or whose blocking is not false, with code R7_not_run_shape (src/eval-row.ts:446-447); attack A29 and new N01/N02 are refused, the conformant A37/N09 and the non-prefix lookalike N10 are accepted, and the R7 unit test pins four negative shapes. Evidence: evidence-attack.txt, evidence-proof-1.txt, evidence-proof-6.txt.",
+      "severity_at_attempt_1": "high"
+    },
+    {
+      "id": "QA-ER-D2",
+      "file": "src/eval-row.ts",
+      "line": 452,
+      "status": "fixed",
+      "severity": "info",
+      "what_is_wrong": "Attempt 1 (f96e130): wall_time_ms was declared as a bare integer and never compared with finished_at minus started_at, the format contract's definition of the field, so 99999 ms over a 30 s span was accepted. Fixed at this head: the validator computes timestampMillis for both timestamps and refuses finished_at before started_at (R7_finished_before_started) and wall_time_ms different from the millisecond difference (R7_wall_time_mismatch) (src/eval-row.ts:452-459); attack A33 and new N03/N04/N08 are refused, equality N05, the day boundary N07 and the leap-day boundary N13 are accepted, reversed pairs N06/N11 are refused, and the R7 unit tests pin the shapes. Evidence: evidence-attack.txt, evidence-proof-1.txt.",
+      "severity_at_attempt_1": "high"
+    }
+  ],
+  "new_defects": [],
+  "notes": {
+    "process": "QA/scratch (shared clone --shared --no-checkout, checked out at the frozen head b157d2911fa47d49932cf2207578ba32b57a0999) and QA/base (same method, at 8b3aaf8, used for the vacuity and count comparisons) are left in place for the PM to remove; the slice checkout ~/.config/superpowers/worktrees/mister-clean/mg-eval-row was never edited. Every mutant and edit was applied only in QA/scratch or on copies in QA/tmp and reverted with git apply -R or git checkout --, with git status --porcelain confirmed empty after each. Every reopen, mutant and attack run went through bash --noprofile --norc -e -o pipefail -c from QA/scratch's root with nice -n 10 timeout 900 and ~/.local/share/mise/installs/bun/1.4.0/bin first on PATH (bun --version printed 1.4.0); the build, audit and installed-CLI commands of proof 7 ran from the checkout root after bun run build:raw, as the proof requires. No model was called, no server started, no cargo command, no container; the whole vitest suite was not run, only the files the proofs name. Attack inputs are .jsonl with .sha256 sidecars made with jq and shasum only (no .js/.py written by QA). Attempt 1's attack corpus in qa1/tmp was read and rerun; qa2/ was not read before my own findings (evidence-attack.txt, review.md) were on disk; the author's SLICE-REPORT.md and work/ were not read. Home paths written as ~; no personal data. Provisioning record QA/evidence-0.txt, sha256 3593e7bf44f03c27b0feca4306b36424e5cab508f06ab0ec7c3f82b281e2defc. Charter commands available and used: receipt only (this attempt lists no check or gate run).",
+    "dispatch_base_vs_done_base": "The renewed dispatch record's base_commit is 065ef6312b7f59cca14b9b311d9b9187c59ac1aa ('charter: mg-eval-row DONE list amended for repair cycle 1') with brief_sha256 null, copied exactly; the DONE prose says 'Base: main 8b3aaf8'. The QA instruction's vacuity and count checks used 8b3aaf8; both commits are ancestors of the frozen head.",
+    "freeze_record_location": "The freeze record file inside the frozen tree b157d291 still names the prior head f96e130; the record naming b157d291 lives at the tip commit 878cc19af6c72b66fa462d855ddc0a8c307dc6df, whose tree differs from b157d291 only in charter/.freeze/mg-eval-row-validator.json. The task's reading path (the tip record) resolves correctly; recorded so nobody reads the wrong record at the frozen sha.",
+    "defects_status_basis": "QA-ER-D1 and QA-ER-D2 are both fixed and re-verified at this head by negative controls (A29/N01/N02; A33/N03/N04/N08) and by the accepts that must not regress (A37/N09/N10; N05/N07/N13), plus the new R7 unit tests and mutants.",
+    "verdict_basis": "Every reopened proof held and every mutant was killed; the attack found no contract-forbidden acceptance and no wrong refusal among 56 inputs; proof 9 was inspected and holds with baseline debts only; QA-ER-D1 and QA-ER-D2 are fixed. No new defect is critical or high, so the verdict is accepted.",
+    "defect_severity_convention": "The charter receipt checker (receipt.rs, receipt-verdict-1) refuses an accepted verdict whenever any defects[] or new_defects[] entry carries severity critical or high, with no fixed/resolved exemption; the repo convention for accepted receipts is defects: [] or closed entries at non-blocking severity (qa/eval-lab-m1-inventory/receipt.json). QA-ER-D1 and QA-ER-D2 were rated high at attempt 1; both are fixed and independently re-verified at this head, so their receipt severity is the closed-record info with severity_at_attempt_1 = high preserving the attempt-1 rating. The fix evidence is in what_is_wrong and in the attack/proof evidence files."
+  },
+  "proofs_reopened": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9"
+  ]
+}

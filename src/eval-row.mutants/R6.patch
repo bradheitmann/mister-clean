@@ -1,0 +1,12 @@
+diff --git a/src/eval-row.ts b/src/eval-row.ts
+index 61e6a28..6f4c103 100644
+--- a/src/eval-row.ts
++++ b/src/eval-row.ts
+@@ -388,7 +388,6 @@ export function computeEvalRowId(row: Row): string | undefined {
+   }
+   const attempt = row.attempt;
+   if (typeof attempt !== "number" || !Number.isSafeInteger(attempt)) return undefined;
+-  parts.attempt = attempt;
+   try {
+     return canonicalSha256(parts);
+   } catch {

@@ -1,10 +1,12 @@
-import { dirname } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { Client, InMemoryTransport } from "@modelcontextprotocol/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { bindRuntimeAttestation } from "./attestation.js";
+import { validateEvalRowFile } from "./eval-row.js";
 import { MATERIALS, MATERIALS_SHA256, PACKAGE_VERSION } from "./generated-materials.js";
 import { mintServerAttestationBinding } from "./runtime-binding.js";
 import { createMisterCleanServer } from "./server.js";
@@ -26,11 +28,12 @@ describe("Mister Clean MCP server", () => {
     await Promise.all([client.close(), server.close()]);
   });
 
-  it("advertises two bounded read-only tools and the closeout prompts", async () => {
+  it("advertises three bounded read-only tools and the closeout prompts", async () => {
     const tools = await client.listTools();
     expect(tools.tools.map((tool) => tool.name)).toEqual([
       "mister_clean_list_materials",
       "mister_clean_read_material",
+      "mister_clean_validate_eval_rows",
     ]);
     expect(tools.tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
     expect(tools.tools.every((tool) => tool.annotations?.destructiveHint === false)).toBe(true);
@@ -179,6 +182,51 @@ describe("Mister Clean MCP server", () => {
       expect(read.isError, materialId).not.toBe(true);
       expect(read.structuredContent).toMatchObject({ id: materialId });
     }
+  });
+
+  it("validate eval rows returns the same report as the library for a valid and an invalid file", async () => {
+    const fixturePath = (name: string): string => join(repositoryRoot, "src", "eval-row.fixtures", name);
+    for (const name of ["valid-2", "negative-unknown-key"]) {
+      const jsonl = readFileSync(fixturePath(`${name}.jsonl`), "utf8");
+      const sidecar = readFileSync(fixturePath(`${name}.sha256`), "utf8");
+      const result = await client.callTool({
+        name: "mister_clean_validate_eval_rows",
+        arguments: { jsonl, sidecar, response_format: "json" },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toEqual(validateEvalRowFile(new TextEncoder().encode(jsonl), sidecar));
+      expect(JSON.parse((result.content[0] as { text: string }).text)).toEqual(result.structuredContent);
+    }
+    const valid = await client.callTool({
+      name: "mister_clean_validate_eval_rows",
+      arguments: {
+        jsonl: readFileSync(fixturePath("valid-2.jsonl"), "utf8"),
+        sidecar: readFileSync(fixturePath("valid-2.sha256"), "utf8"),
+      },
+    });
+    expect(valid.structuredContent).toMatchObject({ valid: true, closed: "sidecar_match" });
+    const invalid = await client.callTool({
+      name: "mister_clean_validate_eval_rows",
+      arguments: { jsonl: readFileSync(fixturePath("negative-unknown-key.jsonl"), "utf8"), sidecar: null, response_format: "markdown" },
+    });
+    expect(invalid.structuredContent).toMatchObject({
+      valid: false,
+      closed: "sidecar_missing",
+      problems: [{ line: 2, code: "R2_unknown_key" }, { line: null, code: "R10_sidecar_missing" }],
+    });
+    expect((invalid.content[0] as { text: string }).text).toContain("Valid: no");
+  });
+
+  it("validate eval rows is registered read-only with a bounded input", async () => {
+    const tools = await client.listTools();
+    const tool = tools.tools.find((entry) => entry.name === "mister_clean_validate_eval_rows");
+    expect(tool?.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+    const refused = await client.callTool({
+      name: "mister_clean_validate_eval_rows",
+      arguments: { jsonl: "x".repeat(4_194_305), sidecar: null },
+    }).catch((error: unknown) => error);
+    const refusedByTool = refused instanceof Error || (refused as { isError?: boolean }).isError === true;
+    expect(refusedByTool).toBe(true);
   });
 
   it("returns a tool error for an unknown or path-like material ID", async () => {
