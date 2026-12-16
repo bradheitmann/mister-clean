@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { canonicalJson } from "./canonical-json.js";
+import { runCli } from "./cli.js";
 import {
   GENESIS_PREV_SHA256,
   canaryEventLines,
@@ -522,11 +523,11 @@ describe("canary ledger", () => {
     return run.text.split("\n").filter((line) => line.length > 0);
   }
 
-  const join = (lines: readonly string[]): string => `${lines.join("\n")}\n`;
+  const joinLines = (lines: readonly string[]): string => `${lines.join("\n")}\n`;
   const codesOf = (text: string): string[] => problemsOf(readCanaryLedger(text)).map((problem) => problem.code);
 
   it("accepts an untouched ledger and an empty one", () => {
-    expect(ledgerOf(join(threeEvents())).events).toHaveLength(3);
+    expect(ledgerOf(joinLines(threeEvents())).events).toHaveLength(3);
     const empty = ledgerOf("");
     expect(empty.events).toEqual([]);
     expect(empty.lastHash).toBe(GENESIS_PREV_SHA256);
@@ -536,32 +537,32 @@ describe("canary ledger", () => {
   it("refuses a ledger whose middle line was edited and written back in canonical form", () => {
     const lines = threeEvents();
     const edited = { ...(JSON.parse(lines[1] as string) as CanaryEvent), streak: 0 };
-    const problems = problemsOf(readCanaryLedger(join([lines[0] as string, canonicalJson(edited), lines[2] as string])));
+    const problems = problemsOf(readCanaryLedger(joinLines([lines[0] as string, canonicalJson(edited), lines[2] as string])));
     expect(problems).toEqual([expect.objectContaining({ code: "C4_ledger_chain", line: 3, path: "$.prev_sha256" })]);
   });
 
   it("refuses a ledger whose first line was edited", () => {
     const lines = threeEvents();
     const edited = { ...(JSON.parse(lines[0] as string) as CanaryEvent), outcome: "drift" };
-    expect(codesOf(join([canonicalJson(edited), ...lines.slice(1)]))).toContain("C4_ledger_chain");
+    expect(codesOf(joinLines([canonicalJson(edited), ...lines.slice(1)]))).toContain("C4_ledger_chain");
   });
 
   it("refuses a reordered ledger", () => {
     const lines = threeEvents();
-    expect(codesOf(join([lines[1] as string, lines[0] as string, lines[2] as string]))).toContain("C4_ledger_chain");
+    expect(codesOf(joinLines([lines[1] as string, lines[0] as string, lines[2] as string]))).toContain("C4_ledger_chain");
   });
 
   it("refuses a ledger with a line removed from the middle", () => {
     const lines = threeEvents();
-    expect(codesOf(join([lines[0] as string, lines[2] as string]))).toContain("C4_ledger_chain");
+    expect(codesOf(joinLines([lines[0] as string, lines[2] as string]))).toContain("C4_ledger_chain");
   });
 
   it("refuses a ledger line that is not canonical, has an unknown key, or has no final newline", () => {
     const lines = threeEvents();
     const pretty = JSON.stringify(JSON.parse(lines[2] as string), null, 1).replace(/\n/gu, " ");
-    expect(codesOf(join([lines[0] as string, lines[1] as string, pretty]))).toContain("C4_ledger_line");
+    expect(codesOf(joinLines([lines[0] as string, lines[1] as string, pretty]))).toContain("C4_ledger_line");
     const extra = canonicalJson({ ...(JSON.parse(lines[2] as string) as CanaryEvent), extra: 1 });
-    expect(problemsOf(readCanaryLedger(join([lines[0] as string, lines[1] as string, extra])))[0]).toMatchObject({ code: "C4_ledger_line", line: 3, path: "$.extra" });
+    expect(problemsOf(readCanaryLedger(joinLines([lines[0] as string, lines[1] as string, extra])))[0]).toMatchObject({ code: "C4_ledger_line", line: 3, path: "$.extra" });
     expect(codesOf(lines.join("\n"))).toContain("C4_ledger_line");
     expect(codesOf(`${lines[0] as string}\n\n`)).toContain("C4_ledger_line");
   });
@@ -581,5 +582,29 @@ describe("canary ledger", () => {
       expect(event[key]).toMatch(/^[0-9a-f]{64}$/u);
     }
     expect(event.baseline_sha256).toBe(event.candidate_sha256);
+  });
+
+  it("leaves the ledger file byte-identical when a check is refused", async () => {
+    const root = scratch();
+    const evidence = writeEvidence(root, "evidence", baseline);
+    const policy = join(root, "policy.json");
+    writeFileSync(policy, JSON.stringify(policyObject()));
+    const atlas = join(root, "atlas.json");
+    writeFileSync(atlas, atlasBytes(freshAtlas()));
+    const ledger = join(root, "ledger.jsonl");
+    const args = (now: string): string[] => ["canary", "check", "--policy", policy, "--baseline", evidence, "--candidate", evidence, "--atlas", atlas, "--ledger", ledger, "--now", now];
+    const quiet = { stdout: () => undefined, stderr: () => undefined };
+
+    expect(await runCli(args("2026-12-16T12:05:00Z"), quiet)).toBe(1);
+    const accepted = readFileSync(ledger, "utf8");
+    expect(accepted.split("\n").filter((line) => line.length > 0)).toHaveLength(1);
+
+    expect(await runCli(args("2026-12-16T12:00:00Z"), quiet)).toBe(2);
+    expect(readFileSync(ledger, "utf8")).toBe(accepted);
+
+    const doubled = `${accepted}${accepted}`;
+    writeFileSync(ledger, doubled);
+    expect(await runCli(args("2026-12-16T12:10:00Z"), quiet)).toBe(2);
+    expect(readFileSync(ledger, "utf8")).toBe(doubled);
   });
 });

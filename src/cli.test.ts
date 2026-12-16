@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -19,6 +19,14 @@ import { type CliIO, isDirectInvocation, runCli } from "./cli.js";
 import { createOpenGuardValidationFixture } from "./closeout/guard-authority.test-fixture.js";
 import { discoverSemanticProbeCandidates } from "./closeout/semantic.js";
 import { validateDecisionEvidenceFile } from "./decision-evidence.js";
+import {
+  atlasBytes,
+  makeItems,
+  policyObject,
+  writeEvidence,
+  type AtlasSpec,
+  type GroupSpec,
+} from "./drift-canary.fixtures/evidence-builder.test-fixture.js";
 import { applyHermeticHookPolicy } from "./test-support/fixture-repo.js";
 
 const roots: string[] = [];
@@ -755,5 +763,185 @@ describe("validate decision-evidence", () => {
     const output = capture();
     expect(await runCli(["validate", "nonsense", "x"], output.io)).toBe(2);
     expect(output.stderr).toContain("ERROR: validate requires report, manifest, bundle, eval-rows, or decision-evidence");
+  });
+});
+
+describe("canary command", () => {
+  const NOW_1 = "2026-12-16T12:00:00Z";
+  const NOW_2 = "2026-12-16T12:05:00Z";
+
+  interface World {
+    readonly ledger: string;
+    readonly baseline: string;
+    readonly candidate: string;
+    check(now: string | undefined, extra?: readonly string[]): string[];
+  }
+
+  function world(options: { readonly requalifyAfter?: number; readonly candidate?: readonly GroupSpec[]; readonly atlas?: AtlasSpec } = {}): World {
+    const root = fixture("canary");
+    const groups: readonly GroupSpec[] = [{ items: makeItems(10) }];
+    const baseline = writeEvidence(root, "baseline", groups);
+    const candidate = writeEvidence(root, "candidate", options.candidate ?? groups);
+    const policy = join(root, "policy.json");
+    writeFileSync(policy, JSON.stringify(policyObject({ requalify_after: options.requalifyAfter ?? 1 })));
+    const atlas = join(root, "atlas.json");
+    writeFileSync(
+      atlas,
+      atlasBytes(options.atlas ?? { routes: [{ id: "route.provider-a.wire-a", provider: "provider.provider-a", wire: "wire-a", last_verified: "2026-12-16", freshness_days: 7 }] }),
+    );
+    const ledger = join(root, "ledger.jsonl");
+    return {
+      ledger,
+      baseline,
+      candidate,
+      check: (now, extra = []) => [
+        "canary", "check", "--policy", policy, "--baseline", baseline, "--candidate", candidate, "--atlas", atlas, "--ledger", ledger,
+        ...(now === undefined ? [] : ["--now", now]),
+        ...extra,
+      ],
+    };
+  }
+
+  const ledgerLines = (path: string): string[] => readFileSync(path, "utf8").split("\n").filter((line) => line.length > 0);
+
+  it("canary check exits 0 when every route is qualified after the check and appends one event per route", async () => {
+    const subject = world({ requalifyAfter: 1 });
+    const output = capture();
+    expect(await runCli(subject.check(NOW_1), output.io)).toBe(0);
+    expect(output.stderr).toEqual([]);
+    expect(output.stdout[0]).toBe("pass quarantined->qualified streak=1 provider-a/wire-a#question-a");
+    expect(output.stdout.at(-1)).toBe("canary: routes=1 qualified=1 quarantined=0");
+    expect(ledgerLines(subject.ledger)).toHaveLength(1);
+  });
+
+  it("canary check exits 1 when a route is quarantined and names the breach", async () => {
+    const drifted: readonly GroupSpec[] = [{ items: makeItems(10, (index) => (index < 5 ? { kind: "wrong" } : {})) }];
+    const subject = world({ requalifyAfter: 1, candidate: drifted });
+    const output = capture();
+    expect(await runCli(subject.check(NOW_1), output.io)).toBe(1);
+    expect(output.stdout[0]).toBe("drift quarantined->quarantined streak=0 provider-a/wire-a#question-a");
+    expect(output.stdout.some((line) => line.includes("accuracy_drop baseline=1 candidate=0.5 limit=0.2"))).toBe(true);
+    expect(ledgerLines(subject.ledger)).toHaveLength(1);
+  });
+
+  it("canary check exits 1 for a route that has not passed requalify_after times yet", async () => {
+    const subject = world({ requalifyAfter: 2 });
+    const first = capture();
+    expect(await runCli(subject.check(NOW_1), first.io)).toBe(1);
+    expect(first.stdout[0]).toBe("pass quarantined->quarantined streak=1 provider-a/wire-a#question-a");
+    const second = capture();
+    expect(await runCli(subject.check(NOW_2), second.io)).toBe(0);
+    expect(second.stdout[0]).toBe("pass quarantined->qualified streak=2 provider-a/wire-a#question-a");
+    const lines = ledgerLines(subject.ledger);
+    expect(lines).toHaveLength(2);
+    expect((JSON.parse(lines[1] as string) as { prev_sha256: string }).prev_sha256).toBe(createHash("sha256").update(lines[0] as string).digest("hex"));
+  });
+
+  it("canary check without --now exits 2 and writes nothing", async () => {
+    const subject = world();
+    const output = capture();
+    expect(await runCli(subject.check(undefined), output.io)).toBe(2);
+    expect(output.stderr).toContain("ERROR: --now is required");
+    expect(output.stdout).toEqual([]);
+    expect(existsSync(subject.ledger)).toBe(false);
+  });
+
+  it("canary check refuses a now without Z, a now before the last event and an invalid candidate, leaving the ledger byte-identical", async () => {
+    const subject = world({ requalifyAfter: 2 });
+    expect(await runCli(subject.check(NOW_2), capture().io)).toBe(1);
+    const before = readFileSync(subject.ledger, "utf8");
+
+    const zone = capture();
+    expect(await runCli(subject.check("2026-12-16T12:10:00+00:00"), zone.io)).toBe(2);
+    expect(zone.stderr.join("\n")).toContain("C5_now_invalid");
+
+    const earlier = capture();
+    expect(await runCli(subject.check(NOW_1), earlier.io)).toBe(2);
+    expect(earlier.stderr.join("\n")).toContain("C5_now_regressed");
+
+    writeFileSync(subject.candidate, readFileSync(subject.candidate, "utf8").replace('"n":10', '"n":11'));
+    const invalid = capture();
+    expect(await runCli(subject.check("2026-12-16T12:20:00Z"), invalid.io)).toBe(2);
+    expect(invalid.stderr.join("\n")).toContain("C2_evidence_invalid");
+
+    expect(readFileSync(subject.ledger, "utf8")).toBe(before);
+  });
+
+  it("canary check refuses a missing option, a missing file and an unexpected argument with exit 2 and its own usage", async () => {
+    const subject = world();
+    const missingOption = capture();
+    expect(await runCli(["canary", "check", "--policy", "p.json"], missingOption.io)).toBe(2);
+    expect(missingOption.stderr[0]).toBe("ERROR: --baseline is required");
+    expect(missingOption.stderr.some((line) => line.startsWith("usage: mister-clean canary check"))).toBe(true);
+
+    const missingFile = capture();
+    expect(await runCli(subject.check(NOW_1).map((entry) => (entry === subject.baseline ? `${subject.baseline}.absent` : entry)), missingFile.io)).toBe(2);
+    expect(missingFile.stderr[0]).toMatch(/^ERROR: /u);
+    expect(existsSync(subject.ledger)).toBe(false);
+
+    const extra = capture();
+    expect(await runCli(subject.check(NOW_1, ["surplus"]), extra.io)).toBe(2);
+    expect(extra.stderr[0]).toBe("ERROR: unexpected argument(s): surplus");
+  });
+
+  it("canary check --json prints the appended events", async () => {
+    const subject = world({ requalifyAfter: 1 });
+    const output = capture();
+    expect(await runCli(subject.check(NOW_1, ["--json"]), output.io)).toBe(0);
+    const printed = JSON.parse(output.stdout.join("\n")) as Array<Record<string, unknown>>;
+    expect(printed).toHaveLength(1);
+    expect(canonicalJson(printed[0])).toBe(ledgerLines(subject.ledger)[0]);
+  });
+
+  it("canary status exits 0 when every route is qualified and 1 when one is quarantined", async () => {
+    const qualified = world({ requalifyAfter: 1 });
+    await runCli(qualified.check(NOW_1), capture().io);
+    const zero = capture();
+    expect(await runCli(["canary", "status", "--ledger", qualified.ledger], zero.io)).toBe(0);
+    expect(zero.stdout).toEqual([`qualified streak=1 reason=none last=pass at=${NOW_1} provider-a/wire-a#question-a`]);
+
+    const quarantined = world({ requalifyAfter: 2 });
+    await runCli(quarantined.check(NOW_1), capture().io);
+    const one = capture();
+    expect(await runCli(["canary", "status", "--ledger", quarantined.ledger, "--json"], one.io)).toBe(1);
+    const rows = JSON.parse(one.stdout.join("\n")) as Array<Record<string, unknown>>;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ state: "quarantined", streak: 1, quarantine_reason: "never_qualified", outcome: "pass", now: NOW_1 });
+  });
+
+  it("canary status exits 2 on an edited ledger, an unreadable ledger and an empty ledger", async () => {
+    const subject = world({ requalifyAfter: 3 });
+    await runCli(subject.check(NOW_1), capture().io);
+    await runCli(subject.check(NOW_2), capture().io);
+    const lines = ledgerLines(subject.ledger);
+    const first = { ...(JSON.parse(lines[0] as string) as Record<string, unknown>), outcome: "drift" };
+    writeFileSync(subject.ledger, `${canonicalJson(first)}\n${lines[1]}\n`);
+    const broken = capture();
+    expect(await runCli(["canary", "status", "--ledger", subject.ledger], broken.io)).toBe(2);
+    expect(broken.stderr.join("\n")).toContain("C4_ledger_chain");
+    expect(broken.stdout).toEqual([]);
+
+    const afterBroken = capture();
+    expect(await runCli(subject.check("2026-12-16T12:30:00Z"), afterBroken.io)).toBe(2);
+    expect(readFileSync(subject.ledger, "utf8")).toBe(`${canonicalJson(first)}\n${lines[1]}\n`);
+
+    const absent = capture();
+    expect(await runCli(["canary", "status", "--ledger", `${subject.ledger}.absent`], absent.io)).toBe(2);
+    expect(absent.stderr[0]).toMatch(/^ERROR: /u);
+
+    const empty = join(fixture("canary-empty"), "ledger.jsonl");
+    writeFileSync(empty, "");
+    const none = capture();
+    expect(await runCli(["canary", "status", "--ledger", empty], none.io)).toBe(2);
+    expect(none.stderr[0]).toContain("no events");
+  });
+
+  it("canary with no subcommand or an unknown one prints its own usage and exits 2", async () => {
+    for (const argv of [["canary"], ["canary", "nonsense"]]) {
+      const output = capture();
+      expect(await runCli(argv, output.io)).toBe(2);
+      expect(output.stderr[0]).toMatch(/^usage: mister-clean canary check /u);
+      expect(output.stderr.some((line) => line.startsWith("usage: mister-clean <prepare"))).toBe(false);
+    }
   });
 });
