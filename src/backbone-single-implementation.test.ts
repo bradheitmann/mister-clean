@@ -109,6 +109,7 @@ describe("git runner", () => {
     "src/closeout/native-gate-runner.ts": ["\"taskkill\""],
     "src/closeout/semantic.ts": ["command"],
     "src/control-plane/runtime/cmux-visual-readback.ts": ["DEFAULT_CMUX_BINARY"],
+    "src/customer-test.ts": ["spec.file"],
   };
   /**
    * Self-facing release scripts keep their base git spawns, frozen per file
@@ -132,7 +133,7 @@ describe("git runner", () => {
 
   const sources = (prefix: string) => productionSources().filter((source) => source.path.startsWith(prefix)).map((source) => ({ path: source.path, text: source.lines.join("\n") }));
 
-  it("(a) only the seven allowed src/ modules import node:child_process", () => {
+  it("(a) only the eight allowed src/ modules import node:child_process", () => {
     const importers = sources("src/").filter((source) => CHILD_PROCESS.test(source.text)).map((source) => source.path).sort();
     expect(importers).toEqual(Object.keys(SPAWN_PROGRAMS).sort());
   });

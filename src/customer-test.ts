@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { sha256Bytes } from "./canonical-digest.js";
+import { gitSpawnSync } from "./closeout/git-hardening.js";
 import { canonicalJson } from "./canonical-json.js";
 import {
   RELATIVE_PATH_FORBIDDEN_PATTERNS,
@@ -30,7 +31,7 @@ export const CUSTOMER_TEST_MAX_TIMEOUT_S = 600;
 export const CUSTOMER_TEST_KILL_GRACE_MS = 1000;
 const GIT_DEADLINE_MS = 30_000;
 const DRAIN_MS = 1000;
-const STDOUT_LIMIT_BYTES = 256 * 1024 * 1024;
+const GIT_OUTPUT_LIMIT_BYTES = 256 * 1024 * 1024;
 const STDERR_TAIL_BYTES = 4096;
 
 export const PLACEHOLDER_ARTIFACT = "{artifact}";
@@ -562,7 +563,6 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
 export interface ProcessOutcome {
   readonly exit: number | null;
   readonly timedOut: boolean;
-  readonly stdout: Buffer;
   readonly stderrTail: string;
   readonly spawnError: string | null;
 }
@@ -574,7 +574,6 @@ interface ProcessSpec {
   readonly env: Readonly<Record<string, string>>;
   readonly deadlineMs: number;
   readonly killGraceMs: number;
-  readonly keepStdout: boolean;
 }
 
 function runProcess(spec: ProcessSpec): Promise<ProcessOutcome> {
@@ -584,17 +583,15 @@ function runProcess(spec: ProcessSpec): Promise<ProcessOutcome> {
       child = spawn(spec.file, [...spec.args], {
         cwd: spec.cwd,
         env: { ...spec.env },
-        stdio: ["ignore", spec.keepStdout ? "pipe" : "ignore", "pipe"],
+        stdio: ["ignore", "ignore", "pipe"],
         detached: true,
         shell: false,
       });
     } catch (error) {
-      resolveOutcome({ exit: null, timedOut: false, stdout: Buffer.alloc(0), stderrTail: "", spawnError: error instanceof Error ? error.message : String(error) });
+      resolveOutcome({ exit: null, timedOut: false, stderrTail: "", spawnError: error instanceof Error ? error.message : String(error) });
       return;
     }
 
-    const chunks: Buffer[] = [];
-    let collected = 0;
     let stderrTail = "";
     let timedOut = false;
     let settled = false;
@@ -604,12 +601,6 @@ function runProcess(spec: ProcessSpec): Promise<ProcessOutcome> {
     let graceTimer: NodeJS.Timeout | undefined;
     let drainTimer: NodeJS.Timeout | undefined;
 
-    child.stdout?.on("data", (chunk: Buffer) => {
-      if (collected < STDOUT_LIMIT_BYTES) {
-        chunks.push(chunk);
-        collected += chunk.length;
-      }
-    });
     child.stderr?.on("data", (chunk: Buffer) => {
       stderrTail = (stderrTail + decodeText(chunk)).slice(-STDERR_TAIL_BYTES);
     });
@@ -636,7 +627,7 @@ function runProcess(spec: ProcessSpec): Promise<ProcessOutcome> {
       clearTimeout(drainTimer);
       child.stdout?.destroy();
       child.stderr?.destroy();
-      resolveOutcome({ exit: timedOut ? null : exitCode, timedOut, stdout: Buffer.concat(chunks), stderrTail, spawnError });
+      resolveOutcome({ exit: timedOut ? null : exitCode, timedOut, stderrTail, spawnError });
     };
 
     const terminate = (): void => {
@@ -664,23 +655,28 @@ function runProcess(spec: ProcessSpec): Promise<ProcessOutcome> {
   });
 }
 
-function runGit(root: string, args: readonly string[], base: BaseEnvironment): Promise<ProcessOutcome> {
-  return runProcess({
-    file: "git",
-    args,
-    cwd: root,
-    env: { PATH: base.PATH, HOME: base.HOME, GIT_OPTIONAL_LOCKS: "0", LC_ALL: "C" },
-    deadlineMs: GIT_DEADLINE_MS,
-    killGraceMs: CUSTOMER_TEST_KILL_GRACE_MS,
-    keepStdout: true,
-  });
+interface GitOutcome {
+  readonly exit: number | null;
+  readonly stdout: Uint8Array;
+  readonly detail: string;
 }
 
-async function gitText(root: string, args: readonly string[], base: BaseEnvironment): Promise<string> {
-  const outcome = await runGit(root, args, base);
+function runGit(root: string, args: readonly string[]): GitOutcome {
+  const result = gitSpawnSync(root, args, {
+    timeout: GIT_DEADLINE_MS,
+    killSignal: "SIGKILL",
+    maxBuffer: GIT_OUTPUT_LIMIT_BYTES,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const timedOut = result.error !== undefined && "code" in result.error && result.error.code === "ETIMEDOUT";
+  const detail = timedOut ? "timed out" : result.error?.message ?? decodeText(result.stderr ?? new Uint8Array()).trim();
+  return { exit: result.status, stdout: result.stdout ?? new Uint8Array(), detail };
+}
+
+function gitText(root: string, args: readonly string[]): string {
+  const outcome = runGit(root, args);
   if (outcome.exit !== 0) {
-    const why = outcome.timedOut ? "timed out" : outcome.stderrTail.trim() || outcome.spawnError || `exit ${outcome.exit}`;
-    throw new CustomerTestInputError(`git ${args.join(" ")} in ${root}: ${why}`);
+    throw new CustomerTestInputError(`git ${args.join(" ")} in ${root}: ${outcome.detail || `exit ${String(outcome.exit)}`}`);
   }
   return decodeText(outcome.stdout);
 }
@@ -760,12 +756,12 @@ interface RunWorld {
   readonly onDiagnostic: ((id: string, label: string, stderrTail: string) => void) | undefined;
 }
 
-function consumerStatus(consumer: string, base: BaseEnvironment): Promise<string> {
-  return gitText(consumer, ["-c", "status.showUntrackedFiles=all", "status", "--porcelain"], base);
+function consumerStatus(consumer: string): string {
+  return gitText(consumer, ["-c", "status.showUntrackedFiles=all", "status", "--porcelain"]);
 }
 
-async function gitShow(upstream: string, commit: string, path: string, base: BaseEnvironment): Promise<Buffer | null> {
-  const outcome = await runGit(upstream, ["show", `${commit}:${path}`], base);
+function gitShow(upstream: string, commit: string, path: string): Uint8Array | null {
+  const outcome = runGit(upstream, ["show", `${commit}:${path}`]);
   return outcome.exit === 0 ? outcome.stdout : null;
 }
 
@@ -809,7 +805,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
   }
 
   const pinnedBytes = readConsumerFile(world.consumer, manifest.fixture);
-  const currentBytes = await gitShow(world.upstream, world.upstreamCommit, currentPath, world.environment);
+  const currentBytes = gitShow(world.upstream, world.upstreamCommit, currentPath);
   const patches = new Map<string, string>();
   for (const entry of manifest.mutants) patches.set(entry.ref, decodeText(readConsumerFile(world.consumer, entry.ref)));
 
@@ -832,7 +828,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
 
     let halted = false;
     const step = async (run: PlannedRun, label: string): Promise<ProcessOutcome> => {
-      const before = await consumerStatus(world.consumer, world.environment);
+      const before = consumerStatus(world.consumer);
       mkdirSync(dirname(run.artifactPath), { recursive: true });
       mkdirSync(run.env.TMPDIR ?? join(run.directory, "tmp"), { recursive: true });
       writeFileSync(run.artifactPath, run.bytes);
@@ -843,9 +839,8 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
         env: run.env,
         deadlineMs: run.timeoutMs,
         killGraceMs: world.killGraceMs,
-        keepStdout: false,
       });
-      const after = await consumerStatus(world.consumer, world.environment);
+      const after = consumerStatus(world.consumer);
       if (before !== after) {
         refusal ??= "wrote_outside_temp";
         halted = true;
@@ -922,13 +917,13 @@ export async function runCustomerTests(options: RunCustomerTestsOptions): Promis
   if (failures.length > 0) throw new CustomerTestInputError(failures.join("\n"));
 
   const environment = options.environment;
-  const consumerCommit = (await gitText(consumer, ["rev-parse", "--verify", "HEAD^{commit}"], environment)).trim();
-  const upstreamCommit = (await gitText(upstream, ["rev-parse", "--verify", "refs/heads/main^{commit}"], environment)).trim();
-  const head = await runGit(consumer, ["symbolic-ref", "-q", "HEAD"], environment);
+  const consumerCommit = gitText(consumer, ["rev-parse", "--verify", "HEAD^{commit}"]).trim();
+  const upstreamCommit = gitText(upstream, ["rev-parse", "--verify", "refs/heads/main^{commit}"]).trim();
+  const head = runGit(consumer, ["symbolic-ref", "-q", "HEAD"]);
   const onMain = head.exit === 0 && decodeText(head.stdout).trim() === "refs/heads/main";
   let runRefusal: CustomerTestRefusal | null = null;
   if (!onMain) runRefusal = "consumer_not_on_main";
-  else if ((await consumerStatus(consumer, environment)).length > 0) runRefusal = "consumer_dirty";
+  else if (consumerStatus(consumer).length > 0) runRefusal = "consumer_dirty";
 
   const world: RunWorld = {
     consumer,
