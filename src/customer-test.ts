@@ -107,7 +107,7 @@ const FORBIDDEN_PATHS = RELATIVE_PATH_FORBIDDEN_PATTERNS.map((pattern) => new Re
 const TEST_ID_SHAPE = new RegExp(TEST_ID_PATTERN, "u");
 const PLACEHOLDER_SHAPE = /\{[A-Za-z_][A-Za-z0-9_]*\}/gu;
 
-function isRelativePath(value: unknown): value is string {
+export function isRelativePath(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && !FORBIDDEN_PATHS.some((forbidden) => forbidden.test(value));
 }
 

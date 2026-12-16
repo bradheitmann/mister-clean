@@ -18,6 +18,7 @@ import { canonicalJson } from "./canonical-json.js";
 import { type CliIO, isDirectInvocation, runCli } from "./cli.js";
 import { createOpenGuardValidationFixture } from "./closeout/guard-authority.test-fixture.js";
 import { discoverSemanticProbeCandidates } from "./closeout/semantic.js";
+import { buildScenario, type Json } from "./customer-test.fixtures/scenario.js";
 import { validateDecisionEvidenceFile } from "./decision-evidence.js";
 import { applyHermeticHookPolicy } from "./test-support/fixture-repo.js";
 
@@ -755,5 +756,133 @@ describe("validate decision-evidence", () => {
     const output = capture();
     expect(await runCli(["validate", "nonsense", "x"], output.io)).toBe(2);
     expect(output.stderr).toContain("ERROR: validate requires report, manifest, bundle, eval-rows, or decision-evidence");
+  });
+});
+
+describe("customer-test command", () => {
+  const realManifest = fileURLToPath(new URL("../customer-tests/model-atlas/registry-join.json", import.meta.url));
+
+  function customerScenario(options: Parameters<typeof buildScenario>[0] = {}) {
+    const built = buildScenario(options);
+    roots.push(built.root);
+    return built;
+  }
+
+  function runArguments(setup: ReturnType<typeof buildScenario>, out: string, extra: string[] = []): string[] {
+    return ["customer-test", "run", "--consumer", setup.consumer, "--upstream", setup.upstream, "--focus", "demo", "--out", out, ...extra];
+  }
+
+  it("customer-test validate accepts the real model-atlas manifest and exits 0", async () => {
+    const output = capture();
+    expect(await runCli(["customer-test", "validate", realManifest], output.io)).toBe(0);
+    expect(output.stderr).toEqual([]);
+    expect(output.stdout[0]).toContain("PASS kind=customer-test");
+  });
+
+  it("customer-test validate --json prints one canonical line per manifest", async () => {
+    const output = capture();
+    expect(await runCli(["customer-test", "validate", realManifest, "--json"], output.io)).toBe(0);
+    expect(output.stdout).toEqual([canonicalJson({ manifest: realManifest, problems: [], valid: true })]);
+  });
+
+  it("customer-test validate exits 1 on an invalid manifest and names the code and path", async () => {
+    const setup = customerScenario();
+    const bad = join(setup.consumer, "customer-tests", "demo", "bad.json");
+    writeFileSync(bad, JSON.stringify({ ...setup.manifest, writes: "repo", extra: 1 }));
+    const output = capture();
+    expect(await runCli(["customer-test", "validate", bad], output.io)).toBe(1);
+    expect(output.stderr.join("\n")).toContain("$.writes not_in_set");
+    expect(output.stderr.join("\n")).toContain("$.extra unknown_key");
+    expect(output.stdout).toEqual([]);
+  });
+
+  it("customer-test validate exits 2 when a manifest cannot be read", async () => {
+    const output = capture();
+    expect(await runCli(["customer-test", "validate", join(fixture("customer-test-missing"), "absent.json")], output.io)).toBe(2);
+    expect(output.stderr[0]).toContain("ERROR:");
+  });
+
+  it("customer-test run exits 0 on the temporary consumer and upstream and writes one result line and one summary line", async () => {
+    const setup = customerScenario();
+    const out = join(fixture("customer-test-out"), "result.jsonl");
+    const output = capture();
+    expect(await runCli(runArguments(setup, out), output.io)).toBe(0);
+    const lines = readFileSync(out, "utf8").split("\n");
+    expect(lines.pop()).toBe("");
+    expect(lines).toHaveLength(2);
+    const result = JSON.parse(lines[0] as string) as Json;
+    expect(result).toMatchObject({ schema: "mister-clean.customer-test-result/1", id: "consumer.demo.1", pass: true, refusal: null, neutral_control_pass: true });
+    expect(lines[0]).toBe(canonicalJson(result));
+    expect(JSON.parse(lines[1] as string)).toEqual({ schema: "mister-clean.customer-test-summary/1", tests: 1, passed: 1, failed: 0, refused: 0 });
+    expect(output.stdout[0]).toBe("PASS consumer.demo.1");
+    expect(output.stdout[1]).toContain("customer-test: tests=1 passed=1 failed=0 refused=0");
+  });
+
+  it("customer-test run --json prints the same lines to stdout as it writes to --out", async () => {
+    const setup = customerScenario();
+    const out = join(fixture("customer-test-json"), "result.jsonl");
+    const output = capture();
+    expect(await runCli(runArguments(setup, out, ["--json"]), output.io)).toBe(0);
+    expect(`${output.stdout.join("\n")}\n`).toBe(readFileSync(out, "utf8"));
+  });
+
+  it("customer-test run --manifest runs one manifest and --current-path names the upstream file", async () => {
+    const setup = customerScenario({ upstreamExtra: { "other/broken.json": "demo.export-2-broken.json" } });
+    const out = join(fixture("customer-test-manifest"), "result.jsonl");
+    const output = capture();
+    const argv = ["customer-test", "run", "--consumer", setup.consumer, "--upstream", setup.upstream, "--manifest", setup.manifestPath, "--current-path", "other/broken.json", "--out", out];
+    expect(await runCli(argv, output.io)).toBe(1);
+    const result = JSON.parse(readFileSync(out, "utf8").split("\n")[0] as string) as Json;
+    expect(result).toMatchObject({ current_path: "other/broken.json", pass_current: false, pass: false });
+    expect(output.stdout[0]).toContain("FAIL consumer.demo.1 pinned=true current=false");
+  });
+
+  it("customer-test run exits 1 and prints REFUSED when a test is refused", async () => {
+    const setup = customerScenario();
+    writeFileSync(join(setup.consumer, "untracked.txt"), "x\n");
+    const out = join(fixture("customer-test-refused"), "result.jsonl");
+    const output = capture();
+    expect(await runCli(runArguments(setup, out), output.io)).toBe(1);
+    expect(output.stdout[0]).toBe("REFUSED consumer.demo.1 consumer_dirty");
+    const lines = readFileSync(out, "utf8").split("\n");
+    expect(JSON.parse(lines[0] as string)).toMatchObject({ refusal: "consumer_dirty", pass: false });
+    expect(JSON.parse(lines[1] as string)).toMatchObject({ tests: 1, passed: 0, failed: 0, refused: 1 });
+  });
+
+  it("customer-test run exits 2 and reports the problems when a manifest is invalid", async () => {
+    const setup = customerScenario();
+    writeFileSync(setup.manifestPath, JSON.stringify({ ...setup.manifest, writes: "repo" }));
+    execFileSync("git", ["-C", setup.consumer, "commit", "-aqm", "invalid manifest"]);
+    const out = join(fixture("customer-test-invalid"), "result.jsonl");
+    const output = capture();
+    expect(await runCli(runArguments(setup, out), output.io)).toBe(2);
+    expect(output.stderr.join("\n")).toContain("$.writes not_in_set");
+  });
+
+  it("customer-test run exits 2 without --out, and prints the usage", async () => {
+    const setup = customerScenario();
+    const output = capture();
+    expect(await runCli(["customer-test", "run", "--consumer", setup.consumer, "--upstream", setup.upstream, "--focus", "demo"], output.io)).toBe(2);
+    expect(output.stderr).toContain("ERROR: --out is required");
+    expect(output.stderr.at(-1)).toContain("customer-test");
+  });
+
+  it("customer-test run exits 2 unless exactly one of --focus and --manifest is given", async () => {
+    const setup = customerScenario();
+    const out = join(fixture("customer-test-selector"), "result.jsonl");
+    const neither = capture();
+    expect(await runCli(["customer-test", "run", "--consumer", setup.consumer, "--upstream", setup.upstream, "--out", out], neither.io)).toBe(2);
+    expect(neither.stderr).toContain("ERROR: customer-test run requires exactly one of --focus or --manifest");
+    const both = capture();
+    expect(await runCli(runArguments(setup, out, ["--manifest", setup.manifestPath]), both.io)).toBe(2);
+  });
+
+  it("customer-test requires validate or run, and is listed in the top-level usage", async () => {
+    const output = capture();
+    expect(await runCli(["customer-test", "nonsense"], output.io)).toBe(2);
+    expect(output.stderr).toContain("ERROR: customer-test requires validate or run");
+    const top = capture();
+    expect(await runCli(["not-a-command"], top.io)).toBe(2);
+    expect(top.stderr[0]).toContain("|customer-test>");
   });
 });

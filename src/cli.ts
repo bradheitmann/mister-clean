@@ -35,6 +35,17 @@ import {
 import { TRUST_POLICY_PIN_FLAG, trustPolicyPins, validateReceiptVerdict } from "./closeout/trust-root.js";
 import type { FileRuntimeAttestationBinding } from "./runtime-binding.js";
 import { canonicalJson } from "./canonical-json.js";
+import {
+  CustomerTestInputError,
+  discoverManifests,
+  isRelativePath,
+  problemLines,
+  reportLines,
+  runCustomerTests,
+  validateManifestFile,
+  type CustomerTestResult,
+  type CustomerTestValidation,
+} from "./customer-test.js";
 import { validateDecisionEvidenceFile } from "./decision-evidence.js";
 import { validateEvalRowFile } from "./eval-row.js";
 import type { ValidatedBundleBinding } from "./closeout/bundle-runtime.js";
@@ -399,6 +410,93 @@ function runValidateDecisionEvidence(path: string, args: string[], io: CliIO): n
     args,
     io,
   );
+}
+
+const CUSTOMER_TEST_FOCUS = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
+
+function runCustomerTestValidate(args: string[], io: CliIO): number {
+  const json = removeFlag(args, "--json");
+  const option = args.find((entry) => entry.startsWith("--"));
+  if (option !== undefined) throw new UsageError(`unexpected argument(s): ${option}`);
+  if (args.length === 0) throw new UsageError("customer-test validate requires at least one manifest path");
+  let unreadable = false;
+  let invalid = false;
+  for (const path of args) {
+    let validation: CustomerTestValidation;
+    try {
+      validation = validateManifestFile(path, resolve(dirname(resolve(path)), "..", ".."));
+    } catch (error) {
+      if (!(error instanceof CustomerTestInputError)) throw error;
+      io.stderr(`ERROR: ${error.message}`);
+      unreadable = true;
+      continue;
+    }
+    if (!validation.valid) invalid = true;
+    if (json) {
+      io.stdout(canonicalJson({ manifest: path, problems: validation.problems, valid: validation.valid }));
+    } else if (validation.valid) {
+      io.stdout(`PASS kind=customer-test path=${path}`);
+    } else {
+      for (const line of problemLines(path, validation.problems)) io.stderr(`ERROR: ${line}`);
+      io.stderr(`FAIL errors=${validation.problems.length}`);
+    }
+  }
+  return unreadable ? 2 : invalid ? 1 : 0;
+}
+
+function customerTestHumanLine(result: CustomerTestResult): string {
+  if (result.pass) return `PASS ${result.id}`;
+  if (result.refusal !== null) return `REFUSED ${result.id} ${result.refusal}`;
+  const red = result.mutants.filter((entry) => entry.red).length;
+  return `FAIL ${result.id} pinned=${result.pass_pinned} current=${result.pass_current} neutral_control=${result.neutral_control_pass} mutants_red=${red}/${result.mutants.length}`;
+}
+
+async function runCustomerTestRun(args: string[], io: CliIO): Promise<number> {
+  const consumer = removeOption(args, "--consumer", true) as string;
+  const upstream = removeOption(args, "--upstream", true) as string;
+  const focus = removeOption(args, "--focus");
+  const manifest = removeOption(args, "--manifest");
+  const currentPath = removeOption(args, "--current-path");
+  const out = removeOption(args, "--out", true) as string;
+  const json = removeFlag(args, "--json");
+  assertNoArgs(args);
+  if ((focus === undefined) === (manifest === undefined)) throw new UsageError("customer-test run requires exactly one of --focus or --manifest");
+  if (focus !== undefined && !CUSTOMER_TEST_FOCUS.test(focus)) throw new UsageError("--focus must be a directory name under customer-tests/");
+  if (currentPath !== undefined && !isRelativePath(currentPath)) throw new UsageError("--current-path must be a repository-relative path with no .. segment");
+  try {
+    const outPath = resolve(out);
+    if (!existsSync(dirname(outPath))) throw new CustomerTestInputError(`${outPath}: the output directory does not exist`);
+    const manifestPaths = focus !== undefined ? discoverManifests(resolve(consumer), focus) : [resolve(manifest as string)];
+    const report = await runCustomerTests({
+      consumer,
+      upstream,
+      manifestPaths,
+      currentPath: currentPath ?? null,
+      environment: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "" },
+      onDiagnostic: (id, label, tail) => io.stderr(`${id} ${label}: ${tail.trim()}`),
+    });
+    const lines = reportLines(report);
+    writeFileSync(outPath, `${lines.join("\n")}\n`);
+    if (json) {
+      for (const line of lines) io.stdout(line);
+    } else {
+      for (const result of report.results) io.stdout(customerTestHumanLine(result));
+      const { tests, passed, failed, refused } = report.summary;
+      io.stdout(`customer-test: tests=${tests} passed=${passed} failed=${failed} refused=${refused} out=${out}`);
+    }
+    return report.summary.passed === report.summary.tests ? 0 : 1;
+  } catch (error) {
+    if (!(error instanceof CustomerTestInputError)) throw error;
+    for (const line of error.message.split("\n")) io.stderr(`ERROR: ${line}`);
+    return 2;
+  }
+}
+
+async function runCustomerTest(args: string[], io: CliIO): Promise<number> {
+  const subcommand = args.shift();
+  if (subcommand === "validate") return runCustomerTestValidate(args, io);
+  if (subcommand === "run") return runCustomerTestRun(args, io);
+  throw new UsageError("customer-test requires validate or run");
 }
 
 async function runValidate(
@@ -939,7 +1037,7 @@ async function runSecondPassCommand(
 }
 
 function usage(io: CliIO): void {
-  io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest> ... (action: begin|finish; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
+  io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest|customer-test> ... (action: begin|finish; customer-test: validate|run; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
 }
 
 export function receiptStoreFromEnvironment(environment: NodeJS.ProcessEnv): LocalRunReceiptStore {
@@ -959,7 +1057,7 @@ export async function runCli(
   let lifecycleRunEventId: string | null = null;
   let terminalRecorded = false;
   try {
-    if (!new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest"]).has(String(command))) {
+    if (!new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest", "customer-test"]).has(String(command))) {
       usage(io);
       return 2;
     }
@@ -1054,6 +1152,7 @@ export async function runCli(
       else if (command === "census") exitCode = await runCensus(args, io);
       else if (command === "manifest") exitCode = await runManifest(args, io);
       else if (command === "semantic") exitCode = await runSemantic(args, io);
+      else if (command === "customer-test") exitCode = await runCustomerTest(args, io);
       else exitCode = 2;
     }
     if (invocationId !== undefined) {
