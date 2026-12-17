@@ -1,0 +1,12 @@
+{
+  "accepted_unix_s": 1797466148,
+  "accepted_utc": "2026-12-17T00:09:08Z",
+  "base_commit": "f2b1a048059a581a8a5101d0fba8fa27b336dbd4",
+  "brief_sha256": null,
+  "done_sha256": "4fcb2666f08bf81617245fdd2148d7a68e09a76301aebb7dc5014ebb1549f35b",
+  "receipt": "qa/mg-drift-canary/receipt.json",
+  "receipt_sha256": "5419c6c00f8ed2ca0f1f21398cf7c160a512afc8ca77246e32180dc8313ffb80",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-drift-canary",
+  "state": "accepted"
+}

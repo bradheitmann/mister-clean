@@ -1,0 +1,17 @@
+diff --git a/src/drift-canary.ts b/src/drift-canary.ts
+index 99e6e32..708b61f 100644
+--- a/src/drift-canary.ts
++++ b/src/drift-canary.ts
+@@ -496,10 +496,10 @@ function driftBreaches(base: CanaryRoute, candidate: CanaryRoute | undefined, po
+   const candidateInputs = fingerprint(candidate.inputs);
+   if (baseInputs !== candidateInputs) breaches.push(breach("fixture_mismatch", baseInputs, candidateInputs, null));
+   const fell = (code: BreachCode, before: string | null, after: string | null, limit: string): void => {
+-    if (before !== null && after !== null && scaled(before) - scaled(after) > scaled(limit)) breaches.push(breach(code, before, after, limit));
++    if (before !== null && after !== null && scaled(before) - scaled(after) >= scaled(limit)) breaches.push(breach(code, before, after, limit));
+   };
+   const rose = (code: BreachCode, before: string | null, after: string | null, limit: string): void => {
+-    if (before !== null && after !== null && scaled(after) - scaled(before) > scaled(limit)) breaches.push(breach(code, before, after, limit));
++    if (before !== null && after !== null && scaled(after) - scaled(before) >= scaled(limit)) breaches.push(breach(code, before, after, limit));
+   };
+   const slower = (code: BreachCode, before: number | null, after: number | null): void => {
+     if (before !== null && after !== null && BigInt(after) * scaled("1") > BigInt(before) * scaled(limits.max_latency_p95_ratio)) {

@@ -1,0 +1,13 @@
+diff --git a/src/drift-canary.ts b/src/drift-canary.ts
+index 99e6e32..3bfa3b4 100644
+--- a/src/drift-canary.ts
++++ b/src/drift-canary.ts
+@@ -280,6 +280,8 @@ export function parseCanaryPolicy(text: string): CanaryResult<CanaryPolicy> {
+   if (parsed.schema !== CANARY_POLICY_SCHEMA_ID) {
+     return failure({ line: null, path: "$.schema", code: "C1_schema", detail: `expected ${CANARY_POLICY_SCHEMA_ID}` });
+   }
++  const declared = parsed.thresholds;
++  if (isRecord(declared) && declared.max_brier_rise === undefined) (declared as Record<string, unknown>).max_brier_rise = "0.05";
+   const problems = typedProblems(parsed, POLICY_FIELDS, null);
+   return problems.length > 0 ? { ok: false, problems } : success(parsed as unknown as CanaryPolicy);
+ }

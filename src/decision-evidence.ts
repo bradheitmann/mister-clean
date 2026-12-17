@@ -274,7 +274,7 @@ interface Identity {
   readonly reasoning: { readonly level: string; readonly param: string | null };
 }
 
-interface DecisionRow {
+export interface DecisionRow {
   readonly identity: Identity;
   readonly protocol: {
     readonly endpoint: string;
@@ -309,7 +309,7 @@ interface Percentile {
   readonly p95: number | null;
 }
 
-interface AggregateRow {
+export interface AggregateRow {
   readonly group: Readonly<Record<string, unknown>>;
   readonly n: number;
   readonly n_answered: number;
@@ -335,7 +335,7 @@ interface AggregateRow {
   readonly latency_ms: { readonly prefill: Percentile; readonly decision: Percentile; readonly total: Percentile };
 }
 
-function scaled(text: string): bigint {
+export function scaled(text: string): bigint {
   const negative = text.startsWith("-");
   const [whole = "0", fraction = ""] = (negative ? text.slice(1) : text).split(".");
   const value = BigInt(whole) * SCALE + BigInt(fraction.padEnd(SCALE_PLACES, "0"));
@@ -530,7 +530,7 @@ function pickGroup(group: Readonly<Record<string, unknown>>): Readonly<Record<st
   };
 }
 
-function groupOf(row: DecisionRow): Readonly<Record<string, unknown>> {
+export function groupOf(row: DecisionRow): Readonly<Record<string, unknown>> {
   return pickGroup({
     identity: row.identity,
     endpoint: row.protocol.endpoint,

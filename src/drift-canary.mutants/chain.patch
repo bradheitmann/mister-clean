@@ -1,0 +1,13 @@
+diff --git a/src/drift-canary.ts b/src/drift-canary.ts
+index 99e6e32..8130be7 100644
+--- a/src/drift-canary.ts
++++ b/src/drift-canary.ts
+@@ -450,7 +450,7 @@ export function readCanaryLedger(text: string): CanaryResult<CanaryLedger> {
+     }
+     const event = inspected.record as unknown as CanaryEvent;
+     if (instantOf(event.now) === undefined) flag("$.now", "C4_ledger_line", "expected an RFC 3339 UTC timestamp ending in Z");
+-    if (event.prev_sha256 !== previous) flag("$.prev_sha256", "C4_ledger_chain", `expected ${previous}, got ${event.prev_sha256}`);
++    if (event.prev_sha256 === "") flag("$.prev_sha256", "C4_ledger_chain", `expected ${previous}, got ${event.prev_sha256}`);
+     events.push(event);
+     routes.set(event.route_key, {
+       state: event.state_after,
