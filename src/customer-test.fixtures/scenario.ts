@@ -26,6 +26,8 @@ export interface ScenarioOptions {
   readonly script?: string;
   readonly argv?: readonly string[];
   readonly env?: Readonly<Record<string, string>>;
+  readonly envFor?: (consumer: string) => Readonly<Record<string, string>>;
+  readonly files?: Readonly<Record<string, string>>;
   readonly timeoutSeconds?: number;
   readonly mutants?: readonly string[];
   readonly upstream?: string;
@@ -58,6 +60,10 @@ export function buildScenario(options: ScenarioOptions = {}): Scenario {
   writeFileSync(join(focusDirectory, "fixtures", PINNED_FIXTURE), options.pinnedEdit === undefined ? pinned : options.pinnedEdit(pinned));
   copyFileSync(join(FIXTURES, script), join(focusDirectory, script));
   for (const name of mutants) copyFileSync(join(FIXTURES, name), join(focusDirectory, "mutants", name));
+  for (const [path, text] of Object.entries(options.files ?? {})) {
+    mkdirSync(join(consumer, dirname(path)), { recursive: true });
+    writeFileSync(join(consumer, path), text);
+  }
 
   const manifest: Json = {
     schema: "customer-test/1",
@@ -71,7 +77,7 @@ export function buildScenario(options: ScenarioOptions = {}): Scenario {
       argv: options.argv ?? ["bun", `customer-tests/demo/${script}`, "{artifact}", "{sha256}"],
       cwd: ".",
       timeout_s: options.timeoutSeconds ?? 60,
-      env: options.env ?? {},
+      env: { ...options.env, ...options.envFor?.(consumer) },
     },
     mutant: mutants.map((name) => ({ kind: "artifact_patch", ref: `customer-tests/demo/mutants/${name}`, expect: "fail" })),
     expect: "pass",

@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -13,6 +13,7 @@ import {
   planCustomerTestRuns,
   presenceIn,
   runCustomerTests,
+  treeDigest,
   validateCustomerTestManifest,
   type CustomerTestResult,
 } from "./customer-test.js";
@@ -533,12 +534,74 @@ describe("customer-test mutant", () => {
 });
 
 describe("customer-test containment", () => {
-  it("refuses a test that writes into the consumer checkout", async () => {
-    const setup = scenario({ script: "write-outside.ts", argv: ["bun", "customer-tests/demo/write-outside.ts"] });
+  it("runs the test from a clone outside the real consumer, and the clone names no remote", async () => {
+    const directory = mkdtempSync(join(tmpdir(), SCENARIO_PREFIX));
+    roots.push(directory);
+    const reportFile = join(directory, "report.json");
+    const setup = scenario({
+      script: "report-location.ts",
+      argv: ["bun", "customer-tests/demo/report-location.ts", "{artifact}"],
+      env: { REPORT_FILE: reportFile },
+    });
     const result = await runScenario(setup);
-    expect(result.refusal).toBe("wrote_outside_temp");
-    expect(result.pass).toBe(false);
-    expect(existsSync(join(setup.consumer, "stray.txt"))).toBe(true);
+    expect(result.refusal).toBeNull();
+    expect(result.pass).toBe(true);
+    const report = JSON.parse(readFileSync(reportFile, "utf8")) as { cwd: string; gitConfig: string };
+    const consumer = realpathSync(setup.consumer);
+    expect(report.cwd).not.toBe(consumer);
+    expect(report.cwd.startsWith(`${consumer}${sep}`)).toBe(false);
+    expect(report.cwd.startsWith(`${realpathSync(tmpdir())}${sep}`)).toBe(true);
+    expect(report.gitConfig).toContain("[core]");
+    expect(report.gitConfig).not.toContain("[remote");
+  });
+
+  it("lets a test write .git, an ignored path and a transient file relative to its working directory without touching the real consumer", async () => {
+    const setup = scenario({
+      script: "write-relative.ts",
+      argv: ["bun", "customer-tests/demo/write-relative.ts", "{artifact}"],
+      files: { ".gitignore": "ignored/\n" },
+    });
+    const result = await runScenario(setup);
+    expect(result.refusal).toBeNull();
+    expect(result.pass).toBe(true);
+    for (const path of [".git/qa-pwned", "ignored/pwned.txt", "ignored", "stray.txt"]) {
+      expect(existsSync(join(setup.consumer, path))).toBe(false);
+    }
+  });
+
+  const absoluteWrites: ReadonlyArray<readonly [string, string, (consumer: string) => boolean]> = [
+    ["a new file under the consumer's .git", "git-file", (consumer) => existsSync(join(consumer, ".git", "qa-pwned"))],
+    ["a new file under a gitignored path", "ignored-file", (consumer) => existsSync(join(consumer, "ignored", "pwned.txt"))],
+    ["a new empty directory under the consumer's .git", "git-directory", (consumer) => existsSync(join(consumer, ".git", "qa-empty"))],
+    ["changed bytes in a tracked file", "tracked-bytes", (consumer) => readFileSync(join(consumer, "tracked.txt"), "utf8") === "changed by a customer test\n"],
+    ["a changed permission bit on a tracked file", "tracked-mode", (consumer) => (statSync(join(consumer, "tracked.txt")).mode & 0o111) !== 0],
+  ];
+
+  for (const [name, mode, happened] of absoluteWrites) {
+    it(`refuses a test given the real consumer's path that makes ${name}`, async () => {
+      const setup = scenario({
+        script: "write-absolute.ts",
+        argv: ["bun", "customer-tests/demo/write-absolute.ts", mode, "{artifact}"],
+        envFor: (consumer) => ({ CONSUMER_ROOT: consumer }),
+        files: { ".gitignore": "ignored/\n", "tracked.txt": "tracked\n" },
+      });
+      const result = await runScenario(setup);
+      expect(result.refusal).toBe("wrote_outside_temp");
+      expect(result.pass).toBe(false);
+      expect(happened(setup.consumer)).toBe(true);
+    });
+  }
+
+  it("does not detect a file created and deleted in the real consumer within one run: the recorded limitation", async () => {
+    const setup = scenario({
+      script: "write-absolute.ts",
+      argv: ["bun", "customer-tests/demo/write-absolute.ts", "transient", "{artifact}"],
+      envFor: (consumer) => ({ CONSUMER_ROOT: consumer }),
+    });
+    const result = await runScenario(setup);
+    expect(result.refusal).toBeNull();
+    expect(result.pass).toBe(true);
+    expect(existsSync(join(setup.consumer, "stray.txt"))).toBe(false);
   });
 
   it("kills a test that sleeps past timeout_s, and its process is gone afterwards", async () => {
@@ -610,5 +673,55 @@ describe("customer-test containment", () => {
       }
     }
     expect(leftovers()).toEqual(before);
+  });
+
+  it("digests a tree so that a new file under .git, a new file under a gitignored path, a new empty directory, a permission change and a symlink retarget each change it", () => {
+    const setup = scenario({ files: { ".gitignore": "ignored/\n", "tracked.txt": "tracked\n" } });
+    const seen = [treeDigest(setup.consumer)];
+    const change = (apply: () => void): void => {
+      apply();
+      const next = treeDigest(setup.consumer);
+      expect(seen).not.toContain(next);
+      seen.push(next);
+    };
+    change(() => writeFileSync(join(setup.consumer, ".git", "qa-pwned"), "x\n"));
+    mkdirSync(join(setup.consumer, "ignored"));
+    change(() => writeFileSync(join(setup.consumer, "ignored", "pwned.txt"), "x\n"));
+    change(() => mkdirSync(join(setup.consumer, "empty")));
+    change(() => chmodSync(join(setup.consumer, "tracked.txt"), 0o755));
+    change(() => symlinkSync("tracked.txt", join(setup.consumer, "link")));
+    change(() => {
+      rmSync(join(setup.consumer, "link"));
+      symlinkSync("ignored", join(setup.consumer, "link"));
+    });
+    change(() => writeFileSync(join(setup.consumer, "tracked.txt"), "changed\n"));
+  });
+
+  it("digests the same tree to the same value, ignoring times, following no symlink and calling no git", () => {
+    const directory = mkdtempSync(join(tmpdir(), SCENARIO_PREFIX));
+    roots.push(directory);
+    const tree = join(directory, "tree");
+    const outside = join(directory, "outside");
+    mkdirSync(join(tree, "nested"), { recursive: true });
+    mkdirSync(outside);
+    writeFileSync(join(tree, "nested", "file.txt"), "one\n");
+    writeFileSync(join(outside, "file.txt"), "outside one\n");
+    symlinkSync(outside, join(tree, "leads-outside"));
+    const first = treeDigest(tree);
+    expect(first).toMatch(/^[0-9a-f]{64}$/u);
+    expect(treeDigest(tree)).toBe(first);
+    utimesSync(join(tree, "nested", "file.txt"), new Date(0), new Date(1000));
+    utimesSync(join(tree, "nested"), new Date(0), new Date(1000));
+    expect(treeDigest(tree)).toBe(first);
+    writeFileSync(join(outside, "file.txt"), "outside two\n");
+    expect(treeDigest(tree)).toBe(first);
+  });
+
+  it("leaves the digest of the real consumer unchanged after a passing run whose test only reads", async () => {
+    const setup = scenario();
+    const before = treeDigest(setup.consumer);
+    const result = await runScenario(setup);
+    expect(result.pass).toBe(true);
+    expect(treeDigest(setup.consumer)).toBe(before);
   });
 });
