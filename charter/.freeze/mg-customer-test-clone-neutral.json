@@ -1,5 +1,5 @@
 {
-  "commit": "76282bbaca161339465cbed01d442d9f62cb4f95",
+  "commit": "8b1fad2be8b6386240d9ba49057855a7eca12e09",
   "entries": [
     {
       "mode": "100644",
@@ -94,9 +94,9 @@
     },
     {
       "mode": "100644",
-      "object": "f46e93a601835aa582d431bf937bdb153c976cfd",
+      "object": "be9a8dc1e1567b1587eaf3eb42a3639d5ae3684d",
       "path": "MANIFEST.sha256",
-      "sha256": "dd57610ee0ec9cc338801da06c6e25b11a2f6d177614a96479ddfe68f967ad45",
+      "sha256": "d38a2f812320d1b879eb8c0799e5f9127b19f2340ac7fc84fa977fb0c74b1e15",
       "type": "blob"
     },
     {
@@ -332,9 +332,9 @@
     },
     {
       "mode": "100644",
-      "object": "dfc5c18b23691886460709e1b15a9b6609cb8107",
+      "object": "f5c6ba447815e459321affe5308071f02ddb0889",
       "path": "bin/mister-clean.js",
-      "sha256": "409f4fb451b977b63a8ea1d5e0544e4d1b290b7c8f4897e5c9498bdb56ee1032",
+      "sha256": "a886106d32ef6f9b487e90af006a09d56699549f11c733fa9db2d6f74c7cc2b5",
       "type": "blob"
     },
     {
@@ -4413,16 +4413,16 @@
     },
     {
       "mode": "100644",
-      "object": "b135a420b4ca86e67f8052ca5f65fa77e45218f9",
+      "object": "c221bd0e5ec4ff70111153900c400d3c89396c51",
       "path": "src/customer-test.test.ts",
-      "sha256": "37a1efedfa03f889c6c10b07126acb51b67beda95a70aa4a76b571d5d7b358bc",
+      "sha256": "51569e452783155c162bc22b89661cb590362e1b8ad34957d9e8add7b836f543",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "fda26740ac685dcbfc9352bb16c5d7651f03f092",
+      "object": "a083dd6e89f537708db656813b805d0a46a6163a",
       "path": "src/customer-test.ts",
-      "sha256": "c8c06b91d6cb3459f7b6efe334afc5cf3b038a0db0b98ee6d3bf848cda445e3b",
+      "sha256": "2d9d8cb88b54050d113b2cfc70692e6ec3ec0abbf92308e7cbfb0a3761217f70",
       "type": "blob"
     },
     {
@@ -5267,11 +5267,11 @@
     }
   ],
   "entry_count": 752,
-  "head": "76282bbaca161339465cbed01d442d9f62cb4f95",
+  "head": "8b1fad2be8b6386240d9ba49057855a7eca12e09",
   "kind": "git-commit-tree",
-  "manifest_sha256": "8d755f85cd34c5ee4f8f596b62e60ad2d81a96cbc6684c02746fef7ee3ecfe40",
+  "manifest_sha256": "8674853cc7ca79fd0077081c3794390fc14b5e390bf28fa11c6f6263d80a0f6c",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-customer-test-clone-neutral",
-  "tree": "fa0608966cf40a88dd3ab2ee6cdf00bc53e842ab"
+  "tree": "6246e40b6637c14145dd4c97a2288ba78e3e646a"
 }
