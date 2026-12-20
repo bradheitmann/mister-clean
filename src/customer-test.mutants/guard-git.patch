@@ -1,0 +1,12 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 6820233..f11c3e4 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -966,3 +966,7 @@ export async function runCustomerTests(options: RunCustomerTestsOptions): Promis
+ export function reportLines(report: CustomerTestReport): string[] {
+   return [...report.results.map((entry) => canonicalJson(entry)), canonicalJson(report.summary)];
+ }
++
++export function gitVersion(): ChildProcess {
++  return spawn("git", ["--version"]);
++}

@@ -1,0 +1,11 @@
+--- a/export.json
++++ b/export.json
+@@ -10,7 +10,7 @@
+     {
+       "id": "beta",
+       "level": "high",
+-      "note": "second"
++      "note": "2nd"
+     },
+     {
+       "id": "gamma",

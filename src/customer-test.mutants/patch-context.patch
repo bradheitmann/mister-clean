@@ -1,0 +1,19 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index 6820233..2aa27df 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -413,7 +413,13 @@ export function applyUnifiedDiff(target: Uint8Array, patchText: string): PatchOu
+   const output: string[] = [];
+   let cursor = 0;
+   for (const [number, hunk] of parsed.hunks.entries()) {
+-    const start = hunk.oldCount === 0 ? hunk.oldStart : hunk.oldStart - 1;
++    const stated = hunk.oldCount === 0 ? hunk.oldStart : hunk.oldStart - 1;
++    const fits = (at: number): boolean => hunk.oldLines.every((expected, offset) => lines[at + offset] === expected);
++    let start = stated;
++    for (let delta = 1; !fits(start) && delta <= lines.length; delta += 1) {
++      if (fits(stated - delta)) start = stated - delta;
++      else if (fits(stated + delta)) start = stated + delta;
++    }
+     if (start < cursor || start + hunk.oldLines.length > lines.length) {
+       return { applied: false, reason: `hunk ${number + 1} lies outside the artifact at line ${hunk.oldStart}` };
+     }

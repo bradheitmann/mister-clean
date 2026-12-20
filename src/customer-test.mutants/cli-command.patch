@@ -1,0 +1,13 @@
+diff --git a/src/cli.ts b/src/cli.ts
+index e285638..af429c9 100644
+--- a/src/cli.ts
++++ b/src/cli.ts
+@@ -1224,7 +1224,7 @@ export async function runCli(
+   let lifecycleRunEventId: string | null = null;
+   let terminalRecorded = false;
+   try {
+-    if (!new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest", "customer-test", "canary"]).has(String(command))) {
++    if (!new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest", "canary"]).has(String(command))) {
+       usage(io);
+       return 2;
+     }

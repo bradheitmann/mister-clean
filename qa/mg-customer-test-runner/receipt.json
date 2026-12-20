@@ -1,0 +1,85 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-customer-test-runner",
+  "verifies": "mg-customer-test-runner",
+  "candidate_commit": "a6ea7566d3c55a6e8218a2433bfa117767ec0cf2",
+  "frozen": {
+    "manifest_sha256": "af41ac7ef2a36874696d48c7f94aed77478e2ab64d1bac28f7806fb2c8f818b0",
+    "head": "a6ea7566d3c55a6e8218a2433bfa117767ec0cf2"
+  },
+  "dispatch": {
+    "base_commit": "6444c103d77330e0a32879187203891c0e8727aa",
+    "brief_sha256": null
+  },
+  "models": {
+    "author": "anthropic/claude-sonnet-5-5",
+    "verifier": "deepseek/deepseek-v4.1-flash"
+  },
+  "verdict": "accepted",
+  "checks": [
+    {
+      "id": "C01",
+      "description": "QA/evidence-proof-1.txt (proof 1, the manifest grammar): V src/customer-test.test.ts -t \"manifest\" exit 0, 44 passed | 39 skipped (83); the real customer-tests/model-atlas/registry-join.json validates with no problem and the single-edit table asserts each code at its path. grammar-writes.patch applied with git apply to the frozen head: exit 1 naming \"reports writes repo at its path with its code\"; grammar-path.patch: exit 1 naming \"reports a .. in run.cwd ...\" and five more (6 failed | 38 passed). Each restored, git status --porcelain empty. Evidence file sha256 465afae346feb47ee2c5c0b60ab79d060529edfbb47a918874c49bd7c7a0039b.",
+      "classification": "executed"
+    },
+    {
+      "id": "C02",
+      "description": "QA/evidence-proof-2.txt (proof 2, both mains and the pin): V src/customer-test.test.ts -t \"run\" exit 0, 31 passed | 52 skipped (83), on real temporary consumer and upstream git repositories on main. run-current.patch: exit 1 naming \"fails the current run, not the pinned run, when upstream breaks the checked field\" plus \"reads the upstream file named by --current-path\", the summary test and one more; run-pin.patch: exit 1 naming \"plans nothing when the pinned bytes do not match the pin\" and \"refuses a pinned fixture with one changed byte, and runs nothing\". Each restored, porcelain empty. Evidence file sha256 65afe95f2716796c47f8f2309399b56351dd121adc05eb90c591a6ad53ab42f2.",
+      "classification": "executed"
+    },
+    {
+      "id": "C03",
+      "description": "QA/evidence-proof-3.txt (proof 3, a mutant fails on content never on the hash): V src/customer-test.test.ts -t \"mutant\" exit 0, 19 passed | 64 skipped (83). mutant-sha.patch: exit 1 naming \"is red on the changed field and receives no sha256 argument\" and two more; neutral-control.patch: exit 1 naming \"does not hide a test that reads the hash: the neutral control fails\" and two more; patch-context.patch: exit 1 naming \"whose hunk sits at the wrong line is not applicable, with no offset search\". Each restored, porcelain empty. Evidence file sha256 39b1e6cd9d8d12f004bcb7a5665e25c4217c58653158c1c1da16f6d1209d491c.",
+      "classification": "executed"
+    },
+    {
+      "id": "C04",
+      "description": "QA/evidence-proof-4.txt (proof 4, containment): V src/customer-test.test.ts -t \"containment\" exit 0, 14 passed | 69 skipped (83); no mister-clean-customer-test-* temporary directory remains afterwards. The six named mutants, each applied and restored with porcelain empty: env-scrub.patch exit 1 naming \"gives the test only PATH, HOME, TMPDIR and its run.env\"; kill-child.patch exit 1 naming \"kills a test that sleeps past timeout_s, and its process is gone afterwards\"; clone-cwd.patch exit 1 naming \"runs the test from a clone outside the real consumer, and the clone names no remote\" and the relative-writes test; clone-remote.patch exit 1 naming the .git/config test; digest-git.patch exit 1 with three failures including the absolute .git file and .git empty-directory tests; porcelain-check.patch exit 1 with three failures including the absolute .git/qa-pwned and ignored/pwned.txt tests. Evidence file sha256 a14d6e1859fb5b4df2f654007c2a3aeec034376ffbd2632e144a35035f098bc0.",
+      "classification": "executed"
+    },
+    {
+      "id": "C05",
+      "description": "QA/evidence-proof-5.txt (proof 5, the shipped command line on the real manifest): V src/cli.test.ts -t \"customer-test\" exit 0, 12 passed | 52 skipped (64) - at least 5. Real-manifest reopen: a temporary clone of the checkout on branch main plus a temporary upstream on main holding customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json at exports/model-atlas.export-2026.12.16-2.json; MISTER_CLEAN_SOURCE_DEVELOPMENT=1 bun src/cli.ts customer-test run --consumer <clone> --upstream <upstream> --focus model-atlas --out <file> exit 0; the mister-clean.model-atlas.1 line has pass true, both mutants red and neutral_control_pass true, with both commits recorded. cli-command.patch: V src/cli.test.ts -t customer-test exit 1 (12 failed) and the shipped-path command exits 2 with the top-level usage; restored, porcelain empty. Evidence file sha256 4f878ed6f4454dee615e7a704a67f98217f887a791a115d284558dd6c9beb803.",
+      "classification": "executed"
+    },
+    {
+      "id": "C06",
+      "description": "QA/evidence-proof-6.txt (proof 6, nothing else changes and the release surface is regenerated): pnpm exec tsc --noEmit exit 0; bun run sync:cli:check exit 0; bun run manifest:package:check exit 0 (83 entries); V src/closeout/inspection.test.ts -t \"keeps the prospective public source tree free of private identifiers\" 1 passed | 15 skipped; the ten named files 485 passed (10 files); the whole-src scanners src/closeout/execution-safety.test.ts and src/closeout/inspection.test.ts 56 passed, and the author's other named scanners src/closeout/semantic.test.ts src/closeout/git-runner.test.ts src/closeout/language-policy.test.ts 130 passed; node ~/.local/share/agent-private/mister-clean/installed-7.5.1-clean/bin/mister-clean.js audit planning . --json prints status pass with 0 findings. git diff --name-only 2f725e6 a6ea7566 lists only the DONE allowlist (43 paths); the backbone diff adds exactly one SPAWN_PROGRAMS entry and the title count seven->eight; the extracted top-level usage function is byte-identical (sha256 581bfa712de9050e25f951c4f7440ca6e224af94d29c8a2de96f965dabe0d516 both revs); the comment grep prints none; child_process appears only on the import line and no literal \"git\" spawn exists; guard-entry.patch and guard-git.patch each exit 1 on the named guard tests, restored clean. Evidence file sha256 99f3517d63d91fc178b20e8674d9f6e32b81d81742459396d1428be5ef2e21aa.",
+      "classification": "executed"
+    },
+    {
+      "id": "C07",
+      "description": "QA/evidence-proof-7.txt (proof 7, hosted CI): gh run view -R bradheitmann/mister-clean 50603490134 --json headSha,jobs exit 0; headSha 6827d36d5141ef5a1ac3214780010b86770d9dcc is the subject checkout tip that holds the freeze record; the job named verify has conclusion success; the non-required charter job is failure, self-labelled NOT CHECKED while the charter source is unreachable. gh run view --log contains \"src/customer-test.test.ts (83 tests)\". Evidence file sha256 9a65d22c2c44215554ca27ba8b68ecec49bc241b2d753af49a5250bc6be98298.",
+      "classification": "executed"
+    },
+    {
+      "id": "C08",
+      "description": "QA/attack.txt (the attack, written before the author's report was read): 34 consumer/upstream case repositories under QA/tmp/cases plus CLI validate variations, each run as MISTER_CLEAN_SOURCE_DEVELOPMENT=1 bun src/cli.ts customer-test run ... --json from the scratch checkout (QA/tmp/build-attack.sh, QA/tmp/run-attack.sh, QA/tmp/probe-digest.ts). QA-CT-D7 recall: relative .git/ignored/transient writes pass and leave nothing (a1-a3); absolute writes give wrote_outside_temp (a4, a5); the absolute transient write passes (a6). Reaching the consumer: config has no [remote, remote -v empty, alternates absent (b1), ../ walk cannot reach it (b2), a committed absolute symlink write is caught (b3) - but the clone's reflogs name the real consumer (b1) and let a child transient-write with no grant (b4): QA-CT-D8. Digest edges: mode bit, empty dir (also under .git), .git/hooks file, symlink retarget, hard link, changed bytes, chmod-000 each give wrote_outside_temp (c1-c5, c7a, c2b, c8); identical bytes are not flagged (c6); a pre-existing 000 file is consumer_dirty before the digest (c7b, correct per the clean-status rule); probe-digest.ts shows the digest detects/restores the unreadable mode and calls no git. Hash reader -> hash_sensitive (d1); unchecked mutant -> mutant_not_red (e1); off-by-one context -> mutant_not_applicable (e2); pin mismatch -> pinned_sha_mismatch with the child sentinel absent (f1); upstream add/remove -> pass/pass_current false (g1, g2); timeout kills the child (h1, ESRCH); bash env has only PATH, HOME, TMPDIR and run.env (no QA_LEAK), bun process.env exactly [ENV_DUMP,HOME,PATH,QA_EXTRA,TMPDIR] (h2, h2b); metacharacters literal (h3); embedded {artifact} refused validate 1 / run 2 (h4); off-main, dirty and ignored run.cwd -> consumer_not_on_main, consumer_dirty, exit 2 naming run.cwd (i1-i3); two mutants report both (j1). No forbidden acceptance, no wrong refusal, no wrong code; one new medium defect. Evidence file sha256 81df8f924bca7b5fb02ca78e82ce8ed8fd0d0a8c2016447d594143c91cfb664a.",
+      "classification": "executed"
+    },
+    {
+      "id": "C09",
+      "description": "QA/review.md (the review): the amended proof-4 tests are non-vacuous (base 2f725e6 has no test file and exits 1 \"No test files found\"; with porcelain-check.patch restored three amended tests fail), but the clone test checks .git/config only and does not hold the DONE's \"the clone does not name the real consumer\" (QA-CT-D8). The digest is a pure node:fs function (probe-digest.ts: git shim never invoked); a logging git shim shows the only git commands touching the real consumer after the checks are the per-run clone with the consumer as source. The backbone diff is exactly one entry plus the title count; src/customer-test.ts spawns no literal git; every whole-src scanner run is green. No comments, Python, JavaScript (except the regenerated bin/mister-clean.js), or personal paths in the diff. The author's ambiguities 1 and 5 are resolved by DONE Amendment 2a (the report text is stale; the DONE governs), 2-4, 6-8 are confirmed. Attempt-1 defects D1-D6 remain fixed and D7 is fixed by the digest. One new medium defect (QA-CT-D8), no critical or high; verdict accepted. Evidence file sha256 9b5c2af753311ab09c684a45d6842c90596a0f0a1db0252c431073ddd6b257aa.",
+      "classification": "executed"
+    }
+  ],
+  "defects": [],
+  "new_defects": [
+    {
+      "id": "QA-CT-D8",
+      "file": "src/customer-test.ts",
+      "line": 861,
+      "what_is_wrong": "cloneConsumer clones with git clone --no-hardlinks --branch main and removes origin only; git wrote 'clone: from <consumer>' into the clone's .git/logs/HEAD and .git/logs/refs/heads/main at clone time, and those reflogs are not removed, so the clone names the real consumer. The DONE Amendment 2 says the origin removal is 'so the clone does not name the real consumer'; that claim does not hold. Attack case b1 prints both reflog lines; b4 shows a child extracting the path from the reflog and making the recorded transient create-and-delete write in the real consumer with no path granted by run.env, passing with refusal null. Persistent writes remain caught by the digest (a4, a5, c1-c8). Severity medium: no high-rubric behaviour is enabled (no hash-only mutant counted red, no shell interpretation, no escaped process beyond the recorded setsid case, no uncaught write outside the recorded limitation classes), but a promised containment property fails and the recorded transient-write limitation becomes reachable without a grant.",
+      "severity": "medium"
+    }
+  ],
+  "proofs_reopened": ["1", "2", "3", "4", "5", "6", "7"],
+  "notes": {
+    "process": "QA/scratch (git clone --shared --no-checkout of the subject checkout, checked out at a6ea7566d3c55a6e8218a2433bfa117767ec0cf2, provisioned with pnpm install --frozen-lockfile --ignore-scripts, bun run build:materials, bun run build:raw; bun 1.4.0 first on PATH) and QA/base (same method at 2f725e6) are left under ~/worktrees/mister-clean/qa3-customer-test-runner/ for the PM to close out; the proof-5 consumer and upstream clones were moved to the Trash with trash. The subject checkout was never edited. Every reopen, mutant and attack run went through bash --noprofile --norc -e -o pipefail -c from the checkout root with ~/.local/share/mise/installs/bun/1.4.0/bin first on PATH and nice -n 10 timeout 900. Every mutant and edit stayed in QA/scratch and was restored with git apply -R, porcelain empty after each. Attack repositories live under QA/tmp/cases (small, no node_modules) and are listed in attack.txt. No model was called, no server started, no cargo command, no container; the whole vitest suite was not run, only the files the proofs name. No .js/.mjs/.cjs/.py file was written under QA/. The author's SLICE-REPORT.md was read only after attack.txt was written. Home paths are written as ~ where the evidence text is mine; attack.txt lists the case repositories.",
+    "dispatch_base_vs_diff_base": "The dispatch record's base_commit 6444c103d77330e0a32879187203891c0e8727aa and brief_sha256 null are copied exactly as instructed. 6444c103 is the DONE amendment 2a commit on the branch; the diff base the DONE and this review use is main 2f725e6e9d4cb38417fd5af6c5da0c1d080d3b24 (Amendment 2 merged main).",
+    "freeze_record": "frozen.manifest_sha256 af41ac7ef2a36874696d48c7f94aed77478e2ab64d1bac28f7806fb2c8f818b0 and head a6ea7566d3c55a6e8218a2433bfa117767ec0cf2 are copied from charter/.freeze/mg-customer-test-runner.json; the freeze record is committed by the subject checkout tip 6827d36d5141ef5a1ac3214780010b86770d9dcc, which is the headSha proof 7 verifies.",
+    "ci_note": "The hosted run's overall conclusion is failure only through the non-required charter job (self-labelled NOT CHECKED while the charter source is unreachable, the same baseline earlier slices record); the required verify job is success and its log names src/customer-test.test.ts, which is what proof 7 requires.",
+    "defect_severity_basis": "No forbidden input accepted and no shell interpretation (the high class); no wrong refusal (the medium class of the rubric); no wrong code or message on a correct refusal (the low class). QA-CT-D8 is a stated containment claim that does not hold, bounded by the recorded limitation classes, so it is medium.",
+    "verdict_basis": "Every proof 1-7 reopen and every named mutant held at the frozen head; the 34-case attack plus CLI variations found no forbidden acceptance, no wrong refusal and no wrong code; one new medium defect (QA-CT-D8), no critical or high new defect; verdict accepted."
+  }
+}
