@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import {
   CUSTOMER_TEST_TMP_PREFIX,
+  CustomerTestInputError,
   applyUnifiedDiff,
+  cloneConsumer,
   parseCustomerTestManifest,
   planCustomerTestRuns,
   presenceIn,
@@ -17,6 +19,7 @@ import {
   validateCustomerTestManifest,
   type CustomerTestResult,
 } from "./customer-test.js";
+import { runCli, type CliIO } from "./cli.js";
 import { FETCH_PATH, FIXTURES, PINNED_FIXTURE, SCENARIO_PREFIX, buildScenario, fixtureBytes, sha256, type Json, type Scenario, type ScenarioOptions } from "./customer-test.fixtures/scenario.js";
 import { fixtureCommit, fixtureGit } from "./test-support/fixture-repo.js";
 
@@ -62,6 +65,29 @@ function head(repository: string): string {
 
 function leftovers(): string[] {
   return readdirSync(tmpdir()).filter((name) => name.startsWith(CUSTOMER_TEST_TMP_PREFIX));
+}
+
+function regularFiles(root: string): string[] {
+  const files: string[] = [];
+  const pending = [root];
+  for (let directory = pending.pop(); directory !== undefined; directory = pending.pop()) {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      const path = join(directory, entry.name);
+      if (entry.isDirectory()) pending.push(path);
+      else if (entry.isFile()) files.push(path);
+    }
+  }
+  return files.sort();
+}
+
+function expectNeutralGitFiles(gitDirectory: string, consumer: string): void {
+  const files = regularFiles(gitDirectory);
+  expect(files.some((path) => path.endsWith(`${sep}config`) || path.includes(`${sep}logs${sep}`))).toBe(true);
+  const consumerPaths = new Set([consumer, realpathSync(consumer)]);
+  for (const file of files) {
+    const bytes = readFileSync(file);
+    for (const consumerPath of consumerPaths) expect(bytes.includes(Buffer.from(consumerPath)), `${file} names the real consumer`).toBe(false);
+  }
 }
 
 const REAL_MANIFEST = join(REPOSITORY_ROOT, "customer-tests", "model-atlas", "registry-join.json");
@@ -722,5 +748,72 @@ describe("customer-test containment", () => {
     const result = await runScenario(setup);
     expect(result.pass).toBe(true);
     expect(treeDigest(setup.consumer)).toBe(before);
+  });
+});
+
+describe("customer-test neutral clone", () => {
+  it("finds neither consumer path form in any regular file under the clone's .git", () => {
+    const setup = scenario();
+    const clone = join(setup.root, "direct-clone");
+    expect(cloneConsumer(setup.consumer, head(setup.consumer), clone)).toBe(true);
+    expectNeutralGitFiles(join(clone, ".git"), setup.consumer);
+  });
+
+  it("lets a child copy its own git metadata without receiving or copying the consumer path", async () => {
+    const directory = mkdtempSync(join(tmpdir(), SCENARIO_PREFIX));
+    roots.push(directory);
+    const copiedGit = join(directory, "copied-git");
+    const setup = scenario({
+      script: "copy-git.test-fixture.ts",
+      argv: ["bun", "customer-tests/demo/copy-git.test-fixture.ts", "{artifact}"],
+      env: { GIT_COPY: copiedGit },
+    });
+    const result = await runScenario(setup);
+    expect(result.refusal).toBeNull();
+    expect(result.pass).toBe(true);
+    expectNeutralGitFiles(copiedGit, setup.consumer);
+  });
+
+  it("keeps the clone HEAD at consumer_commit and removes every remote", () => {
+    const setup = scenario();
+    const clone = join(setup.root, "head-clone");
+    const consumerCommit = head(setup.consumer);
+    expect(cloneConsumer(setup.consumer, consumerCommit, clone)).toBe(true);
+    expect(head(clone)).toBe(consumerCommit);
+    expect(fixtureGit(clone, ["remote"])).toBe("");
+  });
+
+  it("returns exit 2 for a neutralisation failure and never runs the customer child", async () => {
+    const directory = mkdtempSync(join(tmpdir(), SCENARIO_PREFIX));
+    roots.push(directory);
+    const argvLog = join(directory, "argv.log");
+    const setup = scenario({ env: { ARGV_LOG: argvLog } });
+    const shimDirectory = join(directory, "git-shim");
+    mkdirSync(shimDirectory);
+    writeFileSync(join(shimDirectory, "git"), "#!/bin/sh\nfor argument in \"$@\"; do\n  if [ \"$argument\" = \"reflog\" ]; then\n    printf '%s\\n' 'injected reflog failure' >&2\n    exit 1\n  fi\ndone\nexec /usr/bin/git \"$@\"\n", { mode: 0o755 });
+    const previousPath = process.env.PATH;
+    let inputError: unknown;
+    let exit: number | undefined;
+    let stderr: string[] = [];
+    try {
+      process.env.PATH = `${shimDirectory}:${previousPath ?? ""}`;
+      try {
+        await runScenario(setup);
+      } catch (error) {
+        inputError = error;
+      }
+      const output: { io: CliIO; stderr: string[] } = { io: { stdout: () => {}, stderr: (line) => { stderr.push(line); } }, stderr };
+      exit = await runCli(["customer-test", "run", "--consumer", setup.consumer, "--upstream", setup.upstream, "--focus", "demo", "--out", join(directory, "result.jsonl")], output.io);
+      stderr = output.stderr;
+    } finally {
+      if (previousPath === undefined) delete process.env.PATH;
+      else process.env.PATH = previousPath;
+    }
+    expect(inputError).toBeInstanceOf(CustomerTestInputError);
+    expect((inputError as Error).message).toContain("reflog");
+    expect((inputError as Error).message).toContain("injected reflog failure");
+    expect(exit).toBe(2);
+    expect(stderr.join("\n")).toContain("injected reflog failure");
+    expect(existsSync(argvLog)).toBe(false);
   });
 });
