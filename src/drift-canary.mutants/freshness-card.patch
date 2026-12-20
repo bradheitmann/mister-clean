@@ -1,0 +1,29 @@
+diff --git a/src/drift-canary.ts b/src/drift-canary.ts
+index 99e6e32..276f6a5 100644
+--- a/src/drift-canary.ts
++++ b/src/drift-canary.ts
+@@ -381,6 +381,7 @@ export function readCanaryAtlas(bytes: Uint8Array): CanaryResult<CanaryAtlas> {
+   if (!Array.isArray(parsed.records)) return failure({ line: null, path: "$.records", code: "C3_atlas_schema", detail: "expected an array of records" });
+   const problems: CanaryProblem[] = [];
+   const routes: AtlasRoute[] = [];
++  let cardWindow: number | undefined;
+   parsed.records.forEach((record: unknown, index) => {
+     if (!isRecord(record) || typeof record.kind !== "string" || !RECORD_KINDS_WITH_WINDOW.has(record.kind)) return;
+     const id = typeof record.id === "string" && record.id.length > 0 ? record.id : `records[${index}]`;
+@@ -393,6 +394,7 @@ export function readCanaryAtlas(bytes: Uint8Array): CanaryResult<CanaryAtlas> {
+     const dated = typeof verified === "string" && dayNumber(verified) !== undefined;
+     if (!windowed) flag("expected an integer freshness_days of at least 0");
+     if (!dated) flag("expected a last_verified date YYYY-MM-DD");
++    if (record.kind === "card" && windowed) cardWindow = window;
+     if (record.kind !== "route") return;
+     const model = record.provider_model_id;
+     const modelId = isRecord(model) ? model.value : undefined;
+@@ -405,7 +407,7 @@ export function readCanaryAtlas(bytes: Uint8Array): CanaryResult<CanaryAtlas> {
+         provider: record.provider,
+         provider_model_id: modelId,
+         last_verified: verified,
+-        freshness_days: window,
++        freshness_days: cardWindow ?? window,
+         status: typeof record.status === "string" ? record.status : null,
+       });
+     }

@@ -17,3 +17,5 @@
 {"at_unix_ms":1797391203401,"measured":false,"model":null,"reason":"subagent and pi seat token counts not captured by a meter","schema_version":"charter.cost/1","seat":"PM-MISTER-CLEAN","slice":"mg-eval-row-execution-status"}
 {"at_unix_ms":1797413006761,"measured":false,"model":null,"reason":"subagent and pi seat token counts not captured by a meter","schema_version":"charter.cost/1","seat":"PM-MISTER-CLEAN","slice":"mg-eval-row-server-log-tokens"}
 {"at_unix_ms":1797443136842,"measured":false,"model":null,"reason":"DEV subagent and pi QA token counts not metered per slice","schema_version":"charter.cost/1","seat":"PM-MISTER-CLEAN","slice":"mg-decision-evidence-1"}
+{"at_unix_ms":1797464300456,"measured":false,"model":null,"reason":"DEV subagent and pi QA token counts not metered per slice","schema_version":"charter.cost/1","seat":"PM-MISTER-CLEAN","slice":"mg-atlas-repin-20261216-2"}
+{"at_unix_ms":1797466179594,"measured":false,"model":null,"reason":"DEV subagent and pi QA token counts not metered per slice","schema_version":"charter.cost/1","seat":"PM-MISTER-CLEAN","slice":"mg-drift-canary"}

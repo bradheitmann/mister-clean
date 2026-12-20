@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -34,6 +34,7 @@ import {
 } from "./closeout/semantic-v2.js";
 import { TRUST_POLICY_PIN_FLAG, trustPolicyPins, validateReceiptVerdict } from "./closeout/trust-root.js";
 import type { FileRuntimeAttestationBinding } from "./runtime-binding.js";
+import { sha256Bytes } from "./canonical-digest.js";
 import { canonicalJson } from "./canonical-json.js";
 import {
   CustomerTestInputError,
@@ -46,6 +47,16 @@ import {
   type CustomerTestResult,
   type CustomerTestValidation,
 } from "./customer-test.js";
+import {
+  canaryEventLines,
+  decideCanary,
+  describeRouteKey,
+  parseCanaryPolicy,
+  readCanaryAtlas,
+  readCanaryEvidence,
+  readCanaryLedger,
+  type CanaryProblem,
+} from "./drift-canary.js";
 import { validateDecisionEvidenceFile } from "./decision-evidence.js";
 import { validateEvalRowFile } from "./eval-row.js";
 import type { ValidatedBundleBinding } from "./closeout/bundle-runtime.js";
@@ -1048,6 +1059,150 @@ async function runSecondPassCommand(
   return result.exitCode;
 }
 
+function canaryUsage(io: CliIO): void {
+  io.stderr("usage: mister-clean canary check --policy <policy.json> --baseline <decision-evidence.jsonl> --candidate <decision-evidence.jsonl> --atlas <model-atlas-export.json> --ledger <ledger.jsonl> --now <RFC 3339 UTC ending in Z> [--json]");
+  io.stderr("       mister-clean canary status --ledger <ledger.jsonl> [--json]");
+}
+
+function reportCanaryProblems(label: string, problems: readonly CanaryProblem[], io: CliIO): void {
+  for (const problem of problems) {
+    io.stderr(`ERROR: ${label} ${problem.line === null ? "" : `line ${problem.line} `}${problem.path} ${problem.code}: ${problem.detail}`);
+  }
+}
+
+function sidecarBeside(path: string): string | null {
+  const sidecarPath = join(dirname(path), `${basename(path, extname(path))}.sha256`);
+  return existsSync(sidecarPath) ? readFileSync(sidecarPath, "utf8") : null;
+}
+
+function runCanaryCheck(args: string[], io: CliIO): number {
+  const policyPath = removeOption(args, "--policy", true) as string;
+  const baselinePath = removeOption(args, "--baseline", true) as string;
+  const candidatePath = removeOption(args, "--candidate", true) as string;
+  const atlasPath = removeOption(args, "--atlas", true) as string;
+  const ledgerPath = removeOption(args, "--ledger", true) as string;
+  const now = removeOption(args, "--now", true) as string;
+  const json = removeFlag(args, "--json");
+  assertNoArgs(args);
+
+  let policyBytes: Uint8Array;
+  let baselineBytes: Uint8Array;
+  let candidateBytes: Uint8Array;
+  let atlasBytes: Uint8Array;
+  let ledgerText: string;
+  let baselineSidecar: string | null;
+  let candidateSidecar: string | null;
+  try {
+    policyBytes = readFileSync(policyPath);
+    baselineBytes = readFileSync(baselinePath);
+    candidateBytes = readFileSync(candidatePath);
+    atlasBytes = readFileSync(atlasPath);
+    baselineSidecar = sidecarBeside(baselinePath);
+    candidateSidecar = sidecarBeside(candidatePath);
+    ledgerText = existsSync(ledgerPath) ? readFileSync(ledgerPath, "utf8") : "";
+  } catch (error) {
+    io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
+
+  const policy = parseCanaryPolicy(new TextDecoder().decode(policyBytes));
+  if (!policy.ok) {
+    reportCanaryProblems("policy", policy.problems, io);
+    return 2;
+  }
+  const baseline = readCanaryEvidence(baselineBytes, baselineSidecar);
+  const candidate = readCanaryEvidence(candidateBytes, candidateSidecar);
+  const atlas = readCanaryAtlas(atlasBytes);
+  const ledger = readCanaryLedger(ledgerText);
+  if (!baseline.ok || !candidate.ok || !atlas.ok || !ledger.ok) {
+    if (!baseline.ok) reportCanaryProblems("baseline", baseline.problems, io);
+    if (!candidate.ok) reportCanaryProblems("candidate", candidate.problems, io);
+    if (!atlas.ok) reportCanaryProblems("atlas", atlas.problems, io);
+    if (!ledger.ok) reportCanaryProblems("ledger", ledger.problems, io);
+    return 2;
+  }
+  const decided = decideCanary({
+    policy: policy.value,
+    policy_sha256: sha256Bytes(policyBytes),
+    baseline: baseline.value,
+    candidate: candidate.value,
+    atlas: atlas.value,
+    ledger: ledger.value,
+    now,
+  });
+  if (!decided.ok) {
+    reportCanaryProblems("check", decided.problems, io);
+    return 2;
+  }
+  try {
+    appendFileSync(ledgerPath, canaryEventLines(decided.value));
+  } catch (error) {
+    io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
+  const events = decided.value;
+  const quarantined = events.filter((event) => event.state_after === "quarantined").length;
+  if (json) {
+    io.stdout(JSON.stringify(events, null, 2));
+  } else {
+    for (const event of events) {
+      io.stdout(`${event.outcome} ${event.state_before}->${event.state_after} streak=${event.streak} ${describeRouteKey(event.route_key)}`);
+      for (const entry of event.breaches) {
+        io.stdout(`  ${entry.code} baseline=${entry.baseline ?? "-"} candidate=${entry.candidate ?? "-"} limit=${entry.limit ?? "-"}`);
+      }
+    }
+    io.stdout(`canary: routes=${events.length} qualified=${events.length - quarantined} quarantined=${quarantined}`);
+  }
+  return quarantined === 0 ? 0 : 1;
+}
+
+function runCanaryStatus(args: string[], io: CliIO): number {
+  const ledgerPath = removeOption(args, "--ledger", true) as string;
+  const json = removeFlag(args, "--json");
+  assertNoArgs(args);
+  let text: string;
+  try {
+    text = readFileSync(ledgerPath, "utf8");
+  } catch (error) {
+    io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+    return 2;
+  }
+  const ledger = readCanaryLedger(text);
+  if (!ledger.ok) {
+    reportCanaryProblems("ledger", ledger.problems, io);
+    return 2;
+  }
+  if (ledger.value.routes.size === 0) {
+    io.stderr("ERROR: ledger has no events, so no route has a recorded state");
+    return 2;
+  }
+  const rows = [...ledger.value.routes.entries()].sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0));
+  if (json) {
+    io.stdout(JSON.stringify(rows.map(([route_key, status]) => ({ route_key, ...status })), null, 2));
+  } else {
+    for (const [key, status] of rows) {
+      io.stdout(`${status.state} streak=${status.streak} reason=${status.quarantine_reason ?? "none"} last=${status.outcome} at=${status.now} ${describeRouteKey(key)}`);
+    }
+  }
+  return rows.some(([, status]) => status.state === "quarantined") ? 1 : 0;
+}
+
+function runCanary(args: string[], io: CliIO): number {
+  const subcommand = args.shift();
+  if (subcommand !== "check" && subcommand !== "status") {
+    canaryUsage(io);
+    return 2;
+  }
+  try {
+    return subcommand === "check" ? runCanaryCheck(args, io) : runCanaryStatus(args, io);
+  } catch (error) {
+    if (!(error instanceof UsageError)) throw error;
+    io.stderr(`ERROR: ${error.message}`);
+    canaryUsage(io);
+    return 2;
+  }
+}
+
 function usage(io: CliIO): void {
   io.stderr(`usage: mister-clean <prepare|action|validate|detect|audit|inspect|census|manifest|semantic|second-pass|attest> ... (action: begin|finish; audit: ${AUDIT_KIND_NAMES.join("|")}; semantic: plan|verify; inspect: repository-object; census: capture|validate|compare; second-pass <repo> [--against <receipt_id|bundle>] [--json]; audit/prepare/second-pass accept --agent-card <card.json> and --no-subject-hash)`);
 }
@@ -1069,7 +1224,7 @@ export async function runCli(
   let lifecycleRunEventId: string | null = null;
   let terminalRecorded = false;
   try {
-    if (!new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest", "customer-test"]).has(String(command))) {
+    if (!new Set(["prepare", "action", "validate", "detect", "audit", "inspect", "census", "manifest", "semantic", "second-pass", "attest", "customer-test", "canary"]).has(String(command))) {
       usage(io);
       return 2;
     }
@@ -1165,6 +1320,7 @@ export async function runCli(
       else if (command === "manifest") exitCode = await runManifest(args, io);
       else if (command === "semantic") exitCode = await runSemantic(args, io);
       else if (command === "customer-test") exitCode = await runCustomerTest(args, io);
+      else if (command === "canary") exitCode = runCanary(args, io);
       else exitCode = 2;
     }
     if (invocationId !== undefined) {

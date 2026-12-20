@@ -1,0 +1,13 @@
+diff --git a/src/drift-canary.ts b/src/drift-canary.ts
+index 99e6e32..afa99b6 100644
+--- a/src/drift-canary.ts
++++ b/src/drift-canary.ts
+@@ -523,7 +523,7 @@ interface Standing {
+ 
+ function nextStanding(before: Standing, outcome: CanaryOutcome, requalifyAfter: number): Standing {
+   if (outcome === "stale" || outcome === "drift") return { state: "quarantined", streak: 0, reason: outcome };
+-  if (outcome === "inconclusive") return { state: before.state, streak: 0, reason: before.reason };
++  if (outcome === "inconclusive") return { state: before.state, streak: before.streak, reason: before.reason };
+   const streak = before.state === "quarantined" ? before.streak + 1 : before.streak;
+   const state: CanaryState = before.state === "qualified" || streak >= requalifyAfter ? "qualified" : "quarantined";
+   return { state, streak, reason: state === "qualified" ? null : before.reason };

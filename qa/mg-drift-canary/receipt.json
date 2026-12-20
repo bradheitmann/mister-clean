@@ -1,0 +1,80 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-drift-canary",
+  "verifies": "mg-drift-canary",
+  "candidate_commit": "6ee97cb4d20ccd57236d198e9a42436e7aac7088",
+  "frozen": {
+    "manifest_sha256": "b9d573ce4de258058616869cd09f6cac0ce172fb4e7e7f2bcdfa59d2ab77abb6",
+    "head": "6ee97cb4d20ccd57236d198e9a42436e7aac7088"
+  },
+  "dispatch": {
+    "base_commit": "f2b1a048059a581a8a5101d0fba8fa27b336dbd4",
+    "brief_sha256": null,
+    "done_sha256": "4fcb2666f08bf81617245fdd2148d7a68e09a76301aebb7dc5014ebb1549f35b",
+    "schema_version": "charter.dispatch/1",
+    "slice": "mg-drift-canary"
+  },
+  "models": {
+    "author": "anthropic/claude-sonnet-5-5",
+    "verifier": "deepseek/deepseek-v4.1-flash"
+  },
+  "verdict": "accepted",
+  "checks": [
+    {
+      "id": "C01",
+      "description": "qa/evidence-proof-1.txt (proof 1): V src/drift-canary.test.ts -t policy exit 0, 12 passed | 45 skipped (57); the example policy validates and a missing threshold, an unknown key, an exponent decimal, min_n 0, requalify_after 0 and an empty fixture_source_sha256s are each refused with a named code and path. Mutant policy-default.patch applied to the frozen head with git apply and restored: exit 1 (RED), 2 failed, naming 'refuses a missing threshold with C1_missing_key at $.thresholds.max_brier_rise'; git status --porcelain 0 after restore. Evidence file sha256 46d98f7d5766b07e9c32e3438eae1d0d70309d326ace2b1ab8e69aab0d0a1fdb.",
+      "classification": "executed"
+    },
+    {
+      "id": "C02",
+      "description": "qa/evidence-proof-2.txt (proof 2): V src/drift-canary.test.ts -t drift exit 0, 18 passed | 39 skipped (57), covering each threshold just inside and just outside its bound with both values named, a missing candidate key, a one-item input-set difference, an ignored unpinned group, below-min_n, and a harness version change that keeps the route key. Mutants, each applied with git apply and restored: drift-threshold.patch exit 1, 4 failed (the accuracy, coverage, brier and ece 'equal to its bound' tests); fixture-set.patch exit 1, 1 failed ('names a candidate whose input set differs by one item as fixture_mismatch even when every metric agrees'). Evidence file sha256 ad80d36575fe0dee088636c002bc9c1e0669c432528d480df413d3e88cce968c.",
+      "classification": "executed"
+    },
+    {
+      "id": "C03",
+      "description": "qa/evidence-proof-3.txt (proof 3): V src/drift-canary.test.ts -t freshness exit 0, 13 passed | 44 skipped (57): age == freshness_days current and one day older route_expired, the route record's window not the card's, the export's stale/freshness fields ignored, no/duplicate route and superseded status stale, malformed records refused naming the id, and the UTC date of --now at 23:59:59Z vs 00:00:00Z. Mutants, each applied and restored: freshness-card.patch exit 1 (3 failed, including 'uses the route record's window and not the card's'); freshness-equal.patch exit 1 (3 failed, including 'treats a route whose age equals freshness_days as current...'). Evidence file sha256 b82b8a38a2a9d665bd2a116c1021b65737741ca9b3803fd86e0c486bfcf31f68.",
+      "classification": "executed"
+    },
+    {
+      "id": "C04",
+      "description": "qa/evidence-proof-4.txt (proof 4): V src/drift-canary.test.ts -t ledger exit 0, 15 passed | 42 skipped (57): never_qualified start, two passes with requalify_after 2, inconclusive resets the streak, drift/stale quarantine, edited/reordered/truncated-middle ledgers refused, now regression refused, and a refused check leaves the ledger byte-identical. Mutants, each applied and restored: streak-reset.patch exit 1 (1 failed: 'resets the streak on an inconclusive check without changing the state'); chain.patch exit 1 (5 failed: edited middle, edited first, reordered, deleted middle, byte-identity). Evidence file sha256 b5d9015657d49ab74618ae37760e4ebeb372f7c7101c81af38d295c823e22cfa.",
+      "classification": "executed"
+    },
+    {
+      "id": "C05",
+      "description": "qa/evidence-proof-5.txt (proof 5): V src/cli.test.ts -t canary exit 0, 10 passed | 42 skipped (52), covering qualified/quarantined exit codes, missing --now, refused now and invalid candidate byte-identity, option/file/argument refusals with its own usage, --json, status 0/1/2 (edited, unreadable, empty), and the no/unknown-subcommand usage. Real-file reopen: canary check run twice with the example policy on llm-serve's trial file as baseline and candidate against model-atlas export 2026.11.17-7 with a fresh ledger in an OS temp dir (removed after): both exit 1, routes=12 qualified=0 quarantined=12, 24 lines all stale route_unresolved, 8 granite lines also below min_n, status exit 1. Mutant cli-command.patch applied and restored: exit 1 (RED), 10 failed. Evidence file sha256 acad6a227d36c96de2ba1f6cf125e743c2c2b084a5be1d1ce12cda1a539bfaf8.",
+      "classification": "executed"
+    },
+    {
+      "id": "C06",
+      "description": "qa/evidence-proof-6.txt (proof 6): each exit 0 - pnpm exec tsc --noEmit; bun run sync:cli:check ('Verified standalone CLI'); bun run manifest:package:check ('manifest: PASS (83 entries)'); V src/closeout/inspection.test.ts -t 'keeps the prospective public source tree free of private identifiers' (1 passed | 15 skipped); node ~/.local/share/agent-private/mister-clean/installed-7.5.1-clean/bin/mister-clean.js audit planning . --json (status pass); the 11-file regression set (skill-contract, server, cli, worker, materials, eval-row, decision-evidence, backbone-single-implementation, closeout/phase-registry, closeout/execution-safety which walks src/, drift-canary) 513 passed (513). git diff --name-only c79bc68 6ee97cb is exactly the DONE allowlist; the top-level usage text in src/cli.ts is byte-identical to base; src/decision-evidence.ts is four export keywords only; no comment lines and child_process count 0 in src/drift-canary.ts. Evidence file sha256 c1eb212bbb3361853a8b2704735f755d66a82c142b753f6a3523a2550f61eaa7.",
+      "classification": "executed"
+    },
+    {
+      "id": "C07",
+      "description": "qa/evidence-proof-7.txt (proof 7, hosted CI): gh run view -R bradheitmann/mister-clean 49932942126 headSha 442544d4e8e4ce39d526687aab06cbe19227b42a (the pushed tip that holds the freeze record; the frozen head is its parent 6ee97cb4d20ccd57236d198e9a42436e7aac7088); job 'verify' conclusion success (1586 passed | 5 skipped; the log names 'src/drift-canary.test.ts (57 tests)'). The run's top-level conclusion is failure only through the non-required job 'charter (non-required; fails as NOT CHECKED while the charter source is unreachable)', which is not the DONE's condition; proof 7 requires the verify job. Evidence file sha256 3f5a74d749e75c8f925981b729bd94f55c8c3f467cb947f59245bbed595ad26d.",
+      "classification": "executed"
+    },
+    {
+      "id": "C08",
+      "description": "qa/attack.txt (attack, written before the author's report was read): 80+ CLI cases on real files (21 validator-passing decision-evidence/1 files, policies, atlas exports cut down with jq, ledgers) in qa/attack/data with the run log in qa/attack/runlog. Each threshold at its bound passes and one scaled unit past drifts naming baseline/candidate/limit (accuracy, coverage, brier, ece, both p95s); the float-exact 0.3 drop against a 0.3 limit passes (exact integer arithmetic); one-fewer-input and same-count-swapped candidates are fixture_mismatch; unpinned groups are ignored and a two-digest policy compares both; freshness equality/one-more-day, the date boundary at 23:59:59Z and 00:00:00Z, the export's own stale/freshness flags ignored, superseded, no-match and two-match route_unresolved, and a missing freshness_days refused naming the record id; requalification q1-q6; the real trial file resolves all three omlx-mini-test routes against 2026.12.16-2 (8 pass, 4 inconclusive, 0 route_unresolved; expiry on 2026-12-24, age 8 > 7) and all 12 keys are stale route_unresolved against 2026.11.17-7; middle-line edits, reorders, deletions, wrong-prev appends and now regression are refused with the ledger byte-identical; invalid baselines, missing --now and an unknown policy key leave the ledger byte-identical; duplicate keys and no-pinned-route exit 2; status on an empty ledger exits 2; a harness change keeps the route key. One judgment item confirmed: the unanchored chain cannot detect a last-line rewrite or a correct-prev fabricated append, which is the author's disclosed limitation (review 6.8), not a new defect. Evidence file sha256 83d3c5963e59a24b43906fc05891ee3f9a66175f8e18d63e869785855ff92cbe.",
+      "classification": "executed"
+    },
+    {
+      "id": "C09",
+      "description": "qa/review.md (review): closed sets are single declarations read by the field schema; the route key has one producer (routeKeyOf) used for decisions and aggregates; aggregates are read from validator-closed lines, not recomputed (the validator's D6 recomputes them, and the attack's tampered aggregate is refused); src/decision-evidence.ts is exports only; no clock, no process, no environment, no comments and no personal paths in the changed files; proofs 1-4 are non-vacuous (the base clone has none of the files, no mutant applies there, and the proof command exits 1 'No test files found'); the author's 14 decisions are each confirmed, including the disclosed last-line-chain limit; the DESIGN-vs-DONE differences are reported with the DONE governing; every report claim was re-derived (513-test regression, mutant REDs, real-file reopen, hosted CI). No forbidden acceptance, no wrong refusal and no wrong code/message at the receipt severities; no new defect. charter check --strict exit 0 and gate mg-drift-canary --verify exit 0 (DONE hash 4fcb2666... matches the dispatch). Evidence file sha256 197646bb59e91c1fd23da5447cc148bb7e5bdc82c2f2c2d1054afd1b949d62b0.",
+      "classification": "executed"
+    }
+  ],
+  "defects": [],
+  "new_defects": [],
+  "proofs_reopened": ["1", "2", "3", "4", "5", "6", "7"],
+  "notes": {
+    "process": "QA/scratch at 6ee97cb4d20ccd57236d198e9a42436e7aac7088 (git clone --shared --no-checkout, pnpm install --frozen-lockfile --ignore-scripts, bun run build:materials, bun run build:raw, bun 1.4.0 first on PATH) and QA/base at c79bc68434d031d651991fe81c4c608828492f0c are left in place under ~/worktrees/mister-clean/qa-drift-canary/; the subject checkout was never edited. Every mutant was applied with git apply and restored with git checkout --, git status --porcelain empty after each; attack files live only under the QA evidence folder. Every reopen and mutant ran through bash --noprofile --norc -e -o pipefail -c from the checkout root with ~/.local/share/mise/installs/bun/1.4.0/bin first on PATH. No model was called, no server started, no cargo, no container and no whole suite; the attack ran MISTER_CLEAN_SOURCE_DEVELOPMENT=1 bun src/cli.ts. No .js/.mjs/.cjs/Python file was written and no one-liner ran; the attack fixtures were made by a strict TypeScript generator run with bun. Home paths are written as ~. The author's SLICE-REPORT.md and work/ were read only after qa/attack.txt was written.",
+    "dispatch_base_vs_done_base": "The dispatch record's base_commit f2b1a048059a581a8a5101d0fba8fa27b336dbd4 is the DONE commit for this slice; its parent is c79bc68434d031d651991fe81c4c608828492f0c, the DONE's stated 'Base: main c79bc68' and the base used for the diff and the QA/base clone. The two are consistent; the dispatch record does not name c79bc68 directly. Its done_sha256 4fcb2666f08bf81617245fdd2148d7a68e09a76301aebb7dc5014ebb1549f35b equals the sha256 of charter/DONE/mg-drift-canary.md and its .sha256 sidecar agrees; brief_sha256 null is copied exactly.",
+    "freeze_record": "frozen.manifest_sha256 b9d573ce4de258058616869cd09f6cac0ce172fb4e7e7f2bcdfa59d2ab77abb6, head 6ee97cb4d20ccd57236d198e9a42436e7aac7088 and tree 8c4365b066c49794ed16302d599e80c738b797aa are copied from charter/.freeze/mg-drift-canary.json; its 702 entries equal git ls-tree -r at the frozen head (740) minus the 38 charter/.freeze/** paths, the tree matches git rev-parse 6ee97cb^{tree}, and sampled object/sha256 pairs (src/drift-canary.ts, src/cli.ts, src/decision-evidence.ts) match the git blobs. The freeze-record commit 442544d adds only the freeze record and its sidecar over the frozen-head diff.",
+    "ci_note": "Run 49932942126's overall conclusion is failure only through the non-required charter job (NOT CHECKED while the charter source is unreachable, the same baseline the previous slice recorded); the required verify job is success, which is what proof 7 requires.",
+    "defect_severity_basis": "No forbidden acceptance of a wrong check outcome (the high class): every threshold boundary, fixture, freshness and requalification case behaved as the DONE states. No wrong refusal (medium) and no wrong code/message (low). The one tamper observation - an edit of the last ledger line or a hand-appended line carrying the true previous hash is accepted - is the author's disclosed limitation (report decision 8) of an unkeyed, unanchored hash chain, scoped out of the DONE's 'edited, reordered or truncated-in-the-middle' guarantee; it is recorded in qa/review.md and qa/attack.txt rather than counted as a new defect.",
+    "verdict_basis": "Every proof reopen and every named mutant held on the frozen head; the attack found no forbidden acceptance and no wrong refusal; the review's questions pass; no new defect exists at any severity, so the verdict stays accepted."
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-atlas-repin-20261216-2",
+  "verifies": "mg-atlas-repin-20261216-2",
+  "candidate_commit": "338bb0fbbea2b62cd8f373dbff6302d0af6c4e31",
+  "frozen": {
+    "manifest_sha256": "90e9d5f1c5ade861531ddf74428ad62fc0033f1c9ec345e3f749891a4e6a9ea5",
+    "head": "338bb0fbbea2b62cd8f373dbff6302d0af6c4e31"
+  },
+  "dispatch": {
+    "base_commit": "f1932daecb1870f10dacba312216f5a2495330eb",
+    "brief_sha256": null
+  },
+  "models": {
+    "author": "anthropic/claude-sonnet-5-5",
+    "verifier": "deepseek/deepseek-v4.1-flash"
+  },
+  "verdict": "accepted",
+  "checks": [
+    {
+      "id": "C01",
+      "description": "qa/evidence-proof-1.txt (proof 1, sha256 07006f81309ea102d1f6d9b467a1aa3ac84ab80ad5c5b1e7ccea8ef746b05fc2): shasum -a 256 of customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json prints 10e8b0bafd5facdf51643e9eee84f6e57e8475d22592bddbf872028e20650f40 (X); cmp of that vendored fixture against the publisher's file at model-atlas 712cce7:exports/model-atlas.export-2026.12.16-2.json exits 0; jq -r '.artifact.version, .artifact.sha256, .artifact.fetch, .fixture' of registry-join.json prints 2026.12.16-2, X, exports/model-atlas.export-2026.12.16-2.json and customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json. Mutant: one byte changed in a scratch copy gives sha 25c2fc284d2247feefab1066eaea0f815b18d21d5e7ee0484aace7d9569571d7 and cmp differs (RED).",
+      "classification": "executed"
+    },
+    {
+      "id": "C02",
+      "description": "qa/evidence-proof-2.txt (proof 2, sha256 da0d73a1cc8c53c24e3da621d493eec289bac6331dec88a0961c4542728e67b0): bun customer-tests/model-atlas/registry-join.ts customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json X exits 0 and prints 'PASS registry-join'. Mutant: n/a by contract (proofs 3 and 4 hold the negatives).",
+      "classification": "executed"
+    },
+    {
+      "id": "C03",
+      "description": "qa/evidence-proof-3.txt (proof 3, sha256 a1771c67540d4884f0b74363f11f17cfe3249489690ca877b6a8648f2c4bc9ba): for each patch named in registry-join.json's mutant list, a copy of the new fixture named export.json in an empty temporary directory applies with git apply --check (exit 0) and git apply (exit 0); with it applied and no sha argument, reasoning-levels-unstated.patch exits 1 with 'FAIL deepseek-v4-flash: reasoning_levels fact must carry exactly one of value or unknown' and duplicate-record-id.patch exits 1 with 'FAIL duplicate record id provider.deepseek'; the same command on the unpatched copy exits 0 ('PASS registry-join (UNPINNED: semantic checks only)').",
+      "classification": "executed"
+    },
+    {
+      "id": "C04",
+      "description": "qa/evidence-proof-4.txt (proof 4, sha256 ee03510c03838e8f03d0911ab0df9ffeceb908a9df19f46c58e77c080f23439e): V customer-tests/model-atlas/registry-join.test.ts exits 0 with Test Files 1 passed (1) and Tests 3 passed (3), none skipped. Mutant: manifest artifact.sha256 pointed back at the 2026.11.03-1 fixture sum ebafb2ebdf0ee911bf7e6c136a58e2b50a9c1d82eaf64813c5aa8e6830d9c89e; the command exits 1 (Tests 2 failed | 1 passed); manifest restored and git status --short empty (0 lines).",
+      "classification": "executed"
+    },
+    {
+      "id": "C05",
+      "description": "qa/evidence-proof-5.txt (proof 5, sha256 d15b753239c689beab95c70b90ae3eaf51d7790760d14a41866b17ce7694790a): each exit 0 - bun run build:materials ('Generated 41 MCP materials at src/generated-materials.ts'); pnpm exec tsc --noEmit; pnpm run audit:public ('prospective package public-safety: PASS (63 files)'); V src/closeout/inspection.test.ts -t 'keeps the prospective public source tree free of private identifiers' 1 passed | 15 skipped; V src/backbone-single-implementation.test.ts src/closeout/phase-registry.test.ts 2 files, 49 passed (49). git diff --name-only c79bc68 338bb0f lists only the new fixture, registry-join.json, the two mutant patches, customer-tests/README.md, the DONE list, its dispatch record and its .sha256 sidecar; scratch status empty.",
+      "classification": "executed"
+    },
+    {
+      "id": "C06",
+      "description": "qa/evidence-proof-6.txt (proof 6, sha256 0cbd429ccb01c3dbdb3ef9027a0db61cd26b4b064ca0ccf59fd0f6af23007756): gh run view -R bradheitmann/mister-clean 49930490802 - headSha dace1219edb36aa4e81c4a33c976e405afc86fab (the tip that holds the freeze record; its only addition over the frozen head is the freeze record itself). Job verify completed success (started 2026-12-16T23:20:45Z, completed 23:32:52Z) and its log shows the capsule reconstruction ('clean ci: PASS (8 matrix commands; RepositoryObject 9827a206...)'), with one matrix command reporting Test Files 79 passed | 1 skipped (80) and Tests 1519 passed | 5 skipped (1524). The non-required charter job is failure by design ('charter source unreachable from this runner; nothing was checked'). QA polled the run from in_progress to completed before quoting it.",
+      "classification": "executed"
+    },
+    {
+      "id": "C07",
+      "description": "qa/attack.txt (attack cases A1-A11, written before the author's report was read; sha256 29b34d650281cd2e1c8eba14de470a35716940f187d88362b9e640208efecec8): A1 the vendored file is byte-identical to the publisher's and PINS.tsv at 712cce7 marks 2026.12.16-2 current with that sha and producing commit 31f2b7fc6f29fc2df36e83ac7231be9d39265f8c (object present), the only current row; A2 each mutant is exactly its named change (provider.nvidia -> provider.deepseek giving two provider.deepseek records; value -> valu so neither value nor unknown is stated), the patched file parses as JSON, and without the sha argument each fails for its name alone, while with X it also reports the pin mismatch (expected, the bytes changed); A3 QA's own change to an unconsumed field (provider.nvidia freshness_days 7 -> 999) and to level-list content still PASS; A4 additive top-level key, new record kind qa_additive_kind and new record keys PASS; A5 the older fixtures are byte-identical to base (blob ids), only the manifest, README, DONE and the fixture itself mention the new pin, no field-eval card does, and every old-pin file is unchanged; A6 the README command with <sha256> replaced by X runs from the repository root and PASSes; A7 the manifest is a valid customer-test/1 shape with the key set identical to base, writes none, argv-only, env {}; A8 a wrong sha argument fails naming the pin, absolute and ./ paths stay pinned, the same bytes under another name are unpinned by design; A10 no code file changed, no whitespace errors, no personal paths; A11 the dispatch .sha256 sidecar equals the DONE sha (the repo-wide convention), done_sha256 matches the DONE, the freeze tree equals 338bb0f^{tree}, and its 691 entries are the 729 blobs minus the 38 charter/.freeze/** paths, sampled entries matching git ids and file sha256. No forbidden acceptance and no wrong refusal.",
+      "classification": "executed"
+    },
+    {
+      "id": "C08",
+      "description": "qa/review.md (review, sha256 12c18a402957273ffd3fe7036abac71aa668c78fadde9208953885839c40f8a5): the diff c79bc68..338bb0f is exactly the allowed list (8 files; the .dispatch .sha256 sidecar is the dispatch record's companion under the repo's convention); the machine pin is written once in registry-join.json, the sha literal only there and in the DONE (deliberate, so no reopen reads the publisher's pin table), and no test hardcodes it; no personal paths and no comments added (no .ts/.js file changed); the freeze manifest's 691 entries equal the tree minus charter/.freeze/** as with the other freeze records; the author's two 'decisions to confirm' both hold (the README pin history matches PINS.tsv: 2026.11.03-1 superseded, 2026.12.16-2 current, 2026.12.16-1 superseded; the regenerated hunks apply with no fuzz while the old patches no longer apply to the new fixture); no new defect at any severity.",
+      "classification": "executed"
+    }
+  ],
+  "defects": [],
+  "new_defects": [],
+  "proofs_reopened": ["1", "2", "3", "4", "5", "6"],
+  "notes": {
+    "process": "QA/scratch (git clone --shared --no-checkout of ~/worktrees/mister-clean/mg-atlas-repin, checked out at 338bb0fbbea2b62cd8f373dbff6302d0af6c4e31, provisioned with pnpm install --frozen-lockfile --ignore-scripts) is left in place; the subject checkout was never edited; the QA evidence folder holds the evidence, this receipt and no clone or node_modules. Every reopen, mutant and attack ran via bash --noprofile --norc -e -o pipefail -c from the checkout root with ~/.local/share/mise/installs/bun/1.4.0/bin first on PATH, and nice -n 10 timeout 900 where the step was long. Mutations were applied only to mktemp -d copies except proof 4's manifest mutation, which was restored; scratch status was empty after every step and at the end (0 lines). No model was called, no server started, no cargo command, no container and no whole test suite; only the files the proofs name. No .js/.mjs/.cjs/.py file was written; home paths are written as ~/; no personal data. The author's SLICE-REPORT.md was read only after attack.txt was written.",
+    "dispatch_base_vs_done_base": "The dispatch record's base_commit f1932daecb1870f10dacba312216f5a2495330eb and brief_sha256 null are copied exactly. f1932dae is the DONE-list commit and an ancestor of the frozen head; its parent is c79bc68, the DONE's stated 'Base: main c79bc68' and the diff base. Its done_sha256 92b11b7ab20b783553262e260997d5e925ad61fe1f22b8f149fba1057e4916a6 equals the sha256 of charter/DONE/mg-atlas-repin-20261216-2.md, and the .dispatch .sha256 sidecar agrees.",
+    "freeze_record": "frozen.manifest_sha256 90e9d5f1c5ade861531ddf74428ad62fc0033f1c9ec345e3f749891a4e6a9ea5, head 338bb0fbbea2b62cd8f373dbff6302d0af6c4e31 and tree 6be575754b3075ea55305412a17d819718439c53 are copied from charter/.freeze/mg-atlas-repin-20261216-2.json; its 691 entries equal the tree's 729 blobs minus the 38 charter/.freeze/** paths (the same exclusion other freeze records show, e.g. 686 = 722 - 36), and the changed files' entries match both the git blob ids and the files' sha256, including the new fixture (object 083ff2927bb042ce83b762bb485c729224e61abe, sha256 X).",
+    "ci_note": "The hosted run's overall conclusion is failure only through the non-required charter job (NOT CHECKED while the charter source is unreachable); the required verify job is success, which is what proof 6 requires. The run ran on dace1219, the tip that holds the freeze record; dace121 adds only charter/.freeze/mg-atlas-repin-20261216-2.json over the frozen head.",
+    "defect_severity_basis": "No wrong pin (the vendored bytes, the manifest pin and the publisher's PINS.tsv row agree), no mutant failing for the wrong reason (each fails for its named condition without the sha argument), and no change outside the allowed list; no forbidden acceptance and no wrong refusal in the probes. No critical or high new defect exists.",
+    "verdict_basis": "Every proof 1-6 reopened as written and every named mutant went RED for its own reason; the attack (A1-A11) held against the pin, the mutants' reasons, unchecked and additive export changes, reference discipline, the README command, the manifest shape, the sha/path arguments and the diff discipline; the review found nothing at any receipt severity. Interim, not protected. No new defect."
+  }
+}
