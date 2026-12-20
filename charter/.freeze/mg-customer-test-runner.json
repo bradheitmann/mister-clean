@@ -1,5 +1,5 @@
 {
-  "commit": "268988691ec4fcbb84383a986b8da1663db9b512",
+  "commit": "a6ea7566d3c55a6e8218a2433bfa117767ec0cf2",
   "entries": [
     {
       "mode": "100644",
@@ -94,9 +94,9 @@
     },
     {
       "mode": "100644",
-      "object": "decf94f6f903fd9a812174a93d36f7bb6c3a4a55",
+      "object": "51e1db8b2986670e59ac984d8cd2cf021dcb8aab",
       "path": "MANIFEST.sha256",
-      "sha256": "d10fcad069ddf2aed05e8312ffdcb0b5fe885ce907ee52f66b3a00c0e09f7543",
+      "sha256": "dc193cfdedaa23288ab67870cad012b9aa0f2a689db6e7ed5920e3b4e8567230",
       "type": "blob"
     },
     {
@@ -332,9 +332,9 @@
     },
     {
       "mode": "100644",
-      "object": "b1d45ed7395cbd0e871089527d59bdbd2ac32300",
+      "object": "cf8d8993450dac86141c0cf9a5b22ef855da064d",
       "path": "bin/mister-clean.js",
-      "sha256": "fd333f80f0f6c69338713fd6fb88002b1d421498ba698152629f26e7b8887527",
+      "sha256": "15d36ea7c2b55a045f988c731c3cb26d477901c1d1f2ded7ba3121e6eeecf969",
       "type": "blob"
     },
     {
@@ -349,6 +349,20 @@
       "object": "6523f41d434c5bcb4b5954548feb4735f97f7049",
       "path": "charter/.dispatch/eval-lab-m1-inventory.sha256",
       "sha256": "8e5268bd789978e7e1f48daebf95bcfaf2893d7742a16156255e633ac05166a9",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "5b3e4c1f61fe5e4ee4e416fd262dfc78a69cd89f",
+      "path": "charter/.dispatch/mg-atlas-repin-20261216-2.json",
+      "sha256": "14da064205f69687cc3ae7ebe6e82351d18a84cf03abf0c947fdfcb149243247",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "08438f9ddd81b12559d4e54a887f4f86fe14fa63",
+      "path": "charter/.dispatch/mg-atlas-repin-20261216-2.sha256",
+      "sha256": "40ea78c2f0acd60e9cc0e7d90ebb0c4ba70a0f33bbe42f3542f801a793d40945",
       "type": "blob"
     },
     {
@@ -423,16 +437,16 @@
     },
     {
       "mode": "100644",
-      "object": "6246085434e99ebea6144e09ff3541e0cdb8cbe0",
+      "object": "fe9f29ed335c6827498efd70995bdee592ce465c",
       "path": "charter/.dispatch/mg-customer-test-runner.json",
-      "sha256": "3033d84210b30fb504d0725ae536a3f125a8b16b79622317c549ca1b96a8d249",
+      "sha256": "237c438b02932513cb1b7f08aeec5728a4eaf33cf1dfc42d936963cf17a16ebb",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "5fc252890b337966d22bd4ba7bc93cc8407be375",
+      "object": "ab76350a175ab396331b9c746249c0ba39371da8",
       "path": "charter/.dispatch/mg-customer-test-runner.sha256",
-      "sha256": "4d0c2afd88ff5f9d711832b459fa7af17afeea8c00a2ef3c104697c874df0835",
+      "sha256": "a3a3cd95e96fe9d12abed1e8f62bf218c1dc8d5a143a3c31ea3d56ab59ddba17",
       "type": "blob"
     },
     {
@@ -447,6 +461,20 @@
       "object": "d32d5ed00aba59df8d563662d88f4e69dbca9bce",
       "path": "charter/.dispatch/mg-decision-evidence-1.sha256",
       "sha256": "b7b764b5b06f37288482e1c479ab6c24a19ec8900f40816ae24d6374c8be096f",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "548b6e7397c5ef20eba315b0b579343d4305e4be",
+      "path": "charter/.dispatch/mg-drift-canary.json",
+      "sha256": "323e0403e027901ea2565318fe4a32effccd4829d950d41b8def04a862609403",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "21c552a605e23bcd21e3207fb9a75f5a47cd13bb",
+      "path": "charter/.dispatch/mg-drift-canary.sha256",
+      "sha256": "4a6553ca89f2659123a34a0dad15b3ea71bcf2a4573a8cb335cdaaa53b8fcf55",
       "type": "blob"
     },
     {
@@ -619,9 +647,9 @@
     },
     {
       "mode": "100644",
-      "object": "a8794017d4b3fef861676d27ffb262433f1a20df",
+      "object": "767163e372b794f32273f3b30a475756df1b2d13",
       "path": "charter/COST.jsonl",
-      "sha256": "78fcdfd4956a808434b043227afadc744bfcd960041c59537988ac29c5541e7c",
+      "sha256": "6ca686a1921e9dac431bfb666501798565b1daf00854fc947b358d0d2ac9d710",
       "type": "blob"
     },
     {
@@ -717,6 +745,13 @@
     },
     {
       "mode": "100644",
+      "object": "5308e38168d72d41f6642cd292c1a03cc1ae2dab",
+      "path": "charter/DONE/mg-atlas-repin-20261216-2.md",
+      "sha256": "92b11b7ab20b783553262e260997d5e925ad61fe1f22b8f149fba1057e4916a6",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
       "object": "368ad7c2351b30a39bc7a27f73678eda12f035aa",
       "path": "charter/DONE/mg-charter-pin-69c421a.md",
       "sha256": "ca9b29cf3fb474b0923104506b1a1bdafd0404ac714d22161accc9ed55ffe5b4",
@@ -752,9 +787,9 @@
     },
     {
       "mode": "100644",
-      "object": "2b0890f608f7c53c6e52051beb66a6cbed78b2b0",
+      "object": "414d68247953eaae86678a912b00201dfb164912",
       "path": "charter/DONE/mg-customer-test-runner.md",
-      "sha256": "5a1a606c142e956de0029c6c39b523d60751293f73880d62e00f772ff8fe39db",
+      "sha256": "d1383c4187b269b809245a294b6083b52289182eebfc6be50d203a1a5a756e37",
       "type": "blob"
     },
     {
@@ -762,6 +797,13 @@
       "object": "5448a2fed998f1bf975d1e705a78342ad3be9fda",
       "path": "charter/DONE/mg-decision-evidence-1.md",
       "sha256": "cb60458c48d652b513e12b849654e4ffd6c6a79914544158deff29f78fd88d6c",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "ca89fabf5c696a9fb523d7971b6c13c50250442d",
+      "path": "charter/DONE/mg-drift-canary.md",
+      "sha256": "4fcb2666f08bf81617245fdd2148d7a68e09a76301aebb7dc5014ebb1549f35b",
       "type": "blob"
     },
     {
@@ -1004,9 +1046,9 @@
     },
     {
       "mode": "100644",
-      "object": "47a773116f3c47bc35ba43f3438e455e5c077338",
+      "object": "13c5351ac98d41b8d7238c2b93552894bbf39517",
       "path": "charter/STATE.md",
-      "sha256": "4c033716397fa5222203691030cc662d7dba7df82dcd995e2eb5223c7d01fd84",
+      "sha256": "5277917efc9d4f5d582af0646297aa254c96c9393f6bb289c895f85f23b9a6ea",
       "type": "blob"
     },
     {
@@ -1133,6 +1175,13 @@
       "object": "a31360f40fc20cf75415f41fcd33928a9d432e51",
       "path": "charter/owner-decisions/2026-12-16-eval-row-third-qa.md",
       "sha256": "3f667504fa2205cd9c5ee8c7c9795db1054d15ba513a49467c15c388217a4ecf",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "85eac1c30ff7e59e9cb3b50cc21ed516ccc77ee9",
+      "path": "charter/owner-decisions/2026-12-20-customer-test-runner-repair-2.md",
+      "sha256": "9e74389fe4b4a169ef14516d14b188d20ac8af3c61ce08b25aa73d996f6695d7",
       "type": "blob"
     },
     {
@@ -1298,9 +1347,9 @@
     },
     {
       "mode": "100644",
-      "object": "5bcd5671a8b812446b63a987911662b41e1b6fa3",
+      "object": "b853acde0b947ec9fcfdbc9004a7da6a1b31e764",
       "path": "customer-tests/README.md",
-      "sha256": "37bd79bde5509c5bdcfc25621c0f02d728e5e26bfa74f86ae730ce7013291da2",
+      "sha256": "9dd137eab39c0da1c1680c84bd10ca5149cc0f403594d23edfbd914dff8e60a0",
       "type": "blob"
     },
     {
@@ -1326,23 +1375,30 @@
     },
     {
       "mode": "100644",
-      "object": "c63a3ad163cec1302159fa9c9615fe22122232c4",
+      "object": "083ff2927bb042ce83b762bb485c729224e61abe",
+      "path": "customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json",
+      "sha256": "10e8b0bafd5facdf51643e9eee84f6e57e8475d22592bddbf872028e20650f40",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "cb2f7c386f8132b5e824e327a858018f87eeb87d",
       "path": "customer-tests/model-atlas/mutants/duplicate-record-id.patch",
-      "sha256": "722de92abef593a338ac5b4537115aaaf5958dd058c83946e2227750c303f8ed",
+      "sha256": "71ec4ba5598f41fd315e35e1edb6c55e2571d9dc52ef1f45dd94dc97d9ed1fed",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "09f40c18ca60615914fa571966d76b7a11a49227",
+      "object": "d521875e901c4bd1db5c6a857f8b501c6227e96c",
       "path": "customer-tests/model-atlas/mutants/reasoning-levels-unstated.patch",
-      "sha256": "4da8a53515f65cc322d7846a31a10d046a19e115542640ca803b2f6e3f534def",
+      "sha256": "c1c06b384420272e96365b0c90c3eec2da887285b4afb0989293b5e64a17b590",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "6b213cf5bbba0234159aa1c9c9c68944a1187af7",
+      "object": "b7b72d84a0b405fe6ef59190f9b8bf350eeab9d4",
       "path": "customer-tests/model-atlas/registry-join.json",
-      "sha256": "3486bdb4a2f3ff65e50123d335e67070f9027f9d4c4d8d5ffc2671b050588f36",
+      "sha256": "65b5f599370c8cafaa001433ece7b657a914b5d1b0696e076350934dd2a46a3d",
       "type": "blob"
     },
     {
@@ -2082,6 +2138,13 @@
     },
     {
       "mode": "100644",
+      "object": "7a434a9d94b1e2e2475146aa9c8c35393f2415c8",
+      "path": "qa/mg-atlas-repin-20261216-2/receipt.json",
+      "sha256": "2a8c27ec08536e79e3b8f2ab81d1bba8a4159e694ed1ea96f8bf9846be74105f",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
       "object": "c197d3de61da219cdb7b7fd117397930d7ea65bb",
       "path": "qa/mg-charter-pin-69c421a/receipt.json",
       "sha256": "9ca987d1aa3e455bbe2b49fb4c516d5501e680ad8756bbb897ed88170a7659f6",
@@ -2120,6 +2183,13 @@
       "object": "81b34dfe6b97c053aa2bcb2f08366385ab1c410b",
       "path": "qa/mg-decision-evidence-1/receipt.json",
       "sha256": "4e9e078b51070794040caab0a3fc93e43cd51bcd6b342182e332caf8a5556718",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "3a532aa0f0be4b960b7c0f361e64c4e65bf6c32b",
+      "path": "qa/mg-drift-canary/receipt.json",
+      "sha256": "5419c6c00f8ed2ca0f1f21398cf7c160a512afc8ca77246e32180dc8313ffb80",
       "type": "blob"
     },
     {
@@ -2810,16 +2880,16 @@
     },
     {
       "mode": "100644",
-      "object": "4db3082aa1e8a7e01777e8b7c83367b5e3fc52d2",
+      "object": "202f75eb54cbf252eb4ed9a73b212ce6808394a2",
       "path": "src/cli.test.ts",
-      "sha256": "b3c69c150c3eba4f2a37b233965a73629544bc098d460b3bbf656747967d66b6",
+      "sha256": "aef562e0961d7539c6bb428c22401f5d86009bb39b8fad9fc9030eca039fec43",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "51f42f8318da7d51a96f6efc4ab988fc73246c07",
+      "object": "e285638bb72f1bb538801a89eca4742d6a8b1bcd",
       "path": "src/cli.ts",
-      "sha256": "15d37582bc3599d5101ea3f020e3b2889bad2b9e81a3e630284a4dd02bbf294c",
+      "sha256": "1e04aa6c36d0fefc359c5a685deacad770cb5ee3042521ff90d8bf3446ebed91",
       "type": "blob"
     },
     {
@@ -4133,9 +4203,16 @@
     },
     {
       "mode": "100644",
-      "object": "f55302e2156a389ca175d199aef12163515ebbe1",
+      "object": "02cabe4bdbb4743edc74fd1c87a0ee70c71e0b18",
+      "path": "src/customer-test.fixtures/report-location.ts",
+      "sha256": "f5a2099ac53dad79ca015dae56a4c785608d57eb009f1e418c8742a7bef68c78",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "7a93e366aeaf8dcc427a0913d848b95019bf602e",
       "path": "src/customer-test.fixtures/scenario.ts",
-      "sha256": "37040e4a01e7bbc4e740ed3e2723ae89dfbcf2f70af6e964c55b6b22ad08d213",
+      "sha256": "429a4aced07d17565849c69257f609fe9569ad3b09784f8d19788af2bba28518",
       "type": "blob"
     },
     {
@@ -4161,16 +4238,44 @@
     },
     {
       "mode": "100644",
-      "object": "b6ea5e8ec189a266bf498596f1e3c5aaeddf2a18",
-      "path": "src/customer-test.fixtures/write-outside.ts",
-      "sha256": "eff0cac6698261f9c9fdbac4270d62808efa476c5233a9b21a3e0ab20ea9edd8",
+      "object": "6950d8950e3c82467795cd5a28185cbd28492fcf",
+      "path": "src/customer-test.fixtures/write-absolute.ts",
+      "sha256": "27958d6ea968933c2942be503c587342ef4b6e202a36b8490251dba16245dd93",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "a66f879921bb64867073282298ad68c27d9f425e",
+      "object": "41c533df0a897bb89173209c2c77697a797e6e08",
+      "path": "src/customer-test.fixtures/write-relative.ts",
+      "sha256": "8916a3b0f32aef708db8636b9471a3d88d0c8554964f8adbb45b5d8fb6271ba2",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "20df257e0c4f80ddc3082127595921e468b5809c",
       "path": "src/customer-test.mutants/cli-command.patch",
-      "sha256": "093c03756b24c2feaa4b4560f79e656a3388cae77d09e529f9e8a28454179bba",
+      "sha256": "c45f218053fb7d5ab494d2c5fae6750688b721fb75526d0ef84a15684003a242",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "4c558e193778729ad912daaf45e6128be3874e02",
+      "path": "src/customer-test.mutants/clone-cwd.patch",
+      "sha256": "20395d8aafb1938135190e0f9ead219a8cf7d07d2171a9b468dcac792f17c327",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "40fd6e611499849c3bb797f95eca1a96aa7999a0",
+      "path": "src/customer-test.mutants/clone-remote.patch",
+      "sha256": "c5f14e68b3da9be619468620ab7d12a6ab2e755abe208b9343a32bc676ddcafc",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "36b718dd09846a2b23c861da6a4178bcb3d87e1d",
+      "path": "src/customer-test.mutants/digest-git.patch",
+      "sha256": "999ec7fba5bb3a65b25ba898e9a155bf70c72ec7189ff01e7c2c1aa15d266dfb",
       "type": "blob"
     },
     {
@@ -4238,6 +4343,13 @@
     },
     {
       "mode": "100644",
+      "object": "87835a0f1bf309e6134bcce8c349dcd0851f7681",
+      "path": "src/customer-test.mutants/porcelain-check.patch",
+      "sha256": "af1a1378d0c040d6e9678ec8a59934686eabcabdd21c6922fee57590ae9e1cd0",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
       "object": "2a8439acef71760d51e12656688a4135943c38bd",
       "path": "src/customer-test.mutants/run-current.patch",
       "sha256": "a651d04819dd4bdc87237411ff9bbee7b02b4fbd1056cdc744a6e24f8889dea1",
@@ -4252,16 +4364,16 @@
     },
     {
       "mode": "100644",
-      "object": "cdd9d7eaf71ea8e53286166fc16e6bf9805f5d36",
+      "object": "254c4c870cb1be2c43af9ce2f668aec322450f76",
       "path": "src/customer-test.test.ts",
-      "sha256": "397e69277929c453bbca4d35eed59e1b2ef0b5fb3e12c70ed76b5bd372cdfa42",
+      "sha256": "116bbc8a4bcbb290a961d0c0cb1380ca9cd06811e47a76905bae0b1d0b722f5c",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "682023399be6346f9dacef479512684ca54ba546",
+      "object": "c2f1273d451d9b4176a4e5c153ae9ada1a673e05",
       "path": "src/customer-test.ts",
-      "sha256": "a7efdf558bec8247108f9bf80ea6d9fe8e47320083400663ea99cdf1c0b9152b",
+      "sha256": "504606a1bc76d08cae5f05e1f268eb41ac7c60cd6a1c114a9e7e2b42e0b6ab04",
       "type": "blob"
     },
     {
@@ -4371,9 +4483,93 @@
     },
     {
       "mode": "100644",
-      "object": "de2dc8cf6d2db11bc16de7cb581289df5b8e453f",
+      "object": "da30b514f47a27b6fcbc89a76d8dd0e3804bd744",
       "path": "src/decision-evidence.ts",
-      "sha256": "fb11c73578e4ee2fb949391e85c25460ea19c4e6737f2985a02813e7d7ba8d65",
+      "sha256": "903a20a183dffa21a455f076e24b3a407caedc2dfa3f9c5306eafc2a7ebfb4ec",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "c240397a8f6450a544b059745c004da8d0f74f5d",
+      "path": "src/drift-canary.fixtures/evidence-builder.test-fixture.ts",
+      "sha256": "149782b2e35c5858fdda34af7ee07f654fe4e1a6a3bb88d8cb348e9668e1446e",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "b8b8d5338aeeba6767d8ef30c2fd15a1d4477a37",
+      "path": "src/drift-canary.fixtures/example-policy.json",
+      "sha256": "99b98e151a782b336b8cb8b0801721969a6932aa15fbab69631285b58f31fb0f",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "02c3350e37ee5e707145debc9e0330d14d5f0967",
+      "path": "src/drift-canary.mutants/chain.patch",
+      "sha256": "53e49124fd1905b56f1843ff823054973695bef7b4b710b56ffa7488234cff67",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "253bfb2317bc5cefffef6f56c950041cf33a53d3",
+      "path": "src/drift-canary.mutants/cli-command.patch",
+      "sha256": "008193c4accfb8ad74f7d390cb665cf32fa6db5d3a4b6784da2aa4b1b49019d7",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "a8ef13ab7c76c3927bf3ef2e49edbad3eed50e39",
+      "path": "src/drift-canary.mutants/drift-threshold.patch",
+      "sha256": "f4f6e8c2f66848830bec743c143bc3bb3710bba950416ff7a43e710125ef1a19",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "7e2d7561f16a592369eccc15ab5a34072b822bbf",
+      "path": "src/drift-canary.mutants/fixture-set.patch",
+      "sha256": "f1611c18bb3ded97e9c3ad47a19b4ea99453e1657aea1c42237192e5ec866543",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "676313f5afd84e71e27820d91978a4a63041fdff",
+      "path": "src/drift-canary.mutants/freshness-card.patch",
+      "sha256": "6f4939bd768644556875d106682e5e227a2576504db802e4139853ce9d63b8ef",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "43b910d5a1f9f891219400795dd96ea8b7da8f48",
+      "path": "src/drift-canary.mutants/freshness-equal.patch",
+      "sha256": "8201680ef3ca48ddf19e1aba0bb8f78450a756a91de829e782b86b6bb9c16f2a",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "71830bfcd18e3096abd965af8a76b0749fbb4a70",
+      "path": "src/drift-canary.mutants/policy-default.patch",
+      "sha256": "18b04e6f44448280105a92c7da9683c3311605d3e1f3b0629bf6aa1214c0f6b6",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "b502ed45690bf7a48a209d64168b51ac13e373c4",
+      "path": "src/drift-canary.mutants/streak-reset.patch",
+      "sha256": "c8f3845ceb9fc5d75a8b705bfe1585b599e79b4361e023234e4aa61afde2df75",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "1fe506944b1cb2fb8e5eaad1efd76eb2a987f9ad",
+      "path": "src/drift-canary.test.ts",
+      "sha256": "cef3cb9bf380821c8a533f11aa0681629c2ba193e523670c2002710dd510991f",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "689c6532d6e67bb1a820b87a66bc18a9a28307f3",
+      "path": "src/drift-canary.ts",
+      "sha256": "53212014f963fdf62ce712ae5a840bc76d42ef3ca33f92bf271465560f46101e",
       "type": "blob"
     },
     {
@@ -5021,12 +5217,12 @@
       "type": "blob"
     }
   ],
-  "entry_count": 717,
-  "head": "268988691ec4fcbb84383a986b8da1663db9b512",
+  "entry_count": 745,
+  "head": "a6ea7566d3c55a6e8218a2433bfa117767ec0cf2",
   "kind": "git-commit-tree",
-  "manifest_sha256": "520cc60696157bf846cc4424a642d957cba3d25724efa59d302ff12fe8f6ee77",
+  "manifest_sha256": "af41ac7ef2a36874696d48c7f94aed77478e2ab64d1bac28f7806fb2c8f818b0",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-customer-test-runner",
-  "tree": "5701e69bd8eec56bc3aba17211dedf8a388ca106"
+  "tree": "29965104f931e735d5c65b81c77fc6a1feaf2485"
 }
