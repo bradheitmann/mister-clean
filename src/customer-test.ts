@@ -1,6 +1,21 @@
 import { Buffer } from "node:buffer";
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import {
+  closeSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  readSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
@@ -30,6 +45,9 @@ export const CUSTOMER_TEST_MIN_TIMEOUT_S = 1;
 export const CUSTOMER_TEST_MAX_TIMEOUT_S = 600;
 export const CUSTOMER_TEST_KILL_GRACE_MS = 1000;
 const GIT_DEADLINE_MS = 30_000;
+const CLONE_BRANCH = "main";
+const CLONE_ORIGIN_REMOTE = "origin";
+const DIGEST_CHUNK_BYTES = 1024 * 1024;
 const DRAIN_MS = 1000;
 const GIT_OUTPUT_LIMIT_BYTES = 256 * 1024 * 1024;
 const STDERR_TAIL_BYTES = 4096;
@@ -291,13 +309,17 @@ export function parseCustomerTestManifest(value: unknown): CustomerTestManifest 
 
 export class CustomerTestInputError extends Error {}
 
+function realpathWithin(root: string, path: string): boolean {
+  const within = relative(realpathSync(root), realpathSync(path));
+  return within !== ".." && !within.startsWith(`..${sep}`) && !isAbsolute(within);
+}
+
 export function presenceIn(root: string): CustomerTestContext["present"] {
   return (path, type) => {
     try {
       const entry = statSync(join(root, path));
       if (!(type === "file" ? entry.isFile() : entry.isDirectory())) return "absent";
-      const within = relative(realpathSync(root), realpathSync(join(root, path)));
-      return within === ".." || within.startsWith(`..${sep}`) || isAbsolute(within) ? "outside" : "present";
+      return realpathWithin(root, join(root, path)) ? "present" : "outside";
     } catch {
       return "absent";
     }
@@ -467,7 +489,6 @@ export interface BaseEnvironment {
 
 export interface PlanInput {
   readonly manifest: CustomerTestManifest;
-  readonly consumerRoot: string;
   readonly pinnedBytes: Uint8Array;
   readonly currentBytes: Uint8Array | null;
   readonly currentName: string;
@@ -539,7 +560,7 @@ export function planCustomerTestRuns(input: PlanInput): RunPlan {
       directory,
       artifactPath,
       bytes,
-      cwd: join(input.consumerRoot, manifest.run.cwd),
+      cwd: manifest.run.cwd,
       argv: expandArgv(manifest.run.argv, artifactPath, runPin),
       env: scrubbedEnvironment(input.environment, manifest.run.env, artifactPath, runPin, join(directory, "tmp")),
       timeoutMs: manifest.run.timeout_s * 1000,
@@ -770,6 +791,89 @@ function consumerStatus(consumer: string): string {
   return gitText(consumer, ["-c", "status.showUntrackedFiles=all", "status", "--porcelain"]);
 }
 
+type TreeEntryType = "file" | "directory" | "symlink" | "other" | "unreadable";
+
+interface TreeEntry {
+  readonly path: string;
+  readonly type: TreeEntryType;
+  readonly mode: number;
+  readonly content: string;
+}
+
+function errorCode(error: unknown): string {
+  return error instanceof Error && "code" in error ? String(error.code) : "error";
+}
+
+function fileSha256(path: string): string {
+  const hash = createHash("sha256");
+  const buffer = Buffer.allocUnsafe(DIGEST_CHUNK_BYTES);
+  const descriptor = openSync(path, "r");
+  try {
+    for (let read = readSync(descriptor, buffer, 0, buffer.length, null); read > 0; read = readSync(descriptor, buffer, 0, buffer.length, null)) {
+      hash.update(buffer.subarray(0, read));
+    }
+  } finally {
+    closeSync(descriptor);
+  }
+  return hash.digest("hex");
+}
+
+function treeEntry(absolute: string, path: string): TreeEntry {
+  try {
+    const stats = lstatSync(absolute);
+    const mode = stats.mode & 0o7777;
+    if (stats.isSymbolicLink()) return { path, type: "symlink", mode, content: readlinkSync(absolute) };
+    if (stats.isDirectory()) return { path, type: "directory", mode, content: "" };
+    if (stats.isFile()) return { path, type: "file", mode, content: fileSha256(absolute) };
+    return { path, type: "other", mode, content: "" };
+  } catch (error) {
+    return { path, type: "unreadable", mode: 0, content: errorCode(error) };
+  }
+}
+
+function collectTree(root: string): TreeEntry[] {
+  const entries: TreeEntry[] = [];
+  const pending: string[] = [""];
+  for (let path = pending.pop(); path !== undefined; path = pending.pop()) {
+    const absolute = path === "" ? root : join(root, path);
+    const entry = treeEntry(absolute, path === "" ? "." : path);
+    if (entry.type !== "directory") {
+      entries.push(entry);
+      continue;
+    }
+    try {
+      for (const name of readdirSync(absolute)) pending.push(path === "" ? name : join(path, name));
+      entries.push(entry);
+    } catch (error) {
+      entries.push({ path: entry.path, type: "unreadable", mode: 0, content: errorCode(error) });
+    }
+  }
+  return entries;
+}
+
+export function treeDigest(root: string): string {
+  const entries = collectTree(root).sort((left, right) => (left.path < right.path ? -1 : left.path > right.path ? 1 : 0));
+  return sha256Bytes(canonicalJson(entries.map((entry) => [entry.path, entry.type, entry.mode, entry.content])));
+}
+
+function cloneConsumer(consumer: string, consumerCommit: string, clone: string): boolean {
+  gitText(dirname(clone), ["clone", "--quiet", "--no-hardlinks", "--branch", CLONE_BRANCH, "--", consumer, clone]);
+  gitText(clone, ["remote", "remove", CLONE_ORIGIN_REMOTE]);
+  return gitText(clone, ["rev-parse", "--verify", "HEAD^{commit}"]).trim() === consumerCommit;
+}
+
+function cloneWorkingDirectory(clone: string, cwd: string): string {
+  const target = join(clone, cwd);
+  let inside = false;
+  try {
+    inside = statSync(target).isDirectory() && realpathWithin(clone, target);
+  } catch {
+    inside = false;
+  }
+  if (!inside) throw new CustomerTestInputError(`run.cwd ${shown(cwd)} is not a directory inside the clone of the consumer's main`);
+  return target;
+}
+
 function gitShow(upstream: string, commit: string, path: string): Uint8Array | null {
   const outcome = runGit(upstream, ["show", `${commit}:${path}`]);
   return outcome.exit === 0 ? outcome.stdout : null;
@@ -823,7 +927,6 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
   try {
     const plan = planCustomerTestRuns({
       manifest,
-      consumerRoot: world.consumer,
       pinnedBytes,
       currentBytes,
       currentName: currentPath,
@@ -838,21 +941,34 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
 
     let halted = false;
     const step = async (run: PlannedRun, label: string): Promise<ProcessOutcome> => {
-      const before = consumerStatus(world.consumer);
+      const before = treeDigest(world.consumer);
       mkdirSync(dirname(run.artifactPath), { recursive: true });
       mkdirSync(run.env.TMPDIR ?? join(run.directory, "tmp"), { recursive: true });
       writeFileSync(run.artifactPath, run.bytes);
-      const outcome = await runProcess({
-        file: run.argv[0] ?? "",
-        args: run.argv.slice(1),
-        cwd: run.cwd,
-        env: run.env,
-        deadlineMs: run.timeoutMs,
-        killGraceMs: world.killGraceMs,
-      });
-      const after = consumerStatus(world.consumer);
+      const clone = join(run.directory, "clone");
+      let outcome: ProcessOutcome = { exit: null, timedOut: false, stderrTail: "", spawnError: null };
+      let cloned = false;
+      try {
+        cloned = cloneConsumer(world.consumer, world.consumerCommit, clone);
+        if (cloned) {
+          outcome = await runProcess({
+            file: run.argv[0] ?? "",
+            args: run.argv.slice(1),
+            cwd: cloneWorkingDirectory(clone, run.cwd),
+            env: run.env,
+            deadlineMs: run.timeoutMs,
+            killGraceMs: world.killGraceMs,
+          });
+        }
+      } finally {
+        rmSync(run.directory, { recursive: true, force: true });
+      }
+      const after = treeDigest(world.consumer);
       if (before !== after) {
         refusal ??= "wrote_outside_temp";
+        halted = true;
+      } else if (!cloned) {
+        refusal ??= "consumer_not_on_main";
         halted = true;
       } else if (outcome.timedOut) {
         refusal ??= "timeout";
@@ -902,8 +1018,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
 
 function insideDirectory(root: string, path: string): boolean {
   try {
-    const within = relative(realpathSync(root), realpathSync(path));
-    return within !== "" && within !== ".." && !within.startsWith(`..${sep}`) && !isAbsolute(within);
+    return realpathSync(root) !== realpathSync(path) && realpathWithin(root, path);
   } catch {
     return false;
   }

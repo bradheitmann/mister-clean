@@ -235,7 +235,6 @@ describe("customer-test run planning", () => {
   function plan(overrides: { readonly pinnedBytes?: Uint8Array; readonly currentBytes?: Uint8Array | null; readonly patches?: ReadonlyMap<string, string> } = {}) {
     return planCustomerTestRuns({
       manifest,
-      consumerRoot: REPOSITORY_ROOT,
       pinnedBytes: overrides.pinnedBytes ?? pinned,
       currentBytes: overrides.currentBytes === undefined ? new Uint8Array([123, 125]) : overrides.currentBytes,
       currentName: "exports/model-atlas.export.json",
