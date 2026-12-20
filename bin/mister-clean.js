@@ -31445,8 +31445,24 @@ var nodeCloseoutEngine = {
 };
 
 // src/customer-test.ts
+import { Buffer as Buffer2 } from "buffer";
 import { spawn as spawn3 } from "child_process";
-import { mkdirSync as mkdirSync7, mkdtempSync as mkdtempSync3, readdirSync as readdirSync9, readFileSync as readFileSync16, realpathSync as realpathSync10, rmSync as rmSync6, statSync as statSync5, writeFileSync as writeFileSync8 } from "fs";
+import { createHash as createHash25 } from "crypto";
+import {
+  closeSync as closeSync6,
+  lstatSync as lstatSync13,
+  mkdirSync as mkdirSync7,
+  mkdtempSync as mkdtempSync3,
+  openSync as openSync6,
+  readdirSync as readdirSync9,
+  readFileSync as readFileSync16,
+  readlinkSync as readlinkSync5,
+  readSync as readSync3,
+  realpathSync as realpathSync10,
+  rmSync as rmSync6,
+  statSync as statSync5,
+  writeFileSync as writeFileSync8
+} from "fs";
 import { tmpdir as tmpdir7 } from "os";
 import { basename as basename13, dirname as dirname16, isAbsolute as isAbsolute22, join as join18, relative as relative18, resolve as resolve26, sep as sep18 } from "path";
 
@@ -32070,6 +32086,9 @@ var CUSTOMER_TEST_MIN_TIMEOUT_S = 1;
 var CUSTOMER_TEST_MAX_TIMEOUT_S = 600;
 var CUSTOMER_TEST_KILL_GRACE_MS = 1e3;
 var GIT_DEADLINE_MS = 3e4;
+var CLONE_BRANCH = "main";
+var CLONE_ORIGIN_REMOTE = "origin";
+var DIGEST_CHUNK_BYTES = 1024 * 1024;
 var DRAIN_MS = 1e3;
 var GIT_OUTPUT_LIMIT_BYTES2 = 256 * 1024 * 1024;
 var STDERR_TAIL_BYTES = 4096;
@@ -32260,13 +32279,16 @@ function parseCustomerTestManifest(value) {
 }
 var CustomerTestInputError = class extends Error {
 };
+function realpathWithin(root, path) {
+  const within2 = relative18(realpathSync10(root), realpathSync10(path));
+  return within2 !== ".." && !within2.startsWith(`..${sep18}`) && !isAbsolute22(within2);
+}
 function presenceIn(root) {
   return (path, type) => {
     try {
       const entry = statSync5(join18(root, path));
       if (!(type === "file" ? entry.isFile() : entry.isDirectory())) return "absent";
-      const within2 = relative18(realpathSync10(root), realpathSync10(join18(root, path)));
-      return within2 === ".." || within2.startsWith(`..${sep18}`) || isAbsolute22(within2) ? "outside" : "present";
+      return realpathWithin(root, join18(root, path)) ? "present" : "outside";
     } catch {
       return "absent";
     }
@@ -32433,7 +32455,7 @@ function planCustomerTestRuns(input) {
       directory,
       artifactPath,
       bytes: bytes2,
-      cwd: join18(input.consumerRoot, manifest2.run.cwd),
+      cwd: manifest2.run.cwd,
       argv: expandArgv(manifest2.run.argv, artifactPath, runPin),
       env: scrubbedEnvironment2(input.environment, manifest2.run.env, artifactPath, runPin, join18(directory, "tmp")),
       timeoutMs: manifest2.run.timeout_s * 1e3
@@ -32553,6 +32575,73 @@ function gitText(root, args) {
 function consumerStatus(consumer) {
   return gitText(consumer, ["-c", "status.showUntrackedFiles=all", "status", "--porcelain"]);
 }
+function errorCode(error) {
+  return error instanceof Error && "code" in error ? String(error.code) : "error";
+}
+function fileSha256(path) {
+  const hash = createHash25("sha256");
+  const buffer = Buffer2.allocUnsafe(DIGEST_CHUNK_BYTES);
+  const descriptor = openSync6(path, "r");
+  try {
+    for (let read = readSync3(descriptor, buffer, 0, buffer.length, null); read > 0; read = readSync3(descriptor, buffer, 0, buffer.length, null)) {
+      hash.update(buffer.subarray(0, read));
+    }
+  } finally {
+    closeSync6(descriptor);
+  }
+  return hash.digest("hex");
+}
+function treeEntry(absolute2, path) {
+  try {
+    const stats = lstatSync13(absolute2);
+    const mode = stats.mode & 4095;
+    if (stats.isSymbolicLink()) return { path, type: "symlink", mode, content: readlinkSync5(absolute2) };
+    if (stats.isDirectory()) return { path, type: "directory", mode, content: "" };
+    if (stats.isFile()) return { path, type: "file", mode, content: fileSha256(absolute2) };
+    return { path, type: "other", mode, content: "" };
+  } catch (error) {
+    return { path, type: "unreadable", mode: 0, content: errorCode(error) };
+  }
+}
+function collectTree(root) {
+  const entries2 = [];
+  const pending = [""];
+  for (let path = pending.pop(); path !== void 0; path = pending.pop()) {
+    const absolute2 = path === "" ? root : join18(root, path);
+    const entry = treeEntry(absolute2, path === "" ? "." : path);
+    if (entry.type !== "directory") {
+      entries2.push(entry);
+      continue;
+    }
+    try {
+      for (const name of readdirSync9(absolute2)) pending.push(path === "" ? name : join18(path, name));
+      entries2.push(entry);
+    } catch (error) {
+      entries2.push({ path: entry.path, type: "unreadable", mode: 0, content: errorCode(error) });
+    }
+  }
+  return entries2;
+}
+function treeDigest(root) {
+  const entries2 = collectTree(root).sort((left, right) => left.path < right.path ? -1 : left.path > right.path ? 1 : 0);
+  return sha256Bytes(canonicalJson(entries2.map((entry) => [entry.path, entry.type, entry.mode, entry.content])));
+}
+function cloneConsumer(consumer, consumerCommit, clone2) {
+  gitText(dirname16(clone2), ["clone", "--quiet", "--no-hardlinks", "--branch", CLONE_BRANCH, "--", consumer, clone2]);
+  gitText(clone2, ["remote", "remove", CLONE_ORIGIN_REMOTE]);
+  return gitText(clone2, ["rev-parse", "--verify", "HEAD^{commit}"]).trim() === consumerCommit;
+}
+function cloneWorkingDirectory(clone2, cwd) {
+  const target = join18(clone2, cwd);
+  let inside3 = false;
+  try {
+    inside3 = statSync5(target).isDirectory() && realpathWithin(clone2, target);
+  } catch {
+    inside3 = false;
+  }
+  if (!inside3) throw new CustomerTestInputError(`run.cwd ${shown(cwd)} is not a directory inside the clone of the consumer's main`);
+  return target;
+}
 function gitShow(upstream, commit, path) {
   const outcome = runGit3(upstream, ["show", `${commit}:${path}`]);
   return outcome.exit === 0 ? outcome.stdout : null;
@@ -32600,7 +32689,6 @@ async function runOneTest(manifest2, world) {
   try {
     const plan = planCustomerTestRuns({
       manifest: manifest2,
-      consumerRoot: world.consumer,
       pinnedBytes,
       currentBytes,
       currentName: currentPath,
@@ -32614,21 +32702,34 @@ async function runOneTest(manifest2, world) {
     }
     let halted = false;
     const step = async (run, label) => {
-      const before = consumerStatus(world.consumer);
+      const before = treeDigest(world.consumer);
       mkdirSync7(dirname16(run.artifactPath), { recursive: true });
       mkdirSync7(run.env.TMPDIR ?? join18(run.directory, "tmp"), { recursive: true });
       writeFileSync8(run.artifactPath, run.bytes);
-      const outcome = await runProcess({
-        file: run.argv[0] ?? "",
-        args: run.argv.slice(1),
-        cwd: run.cwd,
-        env: run.env,
-        deadlineMs: run.timeoutMs,
-        killGraceMs: world.killGraceMs
-      });
-      const after = consumerStatus(world.consumer);
+      const clone2 = join18(run.directory, "clone");
+      let outcome = { exit: null, timedOut: false, stderrTail: "", spawnError: null };
+      let cloned = false;
+      try {
+        cloned = cloneConsumer(world.consumer, world.consumerCommit, clone2);
+        if (cloned) {
+          outcome = await runProcess({
+            file: run.argv[0] ?? "",
+            args: run.argv.slice(1),
+            cwd: cloneWorkingDirectory(clone2, run.cwd),
+            env: run.env,
+            deadlineMs: run.timeoutMs,
+            killGraceMs: world.killGraceMs
+          });
+        }
+      } finally {
+        rmSync6(run.directory, { recursive: true, force: true });
+      }
+      const after = treeDigest(world.consumer);
       if (before !== after) {
         refusal ??= "wrote_outside_temp";
+        halted = true;
+      } else if (!cloned) {
+        refusal ??= "consumer_not_on_main";
         halted = true;
       } else if (outcome.timedOut) {
         refusal ??= "timeout";
@@ -32673,8 +32774,7 @@ async function runOneTest(manifest2, world) {
 }
 function insideDirectory(root, path) {
   try {
-    const within2 = relative18(realpathSync10(root), realpathSync10(path));
-    return within2 !== "" && within2 !== ".." && !within2.startsWith(`..${sep18}`) && !isAbsolute22(within2);
+    return realpathSync10(root) !== realpathSync10(path) && realpathWithin(root, path);
   } catch {
     return false;
   }
@@ -33716,12 +33816,12 @@ function decideCanary(inputs) {
 
 // src/mister-clean-invocation-journal.ts
 import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync8, readFileSync as readFileSync18 } from "fs";
-import { createHash as createHash26, randomUUID as randomUUID7 } from "crypto";
+import { createHash as createHash27, randomUUID as randomUUID7 } from "crypto";
 import { basename as basename15, dirname as dirname18, isAbsolute as isAbsolute23 } from "path";
 
 // src/sealed-segments.ts
 import { chmodSync as chmodSync2, existsSync as existsSync12, readFileSync as readFileSync17, renameSync as renameSync4, statSync as statSync6, writeFileSync as writeFileSync9 } from "fs";
-import { createHash as createHash25 } from "crypto";
+import { createHash as createHash26 } from "crypto";
 import { basename as basename14, dirname as dirname17, join as join19 } from "path";
 var SEGMENT_MANIFEST_RECORD_TYPE = "mister-clean.segment-manifest";
 var SEGMENT_MANIFEST_SCHEMA_VERSION = "1";
@@ -33762,7 +33862,7 @@ function readSegmentFile(path) {
   return readFileSync17(path);
 }
 function sha25612(bytes2) {
-  return createHash25("sha256").update(bytes2).digest("hex");
+  return createHash26("sha256").update(bytes2).digest("hex");
 }
 function segmentLines(text3, label) {
   if (text3.length === 0) return [];
@@ -33925,7 +34025,7 @@ function sameKeys(record5, expected) {
   return keys.length === expected.length && keys.every((key) => expected.includes(key));
 }
 function sha25613(value) {
-  return createHash26("sha256").update(value, "utf8").digest("hex");
+  return createHash27("sha256").update(value, "utf8").digest("hex");
 }
 var AppendOnlyLocalMisterCleanInvocationJournal = class {
   /** The live segment: the journal's historical path. */
@@ -34006,13 +34106,13 @@ function journalFromEnvironment(environment) {
 }
 
 // src/closeout/finding-anchors.ts
-import { createHash as createHash27 } from "crypto";
+import { createHash as createHash28 } from "crypto";
 import { existsSync as existsSync14, readFileSync as readFileSync19, statSync as statSync7 } from "fs";
 import { join as join20 } from "path";
 var RECEIPT_FAMILIES = PHASE_IDS;
 var ANCHOR_KINDS = ["line_content", "value_digest", "detail_digest", "whole_repo", "legacy", "file"];
 function sha256Text(value) {
-  return createHash27("sha256").update(value, "utf8").digest("hex");
+  return createHash28("sha256").update(value, "utf8").digest("hex");
 }
 function receiptFingerprint(input) {
   return sha256Text([input.family, input.rule, input.path, input.anchor_kind, input.content_sha256].join("\0"));
@@ -34238,7 +34338,7 @@ import { dirname as dirname20, join as join22, relative as relative20, resolve a
 
 // src/run-receipt.ts
 import { appendFileSync as appendFileSync2, existsSync as existsSync15, mkdirSync as mkdirSync9, readFileSync as readFileSync20, realpathSync as realpathSync11, writeFileSync as writeFileSync10 } from "fs";
-import { createHash as createHash28, randomUUID as randomUUID8 } from "crypto";
+import { createHash as createHash29, randomUUID as randomUUID8 } from "crypto";
 import { dirname as dirname19, isAbsolute as isAbsolute24, join as join21, relative as relative19, resolve as resolve27, sep as sep19 } from "path";
 var RUN_RECEIPT_RECORD_TYPE = "mister-clean.run-receipt";
 var RUN_RECEIPT_SCHEMA_VERSION = "1";
@@ -34286,7 +34386,7 @@ function isRepositoryRelativePath(path) {
   return path === "." || path.split("/").every((part) => part.length > 0 && part !== "..");
 }
 function sha256Hex(value) {
-  return createHash28("sha256").update(value, "utf8").digest("hex");
+  return createHash29("sha256").update(value, "utf8").digest("hex");
 }
 function repositoryIdSha256(repositoryId) {
   return sha256Hex(repositoryId);
