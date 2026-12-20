@@ -874,7 +874,7 @@ function fileContainsBytes(path: string, needle: Uint8Array): boolean {
   }
 }
 
-function neutralizeClone(consumer: string, clone: string, consumerAsPassed = consumer): void {
+function neutralizeClone(consumer: string, clone: string, consumerAsPassed: string): void {
   gitText(clone, ["reflog", "expire", "--expire=now", "--all"]);
   try {
     const needles = [

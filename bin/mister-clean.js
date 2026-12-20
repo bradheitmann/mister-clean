@@ -32642,7 +32642,7 @@ function fileContainsBytes(path, needle) {
     closeSync6(descriptor);
   }
 }
-function neutralizeClone(consumer, clone2, consumerAsPassed = consumer) {
+function neutralizeClone(consumer, clone2, consumerAsPassed) {
   gitText(clone2, ["reflog", "expire", "--expire=now", "--all"]);
   try {
     const needles = [
