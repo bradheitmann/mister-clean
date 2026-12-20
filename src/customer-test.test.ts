@@ -794,7 +794,7 @@ describe("customer-test neutral clone", () => {
     const previousPath = process.env.PATH;
     let inputError: unknown;
     let exit: number | undefined;
-    let stderr: string[] = [];
+    const stderr: string[] = [];
     try {
       process.env.PATH = `${shimDirectory}:${previousPath ?? ""}`;
       try {
@@ -802,9 +802,8 @@ describe("customer-test neutral clone", () => {
       } catch (error) {
         inputError = error;
       }
-      const output: { io: CliIO; stderr: string[] } = { io: { stdout: () => {}, stderr: (line) => { stderr.push(line); } }, stderr };
-      exit = await runCli(["customer-test", "run", "--consumer", setup.consumer, "--upstream", setup.upstream, "--focus", "demo", "--out", join(directory, "result.jsonl")], output.io);
-      stderr = output.stderr;
+      const io: CliIO = { stdout: () => {}, stderr: (line) => { stderr.push(line); } };
+      exit = await runCli(["customer-test", "run", "--consumer", setup.consumer, "--upstream", setup.upstream, "--focus", "demo", "--out", join(directory, "result.jsonl")], io);
     } finally {
       if (previousPath === undefined) delete process.env.PATH;
       else process.env.PATH = previousPath;

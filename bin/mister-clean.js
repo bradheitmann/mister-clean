@@ -32627,7 +32627,6 @@ function treeDigest(root) {
   return sha256Bytes(canonicalJson(entries2.map((entry) => [entry.path, entry.type, entry.mode, entry.content])));
 }
 function fileContainsBytes(path, needle) {
-  if (needle.length === 0) return false;
   const buffer = Buffer2.allocUnsafe(DIGEST_CHUNK_BYTES + needle.length - 1);
   const descriptor = openSync6(path, "r");
   let carried = 0;

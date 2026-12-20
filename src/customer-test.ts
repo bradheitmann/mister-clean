@@ -857,7 +857,6 @@ export function treeDigest(root: string): string {
 }
 
 function fileContainsBytes(path: string, needle: Uint8Array): boolean {
-  if (needle.length === 0) return false;
   const buffer = Buffer.allocUnsafe(DIGEST_CHUNK_BYTES + needle.length - 1);
   const descriptor = openSync(path, "r");
   let carried = 0;
