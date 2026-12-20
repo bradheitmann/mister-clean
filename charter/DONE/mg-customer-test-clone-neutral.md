@@ -1,0 +1,41 @@
+# DONE: mg-customer-test-clone-neutral (a customer test's clone carries no path of the real consumer)
+
+Slice: QA-CT-D8, the medium defect QA attempt 3 recorded when it accepted mg-customer-test-runner (frozen head a6ea756, merge 249c845), owed under S1 as the next bounded slice of PO-NEON's Master Order v2.2, Clinic rule K (Build 2, MODELS-EVALS-ROUTING). Every landing under Build 2 is interim, not protected (Rule 2.1). QA-CT-D8: after `git clone` and the removal of the `origin` remote, the per-run clone's reflogs (`.git/logs/HEAD` and `.git/logs/refs/heads/main`) still record `clone: from <consumer>`, so a child reads the real consumer's absolute path from its own repository and can reach the recorded transient-write limitation without being given that path.
+
+What is built:
+- In src/customer-test.ts, after the clone and the remote removal and before any child runs, no file under the clone's `.git` contains the real consumer's path, neither the path as passed to `--consumer` nor its realpath. The DEV chooses the mechanism (for example expiring every reflog of the clone, or creating the clone so that no reflog or other git file records the source); it goes through src/closeout/git-hardening.ts like every other git call, and it runs no git command in the real consumer other than the existing `git clone` with the consumer as source.
+- If that state cannot be established, the run is an input error (exit 2, `CustomerTestInputError` naming the cause), like a failed clone, never a silent pass.
+- The clone's HEAD still equals `consumer_commit`, the clone still has no `origin` remote, and every existing behaviour of `customer-test validate` and `customer-test run` is unchanged.
+- The recorded limitations of mg-customer-test-runner stand unchanged (setsid grandchild; a create-and-delete write by absolute path within one run; writes outside the consumer and the temporary directories; a linked-worktree consumer). This slice removes the path the clone gave away; it does not claim to contain a child that already knows the path.
+- New code carries no comments.
+
+Base: main d3dcd38. Repair cycles: 1. QA attempts: 2. Review families: 3. Seats (the owner's condition of 2026-12-15, the Interactive TUI Default Law, Owner Facts #11, #13, #13b and #15, and PO-NEON's overnight order of 2026-12-20; DEV, ABLATOR and QA pairwise different in maker and reasoning level, each an interactive TUI tiled in Window 1 of MODELS-EVALS-CLINIC, each on a prepaid subscription, no metered API, no grok CLI): DEV is Factory Droid on kimi-k3.1-pro at effort high; ABLATOR is opencode on the direct Z.ai Coding Plan, glm-5.4 at max, under the ABLATOR role contract (`ABLATOR-ROLE-CONTRACT`); QA is Codex through teamclaude (`--no-mitm`) at reasoning xhigh. Each seat's harness, model, level and route are recorded from its own session log.
+
+Shell: every reopen and mutant below runs from the root of a checkout of the frozen head as `bash --noprofile --norc -e -o pipefail -c '<command>'`, with `~/.local/share/mise/installs/bun/1.4.0/bin` first on PATH. Run `pnpm install --frozen-lockfile --ignore-scripts`, `bun run build:materials` and `bun run build:raw` first. `V` stands for `MISTER_CLEAN_SOURCE_DEVELOPMENT=1 node ./node_modules/vitest/vitest.mjs run --allowOnly=false --no-file-parallelism --maxWorkers=1 --testTimeout=120000`. Each mutant is a patch under src/customer-test.mutants/ applied with `git apply`; RED means the named command fails and names the stated test.
+
+Proofs (each re-openable before acceptance):
+1. The clone names no path of the real consumer.
+   - reopen: `V src/customer-test.test.ts -t "neutral clone"` passes with at least 3 tests:
+     - after the runner's clone step, a scan of the bytes of every regular file under the clone's `.git` (reflogs, config, packed-refs, FETCH_HEAD and ORIG_HEAD if present, the index and every other file) finds neither the consumer path as passed nor its realpath; the test fails if it scanned no reflog-bearing or config file, so an empty scan cannot pass;
+     - end to end, a customer test whose child copies every regular file under its own repository's `.git` (located with `git rev-parse --git-dir` from its working directory) into a directory the test owns, outside the consumer, named to the child through `run.env` (the consumer path itself is never given to the child), passes with refusal null, and the test's scan of the copied bytes finds neither the consumer path as passed nor its realpath, while finding at least one copied reflog or config file;
+     - the clone's HEAD equals `consumer_commit` and `git remote` in the clone prints nothing.
+   - mutant: clone-reflog.patch removes the step that keeps the consumer path out of the clone; the scan test fails (RED).
+2. A failure to neutralise is an input error, not a pass.
+   - reopen: `V src/customer-test.test.ts -t "neutral clone"` includes a test that makes that step fail (by the seam the DEV names in the report) and asserts exit 2 with a `CustomerTestInputError` whose message names the cause, and that no child ran.
+   - mutant: clone-neutral-silent.patch ignores that step's failure; the input-error test fails (RED).
+3. Everything the runner proved before still holds.
+   - reopen: `V src/customer-test.test.ts` passes, every test, including the "manifest", "run", "mutant" and "containment" tests of mg-customer-test-runner unchanged in their assertions.
+   - reopen: `V src/cli.test.ts -t "customer-test"` passes with at least 5 tests.
+   - reopen: every mutant patch of mg-customer-test-runner under src/customer-test.mutants/ still applies with `git apply` and still turns its named test RED (each listed in the report with its exit code).
+4. Nothing else changes, and the release surface is regenerated.
+   - reopen, each exits 0: `pnpm exec tsc --noEmit`; `bun run sync:cli:check`; `bun run manifest:package:check`; `V src/closeout/inspection.test.ts -t "keeps the prospective public source tree free of private identifiers"`, 1 passed; `V src/skill-contract.test.ts src/server.test.ts src/worker.test.ts src/materials.test.ts src/eval-row.test.ts src/decision-evidence.test.ts src/drift-canary.test.ts src/backbone-single-implementation.test.ts src/closeout/phase-registry.test.ts`, every test passed.
+   - reopen: `git diff --name-only d3dcd38 <frozen head>` lists only: src/customer-test.ts, src/customer-test.test.ts, new files under src/customer-test.mutants/ and src/customer-test.fixtures/, bin/mister-clean.js, MANIFEST.sha256, this DONE list, its dispatch and freeze records. `git diff d3dcd38 <frozen head> -- src/backbone-single-implementation.test.ts src/cli.ts` is empty. `grep -n -E '^\s*(//|/\*|\*)' src/customer-test.ts || echo none` prints `none`.
+   - mutant: n/a (inventory).
+5. The ablation is real and recorded.
+   - reopen: the ABLATOR receipt at `~/.local/share/agent-private/mister-clean/customer-test-clone-neutral/ablator/RECEIPT.md` exists, is at most 60 lines, carries the seven fields of `ABLATOR-ROLE-CONTRACT` (header with slice, base d3dcd38, frozen head, post-ablation head or unchanged, ablator session id; blind-first cut list; layer-level check; subtraction trials with net LOC delta and a combined fresh-checkout rebuild, or at least 3 named failed trials with `file:line`, construct and failing named check; displaced-work audit; oracle negative control RED then GREEN and an empty, missing or invalid input refused with a typed error, with commands and exit codes; pre-repair census or `N/A — cycle 0`), and contains no private or operator-local data. QA rejects a missing, truncated or incomplete receipt.
+   - mutant: n/a (record).
+6. Hosted CI `verify` is green on the tip that holds the freeze record, and it ran the customer-test tests.
+   - reopen: `gh run view -R bradheitmann/mister-clean <run id> --json headSha,jobs`: `headSha` is the pushed tip and the job named `verify` has conclusion `success`. `gh run view -R bradheitmann/mister-clean <run id> --log` contains `src/customer-test.test.ts`.
+   - mutant: n/a (hosted observation).
+
+Out of scope (recorded obligations): everything listed out of scope in charter/DONE/mg-customer-test-runner.md; recording the reference repository path and the prepaid seat law in charter/STATE.md, which the PM does in this slice's merge commit, not on the branch.
