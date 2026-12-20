@@ -776,6 +776,7 @@ export interface RunCustomerTestsOptions {
 
 interface RunWorld {
   readonly consumer: string;
+  readonly consumerAsPassed: string;
   readonly upstream: string;
   readonly consumerCommit: string;
   readonly upstreamCommit: string;
@@ -873,10 +874,12 @@ function fileContainsBytes(path: string, needle: Uint8Array): boolean {
   }
 }
 
-function neutralizeClone(consumer: string, clone: string): void {
+function neutralizeClone(consumer: string, clone: string, consumerAsPassed = consumer): void {
   gitText(clone, ["reflog", "expire", "--expire=now", "--all"]);
   try {
-    const needles = [...new Set([consumer, realpathSync(consumer)])].map((path) => Buffer.from(path));
+    const needles = [
+      ...new Set([consumerAsPassed, consumerAsPassed.replace(/(?!^)\/+$/u, ""), resolve(consumer), realpathSync(consumer)]),
+    ].map((path) => Buffer.from(path));
     const pending = [join(clone, ".git")];
     let scanned = 0;
     for (let directory = pending.pop(); directory !== undefined; directory = pending.pop()) {
@@ -899,10 +902,10 @@ function neutralizeClone(consumer: string, clone: string): void {
   }
 }
 
-export function cloneConsumer(consumer: string, consumerCommit: string, clone: string): boolean {
+export function cloneConsumer(consumer: string, consumerCommit: string, clone: string, consumerAsPassed = consumer): boolean {
   gitText(dirname(clone), ["clone", "--quiet", "--no-hardlinks", "--branch", CLONE_BRANCH, "--", consumer, clone]);
   gitText(clone, ["remote", "remove", CLONE_ORIGIN_REMOTE]);
-  neutralizeClone(consumer, clone);
+  neutralizeClone(consumer, clone, consumerAsPassed);
   return gitText(clone, ["rev-parse", "--verify", "HEAD^{commit}"]).trim() === consumerCommit;
 }
 
@@ -993,7 +996,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
       let outcome: ProcessOutcome = { exit: null, timedOut: false, stderrTail: "", spawnError: null };
       let cloned = false;
       try {
-        cloned = cloneConsumer(world.consumer, world.consumerCommit, clone);
+        cloned = cloneConsumer(world.consumer, world.consumerCommit, clone, world.consumerAsPassed);
         if (cloned) {
           outcome = await runProcess({
             file: run.argv[0] ?? "",
@@ -1069,6 +1072,9 @@ function insideDirectory(root: string, path: string): boolean {
 }
 
 export async function runCustomerTests(options: RunCustomerTestsOptions): Promise<CustomerTestReport> {
+  if (!isAbsolute(options.consumer)) {
+    throw new CustomerTestInputError(`--consumer ${JSON.stringify(options.consumer)} must be an absolute path`);
+  }
   const consumer = resolve(options.consumer);
   const upstream = resolve(options.upstream);
   const manifests: CustomerTestManifest[] = [];
@@ -1096,6 +1102,7 @@ export async function runCustomerTests(options: RunCustomerTestsOptions): Promis
 
   const world: RunWorld = {
     consumer,
+    consumerAsPassed: options.consumer,
     upstream,
     consumerCommit,
     upstreamCommit,
