@@ -1,5 +1,5 @@
 {
-  "commit": "4cfe572d4abb1b311b895eda97c190ed81408fb8",
+  "commit": "33ec77cb5eb8175ec70250e56e96cab54dc80197",
   "entries": [
     {
       "mode": "100644",
@@ -94,9 +94,9 @@
     },
     {
       "mode": "100644",
-      "object": "be9a8dc1e1567b1587eaf3eb42a3639d5ae3684d",
+      "object": "c3f14f054e0fac9fedfbdc424b5cb07fde44e787",
       "path": "MANIFEST.sha256",
-      "sha256": "d38a2f812320d1b879eb8c0799e5f9127b19f2340ac7fc84fa977fb0c74b1e15",
+      "sha256": "b44da54e00fb58dd890c411230fb2762c4dd19825592ee533bb21b5fa6e28fe0",
       "type": "blob"
     },
     {
@@ -332,9 +332,9 @@
     },
     {
       "mode": "100644",
-      "object": "f5c6ba447815e459321affe5308071f02ddb0889",
+      "object": "0816d8fa7e51e0ed86bdabb195bbacae96c1ca5a",
       "path": "bin/mister-clean.js",
-      "sha256": "a886106d32ef6f9b487e90af006a09d56699549f11c733fa9db2d6f74c7cc2b5",
+      "sha256": "4f4471aa2e7a648b3c9f1657ad50d0794bd061632623a7797567273dd0e668f6",
       "type": "blob"
     },
     {
@@ -437,16 +437,16 @@
     },
     {
       "mode": "100644",
-      "object": "a341669fca94223f559ac34c6dcf07b050cfb138",
+      "object": "77903068f5a7aa88615091a482fac9216b04225a",
       "path": "charter/.dispatch/mg-customer-test-clone-neutral.json",
-      "sha256": "1a21729cb782bce27edd2b7dd969a0525c88ae03e8505d1f4094ebdc531bdc26",
+      "sha256": "b85f298757b574c70523dbec7ad6c6158d0eca182ffd9cb063a8e6b9449f71af",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "6ddc4cf7dfcc3f96a1a112c42b43a61183f0d3cd",
+      "object": "bc09d9177b2c41db9426422c667ed2bea592982b",
       "path": "charter/.dispatch/mg-customer-test-clone-neutral.sha256",
-      "sha256": "448831136a85ecc172fbbb19ed92f54ad1dd7e6bb1fcf38bbc6edec7e1785717",
+      "sha256": "8d193887bab836493ec3f9073dddd5ea0d4cc0c0cb44c46b01fb7facd0f82683",
       "type": "blob"
     },
     {
@@ -801,9 +801,9 @@
     },
     {
       "mode": "100644",
-      "object": "e818faa020b68b58532bd29ae71ce713b3eeb107",
+      "object": "d1cb713557e92626d8642389ff3932bb234bbff4",
       "path": "charter/DONE/mg-customer-test-clone-neutral.md",
-      "sha256": "971d9a4a262eee9314560dacecd77872e614ed588dbe022c76f60f199b64ef4b",
+      "sha256": "42d3269cf84c45e0823a5e11ae0eb88216370e0bf31697c0c617cf14210cec25",
       "type": "blob"
     },
     {
@@ -1196,6 +1196,13 @@
       "object": "a31360f40fc20cf75415f41fcd33928a9d432e51",
       "path": "charter/owner-decisions/2026-12-16-eval-row-third-qa.md",
       "sha256": "3f667504fa2205cd9c5ee8c7c9795db1054d15ba513a49467c15c388217a4ecf",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "886d8872d3abd0add85e07a4013ddb033a43b840",
+      "path": "charter/owner-decisions/2026-12-20-customer-test-clone-neutral-repair-2.md",
+      "sha256": "ecba7de9087cb1679f048b347c7a28150a8bdfd0e7501b1fc1e7a507b769dd27",
       "type": "blob"
     },
     {
@@ -4301,23 +4308,37 @@
     },
     {
       "mode": "100644",
-      "object": "7897955f583724464bd6d459977aa17212a1e8f0",
+      "object": "3a427bbec66c74ec4d2a73ec1f802749e5fb3db4",
       "path": "src/customer-test.mutants/clone-neutral-silent.patch",
-      "sha256": "d78545c0a82c1c48c61adadd25cd0ad64de1119c6ebdeb541ab5d622c2087ba0",
+      "sha256": "b36352860eefe0fd1df87b9041c6c7f4d811cbaabb75f5a5eaeb978d9248b0a6",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "66ede7d29599efa7dc3b6445db88a40872546475",
+      "object": "b79b00b00f9f9b8c2c6b5101e876bfb427404c41",
       "path": "src/customer-test.mutants/clone-reflog.patch",
-      "sha256": "3b300685adb9f2dd369a34408f995dbd79a23f32929a4e9a0c29166f4b6c54a7",
+      "sha256": "2b144099aa9fa2bc5e0c4abedc12c4a29db6f944a45d8d6c87e4eb95be1c0302",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "dd1ace92a3c5d0f0a9d17d572f4def396b95da3e",
+      "object": "f512d7dccb74b78b3325c083553198a57303f8a7",
       "path": "src/customer-test.mutants/clone-remote.patch",
-      "sha256": "5950c1506f451e63c32b639ce0cea1b24af978e95e59aaecfc8d69afddb35913",
+      "sha256": "07e25de9d26a61c5b4d8600c9f02b222d615af39d2d56b3918f8e4dcae3403c0",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "cbdff227cb091a8f57e71b75cd26bc7d33102392",
+      "path": "src/customer-test.mutants/consumer-relative.patch",
+      "sha256": "cccf0548fcd51225fb83485b774a2ee623815ffc6fdf0deeb07d07d86160c920",
+      "type": "blob"
+    },
+    {
+      "mode": "100644",
+      "object": "5458855756f8777ebb86d4b78791226e38a04f84",
+      "path": "src/customer-test.mutants/consumer-spelling.patch",
+      "sha256": "693b4e5469ea44318d486524a4f71e4e1ba6ce20b34b4c957751f861b97ca183",
       "type": "blob"
     },
     {
@@ -4413,16 +4434,16 @@
     },
     {
       "mode": "100644",
-      "object": "c221bd0e5ec4ff70111153900c400d3c89396c51",
+      "object": "c657691d401812f70038c9bf7b80c779dfe250d3",
       "path": "src/customer-test.test.ts",
-      "sha256": "51569e452783155c162bc22b89661cb590362e1b8ad34957d9e8add7b836f543",
+      "sha256": "4b2b9fa6ace9e509c4271cfa6f0137be87571d1552069b5a0e9e58a9cc4e36f8",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "a083dd6e89f537708db656813b805d0a46a6163a",
+      "object": "8846c4dbc3162b9d9b425b94902917c6126dc99b",
       "path": "src/customer-test.ts",
-      "sha256": "2d9d8cb88b54050d113b2cfc70692e6ec3ec0abbf92308e7cbfb0a3761217f70",
+      "sha256": "47e94445e4666ff216cf064cfaf9b6a11877a0c9984119458da0c0cb59329ba1",
       "type": "blob"
     },
     {
@@ -5266,12 +5287,12 @@
       "type": "blob"
     }
   ],
-  "entry_count": 752,
-  "head": "4cfe572d4abb1b311b895eda97c190ed81408fb8",
+  "entry_count": 755,
+  "head": "33ec77cb5eb8175ec70250e56e96cab54dc80197",
   "kind": "git-commit-tree",
-  "manifest_sha256": "399dd0a20ff51e791649f6175ca7f20d23f63e552bce5711c2c949c2172aeb96",
+  "manifest_sha256": "1c04ee5f74bfb12966438cdfa2a1cc414490ecccd1d119b7e488399d776ba957",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-customer-test-clone-neutral",
-  "tree": "57a48812a1ffd0e64195b14f71af7b94c2c340cb"
+  "tree": "eeb964da66d733b90f6ad878d4474070d435da52"
 }
