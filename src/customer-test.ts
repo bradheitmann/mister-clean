@@ -856,9 +856,54 @@ export function treeDigest(root: string): string {
   return sha256Bytes(canonicalJson(entries.map((entry) => [entry.path, entry.type, entry.mode, entry.content])));
 }
 
-function cloneConsumer(consumer: string, consumerCommit: string, clone: string): boolean {
+function fileContainsBytes(path: string, needle: Uint8Array): boolean {
+  if (needle.length === 0) return false;
+  const buffer = Buffer.allocUnsafe(DIGEST_CHUNK_BYTES + needle.length - 1);
+  const descriptor = openSync(path, "r");
+  let carried = 0;
+  try {
+    for (let read = readSync(descriptor, buffer, carried, DIGEST_CHUNK_BYTES, null); read > 0; read = readSync(descriptor, buffer, carried, DIGEST_CHUNK_BYTES, null)) {
+      const total = carried + read;
+      if (buffer.subarray(0, total).includes(needle)) return true;
+      carried = Math.min(needle.length - 1, total);
+      buffer.copy(buffer, 0, total - carried, total);
+    }
+    return false;
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+function neutralizeClone(consumer: string, clone: string): void {
+  gitText(clone, ["reflog", "expire", "--expire=now", "--all"]);
+  try {
+    const needles = [...new Set([consumer, realpathSync(consumer)])].map((path) => Buffer.from(path));
+    const pending = [join(clone, ".git")];
+    let scanned = 0;
+    for (let directory = pending.pop(); directory !== undefined; directory = pending.pop()) {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const path = join(directory, entry.name);
+        if (entry.isDirectory()) {
+          pending.push(path);
+        } else if (entry.isFile()) {
+          scanned += 1;
+          if (needles.some((needle) => fileContainsBytes(path, needle))) {
+            throw new CustomerTestInputError(`clone neutralisation failed: ${path} names the real consumer`);
+          }
+        }
+      }
+    }
+    if (scanned === 0) throw new CustomerTestInputError(`clone neutralisation failed: no regular files under ${join(clone, ".git")}`);
+  } catch (error) {
+    if (error instanceof CustomerTestInputError) throw error;
+    throw new CustomerTestInputError(`clone neutralisation failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+export function cloneConsumer(consumer: string, consumerCommit: string, clone: string): boolean {
   gitText(dirname(clone), ["clone", "--quiet", "--no-hardlinks", "--branch", CLONE_BRANCH, "--", consumer, clone]);
   gitText(clone, ["remote", "remove", CLONE_ORIGIN_REMOTE]);
+  neutralizeClone(consumer, clone);
   return gitText(clone, ["rev-parse", "--verify", "HEAD^{commit}"]).trim() === consumerCommit;
 }
 
