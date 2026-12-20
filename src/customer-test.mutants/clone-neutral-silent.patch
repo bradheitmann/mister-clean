@@ -1,14 +1,13 @@
 diff --git a/src/customer-test.ts b/src/customer-test.ts
-index fda2674..7c9a210 100644
 --- a/src/customer-test.ts
 +++ b/src/customer-test.ts
-@@ -903,6 +903,8 @@ export function treeDigest(root: string): string {
- export function cloneConsumer(consumer: string, consumerCommit: string, clone: string): boolean {
+@@ -903,6 +903,8 @@ function neutralizeClone(consumer: string, clone: string, consumerAsPassed = con
+ export function cloneConsumer(consumer: string, consumerCommit: string, clone: string, consumerAsPassed = consumer): boolean {
    gitText(dirname(clone), ["clone", "--quiet", "--no-hardlinks", "--branch", CLONE_BRANCH, "--", consumer, clone]);
    gitText(clone, ["remote", "remove", CLONE_ORIGIN_REMOTE]);
--  neutralizeClone(consumer, clone);
+-  neutralizeClone(consumer, clone, consumerAsPassed);
 +  try {
-+    neutralizeClone(consumer, clone);
++    neutralizeClone(consumer, clone, consumerAsPassed);
 +  } catch {}
    return gitText(clone, ["rev-parse", "--verify", "HEAD^{commit}"]).trim() === consumerCommit;
  }

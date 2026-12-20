@@ -1,7 +1,7 @@
 import { Buffer } from "node:buffer";
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -814,5 +814,143 @@ describe("customer-test neutral clone", () => {
     expect(exit).toBe(2);
     expect(stderr.join("\n")).toContain("injected reflog failure");
     expect(existsSync(argvLog)).toBe(false);
+  });
+});
+
+describe("customer-test consumer spelling", () => {
+  const plantedName = "qa-source";
+
+  function plantSourceRecord(consumer: string, content: string): void {
+    const infoDirectory = join(consumer, ".git", "objects", "info");
+    mkdirSync(infoDirectory, { recursive: true });
+    writeFileSync(join(infoDirectory, plantedName), `${content}\n`);
+  }
+
+  async function expectSpellingRefused(consumerSpelling: string, plantedContent: string): Promise<void> {
+    const directory = mkdtempSync(join(tmpdir(), SCENARIO_PREFIX));
+    roots.push(directory);
+    const argvLog = join(directory, "argv.log");
+    const setup = scenario({ env: { ARGV_LOG: argvLog } });
+    const passed = consumerSpelling.replace("<parent>", dirname(setup.consumer)).replace("<name>", basename(setup.consumer));
+    const planted = plantedContent.replace("<parent>", dirname(setup.consumer)).replace("<name>", basename(setup.consumer));
+    plantSourceRecord(setup.consumer, planted);
+
+    let inputError: unknown;
+    try {
+      await runCustomerTests({
+        consumer: passed,
+        upstream: setup.upstream,
+        manifestPaths: [setup.manifestPath],
+        currentPath: null,
+        environment,
+      });
+    } catch (error) {
+      inputError = error;
+    }
+
+    const stderr: string[] = [];
+    const io: CliIO = { stdout: () => {}, stderr: (line) => { stderr.push(line); } };
+    const exit = await runCli(
+      ["customer-test", "run", "--consumer", passed, "--upstream", setup.upstream, "--focus", "demo", "--out", join(directory, "result.jsonl"), "--json"],
+      io,
+    );
+
+    expect(inputError).toBeInstanceOf(CustomerTestInputError);
+    expect((inputError as Error).message).toContain(join("clone", ".git", "objects", "info", plantedName));
+    expect((inputError as Error).message).toContain("names the real consumer");
+    expect(exit).toBe(2);
+    expect(stderr.join("\n")).toContain(join("clone", ".git", "objects", "info", plantedName));
+    expect(stderr.join("\n")).toContain("names the real consumer");
+    expect(existsSync(argvLog)).toBe(false);
+  }
+
+  it("(a) refuses a consumer whose .git/objects/info file names the absolute ./ spelling passed to --consumer", async () => {
+    await expectSpellingRefused("<parent>/./<name>", "<parent>/./<name>");
+  });
+
+  it("(b) refuses a consumer whose .git/objects/info file names the absolute // spelling passed to --consumer", async () => {
+    await expectSpellingRefused("<parent>//<name>", "<parent>//<name>");
+  });
+
+  it("(c) refuses a consumer passed with ./ and a trailing slash when the planted file omits the trailing slash", async () => {
+    await expectSpellingRefused("<parent>/./<name>/", "<parent>/./<name>");
+  });
+
+  it("(d) refuses a relative --consumer before any clone directory is created and runs no child", async () => {
+    const directory = mkdtempSync(join(tmpdir(), SCENARIO_PREFIX));
+    roots.push(directory);
+    const argvLog = join(directory, "argv.log");
+    const gitLog = join(directory, "git.log");
+    const setup = scenario({ env: { ARGV_LOG: argvLog } });
+    const relativeConsumer = relative(process.cwd(), setup.consumer);
+    expect(isAbsolute(relativeConsumer)).toBe(false);
+    expect(realpathSync(relativeConsumer)).toBe(realpathSync(setup.consumer));
+
+    const shimDirectory = join(directory, "git-shim");
+    mkdirSync(shimDirectory);
+    const quotedGitLog = `'${gitLog.replace(/'/gu, "'\\''")}'`;
+    writeFileSync(
+      join(shimDirectory, "git"),
+      `#!/bin/sh\nfor argument in "$@"; do\n  if [ "$argument" = "clone" ]; then\n    printf 'clone\\n' >> ${quotedGitLog}\n  fi\ndone\nexec /usr/bin/git "$@"\n`,
+      { mode: 0o755 },
+    );
+
+    const previousPath = process.env.PATH;
+    const beforeLeftovers = leftovers();
+    let inputError: unknown;
+    let exit: number | undefined;
+    const stderr: string[] = [];
+    try {
+      process.env.PATH = `${shimDirectory}:${previousPath ?? ""}`;
+      try {
+        await runCustomerTests({
+          consumer: relativeConsumer,
+          upstream: setup.upstream,
+          manifestPaths: [setup.manifestPath],
+          currentPath: null,
+          environment,
+        });
+      } catch (error) {
+        inputError = error;
+      }
+      const io: CliIO = { stdout: () => {}, stderr: (line) => { stderr.push(line); } };
+      exit = await runCli(
+        ["customer-test", "run", "--consumer", relativeConsumer, "--upstream", setup.upstream, "--focus", "demo", "--out", join(directory, "result.jsonl"), "--json"],
+        io,
+      );
+    } finally {
+      if (previousPath === undefined) delete process.env.PATH;
+      else process.env.PATH = previousPath;
+    }
+
+    expect(inputError).toBeInstanceOf(CustomerTestInputError);
+    expect((inputError as Error).message).toContain(relativeConsumer);
+    expect((inputError as Error).message).toContain("absolute path");
+    expect(exit).toBe(2);
+    expect(stderr.join("\n")).toContain(relativeConsumer);
+    expect(stderr.join("\n")).toContain("absolute path");
+    expect(existsSync(gitLog)).toBe(false);
+    expect(existsSync(argvLog)).toBe(false);
+    expect(leftovers()).toEqual(beforeLeftovers);
+  });
+
+  it("(e) passes with refusal null for the canonical absolute consumer without the planted file", async () => {
+    const directory = mkdtempSync(join(tmpdir(), SCENARIO_PREFIX));
+    roots.push(directory);
+    const argvLog = join(directory, "argv.log");
+    const outFile = join(directory, "result.jsonl");
+    const setup = scenario({ env: { ARGV_LOG: argvLog } });
+    const canonicalConsumer = realpathSync(setup.consumer);
+    const stdout: string[] = [];
+    const io: CliIO = { stdout: (line) => { stdout.push(line); }, stderr: () => {} };
+    const exit = await runCli(
+      ["customer-test", "run", "--consumer", canonicalConsumer, "--upstream", setup.upstream, "--focus", "demo", "--out", outFile, "--json"],
+      io,
+    );
+    expect(exit).toBe(0);
+    const result = JSON.parse(stdout[0] as string) as CustomerTestResult;
+    expect(result.pass).toBe(true);
+    expect(result.refusal).toBeNull();
+    expect(existsSync(argvLog)).toBe(true);
   });
 });
