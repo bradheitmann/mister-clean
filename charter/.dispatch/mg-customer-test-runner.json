@@ -1,7 +1,7 @@
 {
-  "base_commit": "c2a98e5b1392aadfd3c2fd8ec5a79a4c817cffce",
+  "base_commit": "57189a3e77554ef6f0544a310ccc85e4351b608b",
   "brief_sha256": null,
-  "done_sha256": "5a1a606c142e956de0029c6c39b523d60751293f73880d62e00f772ff8fe39db",
+  "done_sha256": "9cbe74c311ed3c2d910581a9efcb3f397cf20cb9dba8c8e0351ee401c94a9a2e",
   "schema_version": "charter.dispatch/1",
   "slice": "mg-customer-test-runner"
 }
