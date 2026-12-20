@@ -1,0 +1,13 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index c2f1273..9b99f39 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -954,7 +954,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
+           outcome = await runProcess({
+             file: run.argv[0] ?? "",
+             args: run.argv.slice(1),
+-            cwd: cloneWorkingDirectory(clone, run.cwd),
++            cwd: join(world.consumer, run.cwd),
+             env: run.env,
+             deadlineMs: run.timeoutMs,
+             killGraceMs: world.killGraceMs,

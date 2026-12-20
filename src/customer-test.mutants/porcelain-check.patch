@@ -1,0 +1,22 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index c2f1273..ed3ed70 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -941,7 +941,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
+ 
+     let halted = false;
+     const step = async (run: PlannedRun, label: string): Promise<ProcessOutcome> => {
+-      const before = treeDigest(world.consumer);
++      const before = consumerStatus(world.consumer);
+       mkdirSync(dirname(run.artifactPath), { recursive: true });
+       mkdirSync(run.env.TMPDIR ?? join(run.directory, "tmp"), { recursive: true });
+       writeFileSync(run.artifactPath, run.bytes);
+@@ -963,7 +963,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
+       } finally {
+         rmSync(run.directory, { recursive: true, force: true });
+       }
+-      const after = treeDigest(world.consumer);
++      const after = consumerStatus(world.consumer);
+       if (before !== after) {
+         refusal ??= "wrote_outside_temp";
+         halted = true;

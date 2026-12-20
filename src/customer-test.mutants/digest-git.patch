@@ -1,0 +1,13 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+index c2f1273..daf1365 100644
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -842,7 +842,7 @@ function collectTree(root: string): TreeEntry[] {
+       continue;
+     }
+     try {
+-      for (const name of readdirSync(absolute)) pending.push(path === "" ? name : join(path, name));
++      for (const name of readdirSync(absolute).filter((child) => child !== ".git")) pending.push(path === "" ? name : join(path, name));
+       entries.push(entry);
+     } catch (error) {
+       entries.push({ path: entry.path, type: "unreadable", mode: 0, content: errorCode(error) });
