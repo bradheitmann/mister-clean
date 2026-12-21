@@ -14,6 +14,7 @@ What changes:
 - customer-tests/README.md: the table's artifact cell, its run command and its pin history line name 2026.12.20-3 and export/2.
 - Generated outputs that the build regenerates from these sources (bin/mister-clean.js, MANIFEST.sha256) when they change.
 - Nothing else. Field-eval cards citing earlier editions are records and are not edited.
+- src/customer-test.test.ts (Amendment 1): the test "applies each patch to the pinned bytes and plans no current run when upstream has none" reads the expected mutant count from customer-tests/model-atlas/registry-join.json's `mutant` list instead of the literal 2. Nothing else in that file changes.
 
 Base: main a005e24. Repair cycles: 1. QA attempts: 2. Review families: 3. Seats (the owner's condition of 2026-12-15; Owner Facts #13, #19, #25): DEV opencode on the Z.ai Coding Plan, glm-5.4 at variant high; ABLATOR Antigravity agy gemini-4-neon at effort high with useG1Credits false; QA Codex gpt-6.3-astra at xhigh through teamclaude --no-mitm. Three model families, pairwise different; QA differs from DEV in model and level. Each in a labelled block in Window 1 of the MODELS-EVALS-CLINIC Rex session, which no seat renames; each identity and level is read from the seat's own session log. Worktree ~/open_protocols/mister-clean-reference/worktrees/mg-atlas-repin-3.
 
@@ -49,3 +50,5 @@ Proofs (each re-openable before acceptance):
    - mutant: n/a (hosted observation).
 
 Out of scope (recorded obligations): a CONSUMERS.tsv row update in model-atlas (its PM adds it after this PM sends the merged commit sha and date); notice to MODEL-TIER-DROP that `canary status --json` is unchanged and the canary now accepts export/2; any use of money facts inside mister-clean; QA-CN-D5 to D7 and the clone-neutral test gaps (their own slice).
+
+Amendment 1 (2026-12-20, before freeze and before any QA, not a repair cycle): DEV found that `pnpm run ci:check` (proof 7) fails on one existing test, src/customer-test.test.ts line 297, which asserts that the real model-atlas manifest plans exactly 2 mutants; this slice's manifest lists 5. That file is added to "What changes" for that one test only. No proof is added or removed; proof 7's file list now includes src/customer-test.test.ts.
