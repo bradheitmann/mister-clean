@@ -1,5 +1,5 @@
 {
-  "commit": "fff264804b39971e4cddacf57ba442b672664b97",
+  "commit": "5688f4786bb24c9df59a1818f11a03c632a772d0",
   "entries": [
     {
       "mode": "100644",
@@ -367,16 +367,16 @@
     },
     {
       "mode": "100644",
-      "object": "dd7fe2f1cb8d4d9b49cbda68e515ab22c71a0780",
+      "object": "7fc3236813914bcf07c1ad177e15c59e55458570",
       "path": "charter/.dispatch/mg-atlas-repin-20261220-3.json",
-      "sha256": "d7e6f4a168e227422277b3e21cdd8ac83f734238131c19ba207f02e527b6c711",
+      "sha256": "e611e6c25f365f4a2d3e3e8615652631b20cdb5bbd2d463d97c4efac518ab172",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "393c0cb8652511cafa6fb71793f44ab4e1ac3866",
+      "object": "b58747d2e84b5d9f1be87138f3032375e84decb8",
       "path": "charter/.dispatch/mg-atlas-repin-20261220-3.sha256",
-      "sha256": "ec74fc8aa5609ea67a7ffacf7495f653060c690e463e0e4cf3efd051cdf69417",
+      "sha256": "8fdea521af2f528ee72d64c5d2f31ecf7faaf1acf75e971cc40a7fa3fd688e79",
       "type": "blob"
     },
     {
@@ -780,9 +780,9 @@
     },
     {
       "mode": "100644",
-      "object": "37be2a9b995ca306f5693f3e23df24324d7bf2e6",
+      "object": "6730f2f7ebfd73d97b0224c7c8915fc11ae508ef",
       "path": "charter/DONE/mg-atlas-repin-20261220-3.md",
-      "sha256": "8f57cfed402adadc0777c014f60caa73fad3c37e558bdee1464763d69ee76f02",
+      "sha256": "ec9f2b59ccf1a80777be54c95eaa4111e95a17381f4ed82c5b1b777cd850e5d0",
       "type": "blob"
     },
     {
@@ -1452,27 +1452,6 @@
     },
     {
       "mode": "100644",
-      "object": "dad68d6064c0428974cb2eb8d0d86862f7fea914",
-      "path": "customer-tests/model-atlas/mutants/money-micro-mismatch.patch",
-      "sha256": "520cb3bab5d8e72feae5b6292b8aa1a79348ab85c8274a75bd85266bfd2e2099",
-      "type": "blob"
-    },
-    {
-      "mode": "100644",
-      "object": "e0085d28998a23ebf336d73b3753fe8ba33674d4",
-      "path": "customer-tests/model-atlas/mutants/money-unpriced-zero.patch",
-      "sha256": "dbe41cd5b575b23d6f9d5a6e43a70f3bf6125f53adf4d84c738463baa35bf1a4",
-      "type": "blob"
-    },
-    {
-      "mode": "100644",
-      "object": "00a849dabe6995fc742bdba09d595faebe634aae",
-      "path": "customer-tests/model-atlas/mutants/money-value-number.patch",
-      "sha256": "9c403078c70fdc95d0810e19c9f6f0ec6f75bd562c23b3e8ad4fdbd46f365f6f",
-      "type": "blob"
-    },
-    {
-      "mode": "100644",
       "object": "d521875e901c4bd1db5c6a857f8b501c6227e96c",
       "path": "customer-tests/model-atlas/mutants/reasoning-levels-unstated.patch",
       "sha256": "c1c06b384420272e96365b0c90c3eec2da887285b4afb0989293b5e64a17b590",
@@ -1480,30 +1459,23 @@
     },
     {
       "mode": "100644",
-      "object": "bacaa82f4d5bd2623c0b1ad76a20eb925eb489fc",
+      "object": "e786b1498b51c931226a07084e1f3df548996cae",
       "path": "customer-tests/model-atlas/registry-join.json",
-      "sha256": "18898814e58db1722a7aff04c2f414665b095ebbb402f32dcfd5604e31e484fe",
+      "sha256": "9be8c509d9b2c88b46830860a75915b942bc99f981a2050d5dbe995825aba22d",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "fb3c95006704c10a61f7154b73cb85be6d6e5445",
+      "object": "ce6083f6f9cc8eb7dd9003b977664681e17d664e",
       "path": "customer-tests/model-atlas/registry-join.test.ts",
-      "sha256": "d6809739f6e49b21f5d1d08b2d4d7f2625b1b00373166f03af20d9935d56a04b",
+      "sha256": "6806ea884c9af1540a83f40e184a86e5f64f45c86b8041150511efdef875a419",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "f84ab2cd73bdc52c89bcb09c8c488a29e8c8458a",
+      "object": "5c8714fb3e446a14fb60ebd28202afd74644e14a",
       "path": "customer-tests/model-atlas/registry-join.ts",
-      "sha256": "43dc40dad384e2c7843366061e751e79ac564d34d4cb77295c1ffa015c516da3",
-      "type": "blob"
-    },
-    {
-      "mode": "100644",
-      "object": "11f15f9f0c26d64cfd05923c8c777bc67891e463",
-      "path": "customer-tests/model-atlas/source-mutants/money-equality-skipped.patch",
-      "sha256": "de63fd04407c034f5806e68d691655552325e3905e3fba2e2d9eb6f2ea9db8c5",
+      "sha256": "eef5fac03936512b100ab9fb8a8e6734445ce72dbfcf26354228a5ff2e9045ce",
       "type": "blob"
     },
     {
@@ -5364,12 +5336,12 @@
       "type": "blob"
     }
   ],
-  "entry_count": 766,
-  "head": "fff264804b39971e4cddacf57ba442b672664b97",
+  "entry_count": 762,
+  "head": "5688f4786bb24c9df59a1818f11a03c632a772d0",
   "kind": "git-commit-tree",
-  "manifest_sha256": "d38d147c9f79f5164ae0800df7add5b429fb0129fbafafb5da809da92d566272",
+  "manifest_sha256": "e79c3484ba47695d2d30d4d375dfde8d169f0330a9d534bca548dcdaf51f9bb0",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-atlas-repin-20261220-3",
-  "tree": "ee8b6d771db8819636ee27c154e9557a2534579d"
+  "tree": "cd6c99107e55a87e55875f1a6adbd146897a23a8"
 }
