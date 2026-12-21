@@ -27,6 +27,13 @@ const competingActor = vi.hoisted(() => ({
 
 type FileSystemCall = (...input: unknown[]) => unknown;
 
+const evidencePath = vi.hoisted(() => ({
+  path: "",
+  afterCreate: undefined as (() => void) | undefined,
+  beforeRemove: undefined as (() => void) | undefined,
+  beforeRename: undefined as (() => void) | undefined,
+}));
+
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   const { join } = await import("node:path");
@@ -38,12 +45,35 @@ vi.mock("node:fs", async (importOriginal) => {
     actual.mkdirSync(actionRoot, { recursive: true, mode: 0o700 });
     actual.writeFileSync(join(actionRoot, competingActor.file), competingActor.content);
   };
+  const evidencePathEvent = (path: unknown, event: "afterCreate" | "beforeRemove" | "beforeRename"): void => {
+    if (evidencePath.path === "" || `${path}` !== evidencePath.path) return;
+    const act = event === "afterCreate"
+      ? evidencePath.afterCreate
+      : event === "beforeRemove"
+        ? evidencePath.beforeRemove
+        : evidencePath.beforeRename;
+    act?.();
+  };
   const wrapped = {
     ...actual,
     mkdirSync: ((path: unknown, options?: unknown): unknown => {
       createCompetingEvidenceDirectory(path);
-      return (actual.mkdirSync as FileSystemCall)(path, options);
+      const created = (actual.mkdirSync as FileSystemCall)(path, options);
+      evidencePathEvent(path, "afterCreate");
+      return created;
     }) as typeof actual.mkdirSync,
+    renameSync: ((path: unknown, to: unknown): unknown => {
+      evidencePathEvent(to, "beforeRename");
+      return (actual.renameSync as FileSystemCall)(path, to);
+    }) as typeof actual.renameSync,
+    rmSync: ((path: unknown, options?: unknown): unknown => {
+      evidencePathEvent(path, "beforeRemove");
+      return (actual.rmSync as FileSystemCall)(path, options);
+    }) as typeof actual.rmSync,
+    rmdirSync: ((path: unknown, options?: unknown): unknown => {
+      evidencePathEvent(path, "beforeRemove");
+      return (actual.rmdirSync as FileSystemCall)(path, options);
+    }) as typeof actual.rmdirSync,
   };
   return { ...wrapped, default: wrapped };
 });
@@ -107,6 +137,22 @@ function debtKey(bundleDirectory: string): string {
   return debt.debt_key;
 }
 
+function populatedDirectory(directory: string, bytes: Buffer): Stats {
+  mkdirSync(directory);
+  mkdirSync(join(directory, "nested"), { mode: 0o750 });
+  writeFileSync(join(directory, "nested", "prior"), bytes);
+  symlinkSync("nested/prior", join(directory, "link"));
+  return lstatSync(directory);
+}
+
+function tree(root: string): string[] {
+  return readdirSync(root, { withFileTypes: true })
+    .flatMap((entry) => (entry.isDirectory()
+      ? tree(join(root, entry.name)).map((nested) => `${entry.name}/${nested}`)
+      : [entry.name]))
+    .sort();
+}
+
 function writeEmptySemanticV2(repository: string, directory: string): {
   readonly packagePath: string;
   readonly policyPath: string;
@@ -156,6 +202,10 @@ afterEach(() => {
   vi.restoreAllMocks();
   competingActor.actionRoot = undefined;
   competingActor.acted = false;
+  evidencePath.path = "";
+  evidencePath.afterCreate = undefined;
+  evidencePath.beforeRemove = undefined;
+  evidencePath.beforeRename = undefined;
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
@@ -826,5 +876,126 @@ describe("public action evidence lifecycle", () => {
     expect(createdAfter.mode).toBe(createdBefore?.mode);
     expect(readdirSync(movedAside).sort()).toEqual(createdEntriesBefore);
     expect(existsSync(lock)).toBe(false);
+  }, 25_000);
+
+  const replacementMoments = [
+    ["right after the begin reserves it", "afterCreate"],
+    ["just before the failed begin removes it", "beforeRemove"],
+  ] as const;
+
+  it.each(replacementMoments)("evidence keep: a populated directory another writer puts at the evidence directory %s survives and the lock is released", async (_, moment) => {
+    const { evidence, repo } = fixture("evidence-writer-timing");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:40:00.000Z"),
+    });
+    const home = realpathSync(prepared.bundleDirectory);
+    const parent = join(home, "action-evidence");
+    const actionRoot = join(parent, "pay-planning");
+    const lock = join(home, ".mister-clean-action.lock.json");
+    const movedAside = join(evidence, "moved-aside");
+    const replacement = join(evidence, "replacement");
+    const keptBytes = Buffer.from([0, 255, 4, 19]);
+    const replacementBefore = populatedDirectory(replacement, keptBytes);
+    let clockCalls = 0;
+    evidencePath.path = actionRoot;
+    evidencePath[moment] = () => {
+      renameSync(actionRoot, movedAside);
+      renameSync(replacement, actionRoot);
+    };
+
+    await expect(beginAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      debtKey: debtKey(prepared.bundleDirectory),
+      kind: "local_edit",
+      target: "planning/done/TASK.md",
+      purpose: "keep a populated directory another writer put at the evidence directory",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: (): Date => {
+        clockCalls += 1;
+        if (clockCalls > 1) throw new Error("late failure after another writer replaced the evidence directory");
+        return new Date("2026-08-26T13:45:00.000Z");
+      },
+    })).rejects.toThrow("late failure after another writer replaced the evidence directory");
+
+    expect(clockCalls).toBe(2);
+    expect(existsSync(actionRoot)).toBe(true);
+    const replacementAfter = lstatSync(actionRoot);
+    expect(replacementAfter.isDirectory()).toBe(true);
+    expect(replacementAfter.dev).toBe(replacementBefore.dev);
+    expect(replacementAfter.ino).toBe(replacementBefore.ino);
+    expect(replacementAfter.mode).toBe(replacementBefore.mode);
+    expect(tree(actionRoot)).toEqual(["link", "nested/prior"]);
+    expect(lstatSync(join(actionRoot, "link")).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(join(actionRoot, "link"))).toBe("nested/prior");
+    expect(readFileSync(join(actionRoot, "link"))).toEqual(keptBytes);
+    expect(readFileSync(join(actionRoot, "nested", "prior"))).toEqual(keptBytes);
+    expect(existsSync(replacement)).toBe(false);
+    expect(readdirSync(parent).sort()).toEqual(["pay-planning"]);
+    expect(existsSync(lock)).toBe(false);
+  }, 25_000);
+
+  it("evidence keep: a begin that fails late, after writing its evidence and before its transaction, leaves no evidence directory, no staging directory and no lock", async () => {
+    const { evidence, repo } = fixture("evidence-late-failure");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:50:00.000Z"),
+    });
+    const home = realpathSync(prepared.bundleDirectory);
+    const parent = join(home, "action-evidence");
+    const actionRoot = join(parent, "pay-planning");
+    const lock = join(home, ".mister-clean-action.lock.json");
+    const bundleFiles = ["closure-bundle.json", "closeout-report.json", "action-manifest.json"].map((name) => join(home, name));
+    const bundleBytesBefore = bundleFiles.map((path) => readFileSync(path));
+    let reserved: string[] | undefined;
+    let stagedNames: string[] = [];
+    let stagedMode: number | undefined;
+    let stagedEntries: string[] = [];
+    let stagedTree: string[] = [];
+    evidencePath.path = lock;
+    evidencePath.beforeRename = () => {
+      reserved = readdirSync(actionRoot).sort();
+      for (const name of readdirSync(parent)) {
+        if (name === "pay-planning") continue;
+        stagedNames = [...stagedNames, name];
+        stagedMode = lstatSync(join(parent, name)).mode & 0o777;
+        stagedEntries = readdirSync(join(parent, name)).sort();
+        stagedTree = tree(join(parent, name));
+      }
+      throw new Error("late failure while rewriting the action lock");
+    };
+
+    await expect(beginAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      debtKey: debtKey(prepared.bundleDirectory),
+      kind: "local_edit",
+      target: "planning/done/TASK.md",
+      purpose: "fail after the evidence is written and before the transaction",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:55:00.000Z"),
+    })).rejects.toThrow("late failure while rewriting the action lock");
+
+    expect(stagedNames).toHaveLength(1);
+    expect(stagedMode).toBe(0o700);
+    expect(stagedEntries).toEqual(["coordination", "hygiene", "lifecycle.json", "pre-snapshot"]);
+    expect(stagedTree).toContain("hygiene/before.json");
+    expect(stagedTree).toContain("coordination/domain-observation.json");
+    expect(stagedTree).toContain("coordination/lane-bootstrap.json");
+    expect(stagedTree.filter((entry) => entry.endsWith("/closure-bundle.json"))).toHaveLength(1);
+    expect(reserved).toEqual([]);
+    expect(existsSync(actionRoot)).toBe(false);
+    expect(readdirSync(parent)).toEqual([]);
+    expect(existsSync(lock)).toBe(false);
+    expect(bundleFiles.map((path) => readFileSync(path))).toEqual(bundleBytesBefore);
   }, 25_000);
 });
