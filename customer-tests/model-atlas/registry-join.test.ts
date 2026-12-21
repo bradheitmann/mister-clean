@@ -230,6 +230,11 @@ describe("model-atlas customer test pin", () => {
     expect(pinRecordProblems(variant)).toEqual([`the Run one: command: expected ${expectedCommand}, found ${runScript} ${typoArgument}`]);
   });
 
+  it("pin record: a Run one: line without a code span is reported as missing", () => {
+    const variant = editedReadme([lineStartingWith(runOneStart), "Run one: see the fixture below."]);
+    expect(pinRecordProblems(variant)).toEqual([`the Run one: command: expected ${expectedCommand}, found <none>`]);
+  });
+
   it("pin record: rows without a delimiter row are not a table", () => {
     const variant = editedReadme([`${lineStartingWith("|---|")}\n`, ""]);
     expect(pinRecordProblems(variant)).toEqual([`the table's artifact cell: expected ${expectedCell}, found <none>`]);
@@ -238,6 +243,11 @@ describe("model-atlas customer test pin", () => {
   it("pin record: a header and a delimiter row of different cell counts are not a table", () => {
     const delimiterLine = lineStartingWith("|---|");
     const variant = editedReadme([`${delimiterLine}\n`, `${delimiterLine.replace(/---\|$/u, "")}\n`]);
+    expect(pinRecordProblems(variant)).toEqual([`the table's artifact cell: expected ${expectedCell}, found <none>`]);
+  });
+
+  it("pin record: an ordinary row under the header is not a delimiter row", () => {
+    const variant = editedReadme([`${lineStartingWith("|---|")}\n`, "| one | two | three | four |\n"]);
     expect(pinRecordProblems(variant)).toEqual([`the table's artifact cell: expected ${expectedCell}, found <none>`]);
   });
 
