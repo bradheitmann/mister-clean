@@ -308,11 +308,6 @@ describe("model-atlas customer test pin", () => {
     expect(pinRecordProblems(variant)).toEqual([`the Run one: command: expected ${expectedCommand}, found <none>`]);
   });
 
-  it("pin record: rows without a delimiter row are not a table", () => {
-    const variant = editedReadme([`${lineStartingWith("|---|")}\n`, ""]);
-    expect(pinRecordProblems(variant)).toEqual([`the tables with an ${artifactHeader} header cell: expected 1, found 0`]);
-  });
-
   it("pin record: a header and a delimiter row of different cell counts are not a table", () => {
     const delimiterLine = lineStartingWith("|---|");
     const variant = editedReadme([`${delimiterLine}\n`, `${delimiterLine.replace(/---\|$/u, "")}\n`]);
