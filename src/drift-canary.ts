@@ -19,7 +19,7 @@ import { formatTimestamp, timestampMillis } from "./timestamp.js";
 
 export const CANARY_POLICY_SCHEMA_ID = "mister-clean.canary-policy/1";
 export const CANARY_EVENT_SCHEMA_ID = "mister-clean.canary-event/1";
-export const ATLAS_EXPORT_SCHEMA_ID = "model-atlas.export/1";
+export const ATLAS_EXPORT_SCHEMA_IDS = ["model-atlas.export/1", "model-atlas.export/2"] as const;
 export const GENESIS_PREV_SHA256 = "0".repeat(64);
 
 export const CANARY_OUTCOMES = ["pass", "drift", "stale", "inconclusive"] as const;
@@ -371,8 +371,13 @@ export function readCanaryAtlas(bytes: Uint8Array): CanaryResult<CanaryAtlas> {
   } catch {
     return failure({ line: null, path: "$", code: "C3_atlas_schema", detail: "the atlas export is not valid JSON" });
   }
-  if (!isRecord(parsed) || parsed.schema !== ATLAS_EXPORT_SCHEMA_ID) {
-    return failure({ line: null, path: "$.schema", code: "C3_atlas_schema", detail: `expected ${ATLAS_EXPORT_SCHEMA_ID}` });
+  if (!isRecord(parsed) || !(ATLAS_EXPORT_SCHEMA_IDS as readonly string[]).includes(parsed.schema)) {
+    return failure({
+      line: null,
+      path: "$.schema",
+      code: "C3_atlas_schema",
+      detail: `expected one of ${ATLAS_EXPORT_SCHEMA_IDS.join(" or ")}, got ${JSON.stringify(isRecord(parsed) ? parsed.schema : parsed)}`,
+    });
   }
   const exportVersion = parsed.export_version;
   if (typeof exportVersion !== "string" || exportVersion.length === 0) {

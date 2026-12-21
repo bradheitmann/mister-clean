@@ -410,19 +410,11 @@ describe("canary freshness", () => {
 
   it("atlas schema: export/2 is read like export/1", () => {
     const first = must(readCanaryAtlas(atlasBytes(freshAtlas())));
-    const export2 = JSON.parse(new TextDecoder().decode(atlasBytes(freshAtlas()))) as Record<string, unknown>;
-    const [route] = export2.records as Record<string, unknown>[];
-    const second = must(
-      readCanaryAtlas(
-        new TextEncoder().encode(
-          JSON.stringify({
-            ...export2,
-            schema: "model-atlas.export/2",
-            records: [{ ...route, is_free: "not read", tariff: { input_usd_per_mtok: { micro_usd_per_mtok: "not read", value: 1 } } }],
-          }),
-        ),
-      ),
+    const export1 = JSON.parse(new TextDecoder().decode(atlasBytes(freshAtlas()))) as { records: Record<string, unknown>[] };
+    const records = export1.records.map((record) =>
+      record.kind === "route" ? { ...record, is_free: "not read", tariff: { input_usd_per_mtok: { micro_usd_per_mtok: "not read", value: 1 } } } : record,
     );
+    const second = must(readCanaryAtlas(new TextEncoder().encode(JSON.stringify({ ...export1, schema: "model-atlas.export/2", records }))));
     expect(second).toEqual({ ...first, sha256: second.sha256 });
     expect(second.sha256).not.toBe(first.sha256);
   });
