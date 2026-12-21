@@ -1,7 +1,7 @@
 {
-  "base_commit": "132571ecdff33b0eab4a5ebdb4899ee4164caddf",
-  "brief_sha256": "daae03776e0df4dfbfb955dcd2b4974c184c851abf19aa07bf326682f57a093e",
-  "done_sha256": "2e08cf2b4942cdbc056c917a0ad627b7e56e5a212a644ca7a0cf6635f4017df2",
+  "base_commit": "c2c8bdebac7ac3d49bce5acadead2f914ae2a85f",
+  "brief_sha256": "3c98a17fad96ba6aab62d89104c5cee2073c04fcf57aa4515fa37f4cae285774",
+  "done_sha256": "adc3408724f8560c1b3207f4b9bac05323c3f7f15aadd8d91a73cebc70a3c667",
   "owner": "PM-MISTER-CLEAN",
   "schema_version": "charter.dispatch/1",
   "slice": "mg-rc1r2-safe-defaults"
