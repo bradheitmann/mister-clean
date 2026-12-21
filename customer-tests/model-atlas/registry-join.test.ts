@@ -170,3 +170,10 @@ it("money: a micro_usd_per_mtok that is not null or a non-negative safe integer 
     ]),
   );
 });
+
+it("money: a priced fact with a null micro_usd_per_mtok fails, naming the record, the fact and the amount the value gives", () => {
+  const path = exportWithRoute({ input_usd_per_mtok: { value: "0.15", micro_usd_per_mtok: null } }, { value: false });
+  expect(failuresOn(path)).toEqual([
+    expect.stringContaining(`${MONEY_ROUTE}: tariff.input_usd_per_mtok micro_usd_per_mtok null differs from value "0.15" times 1000000 (150000)`),
+  ]);
+});
