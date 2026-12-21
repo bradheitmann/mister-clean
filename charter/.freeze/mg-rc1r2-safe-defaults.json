@@ -1,5 +1,5 @@
 {
-  "commit": "773eecbcedcf436527087a60bb31e45a7a0d489e",
+  "commit": "49f682299dedcde41c01f8b0f7c357bf0cb49a86",
   "entries": [
     {
       "mode": "100644",
@@ -3062,9 +3062,9 @@
     },
     {
       "mode": "100644",
-      "object": "c970d21381458b31475f4b388e856b4ca5b55d50",
+      "object": "c17b7986c9fa21004e133836290c94fa3fbe305b",
       "path": "src/closeout/action-lifecycle.test.ts",
-      "sha256": "ae05bedf6c240c36439dcadbc9940496054c207b85f523772af1f0c66dd9f540",
+      "sha256": "889a8840ec1b43a5f3ce7f7b417c751de23b4d0c737edb32d9fddb5246c2a577",
       "type": "blob"
     },
     {
@@ -5400,11 +5400,11 @@
     }
   ],
   "entry_count": 771,
-  "head": "773eecbcedcf436527087a60bb31e45a7a0d489e",
+  "head": "49f682299dedcde41c01f8b0f7c357bf0cb49a86",
   "kind": "git-commit-tree",
-  "manifest_sha256": "573695b709e34a3bc072c7e95ab86cce3b3b45ffcb04d57cd0a69af759969f5c",
+  "manifest_sha256": "4e0f2d546c3f316da13651b90902e279db87e0683be69ce796b366ea078f6ff9",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-rc1r2-safe-defaults",
-  "tree": "368c79847e960c4c45aebc9583df88322187113f"
+  "tree": "4b2fdce65f472cc674729586d05a9dfb70c6de30"
 }
