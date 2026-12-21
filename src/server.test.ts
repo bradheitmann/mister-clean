@@ -13,6 +13,10 @@ import { createMisterCleanServer } from "./server.js";
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
+const PROMPT_MODES = ["CLOSE", "CLEAN", "CONFORM", "GUARD", "AUDIT"] as const;
+
+type PromptName = "mister_clean_closeout" | "mister_clean_orchestration_goal";
+
 describe("Mister Clean MCP server", () => {
   let client: Client;
   let server: ReturnType<typeof createMisterCleanServer>;
@@ -351,5 +355,33 @@ describe("Mister Clean MCP server", () => {
     expect(text).toContain("not evidence of cleanliness");
     expect(text).not.toContain("{repository}");
     expect(text).not.toContain("{mode}");
+  });
+
+  async function promptText(name: PromptName, args: Record<string, string>): Promise<string> {
+    const prompt = await client.getPrompt({ name, arguments: args });
+    const content = prompt.messages[0]?.content;
+    return content?.type === "text" ? content.text : "";
+  }
+
+  it("prompt default: mister_clean_closeout without a mode reads in AUDIT mode, never CLOSE", async () => {
+    const text = await promptText("mister_clean_closeout", { repository: "example-repository" });
+    expect(text).toContain("in AUDIT mode");
+    expect(text).not.toContain("in CLOSE mode");
+  });
+
+  it.each(PROMPT_MODES)("prompt default: mister_clean_closeout given %s explicitly names that mode", async (mode) => {
+    const text = await promptText("mister_clean_closeout", { repository: "example-repository", mode });
+    expect(text, `mister_clean_closeout given ${mode}`).toContain(`in ${mode} mode`);
+  });
+
+  it("prompt default: mister_clean_orchestration_goal without a mode reads in AUDIT mode, never CLOSE", async () => {
+    const text = await promptText("mister_clean_orchestration_goal", { repository: "example-repository" });
+    expect(text).toContain("in `AUDIT` mode");
+    expect(text).not.toContain("in `CLOSE` mode");
+  });
+
+  it.each(PROMPT_MODES)("prompt default: mister_clean_orchestration_goal given %s explicitly names that mode", async (mode) => {
+    const text = await promptText("mister_clean_orchestration_goal", { repository: "example-repository", mode });
+    expect(text, `mister_clean_orchestration_goal given ${mode}`).toContain(`in \`${mode}\` mode`);
   });
 });
