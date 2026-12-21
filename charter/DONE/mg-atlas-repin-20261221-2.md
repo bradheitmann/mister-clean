@@ -64,3 +64,36 @@ Out of scope (recorded obligations):
 - mg-atlas-money-checks: QA-AR-D1, QA-AR-D2, QA-AR-D5 and the ABLATOR money gaps.
 - ABLATOR r2 gaps 2 and 4 of mg-atlas-repin-20261220-3.
 - The full-tree `charter safety` findings recorded as NEEDS_OWNER in STATE UPDATED 13.
+
+Amendment 1 (2026-12-21, repair cycle 1 of 1, after QA attempt 1 rejected bd98340). It is written before any repair code. This amendment holds wherever it differs from the text above, and no proof is added or removed.
+
+QA attempt 1 confirmed three medium defects and one low defect in one place: the `pin record:` test reads the README by loose text matching, so a README that a reader sees differently still passes.
+- QA-AT-D1: an old `Run one:` command passes when the new fixture path appears only in the prose after it.
+- QA-AT-D2: the last non-empty cell, rather than the Artifact column, is compared; an extra delimiter or a further column hides a blank or stale Artifact cell.
+- QA-AT-D3: only the first physical line of the pin history paragraph is read, so a later entry after a soft wrap is missed.
+- QA-AT-D4 (low): a mistyped fixture argument is reported as `found <none>`.
+
+S3 does not apply: these come from one reviewer, and the ABLATOR's G1 to G5 are low test gaps. The repair fixes the class, not the cases: the test reads the README's structure as a reader sees it.
+
+What changes, for customer-tests/model-atlas/registry-join.test.ts only. Nothing else changes.
+- The README is read by one function in that file, with these rules:
+  - The table is the one whose header row has a cell `Artifact`. Cells are split on `|` at the row's edges and between cells. The `model-atlas/registry-join` row must have as many cells as the header row, and the compared cell is the one under `Artifact`.
+  - The `Run one:` value is the first inline code span after `Run one: `. It must equal exactly `bun customer-tests/model-atlas/registry-join.ts <fixture> <sha256>`, where `<fixture>` is the manifest's `fixture` and `<sha256>` is literal text.
+  - The pin history is the paragraph that starts `Pin history: `, up to the next blank line, with each line break inside it read as one space. Its last ` → ` entry must start `<artifact.version> (<updated>`.
+- Each problem names the expected text and the text actually found. `found <none>` appears only when the element is missing.
+- New tests, each titled `pin record: ...`, build a README in memory from the real README and assert that the named problem is reported:
+  - D1: an old run command with the new fixture path in the prose after it;
+  - D2: an extra delimiter that empties the Artifact cell;
+  - D2: a further column carrying the new version while the Artifact cell holds the old one;
+  - D3: a further pin history entry after a soft wrap;
+  - D4: a mistyped fixture argument, reported with the text found.
+- The existing test `pin record: the README names the manifest's pin, run command and date` keeps its title and still reads the real README.
+
+Proof 4 instead reads:
+- reopen: `V customer-tests/model-atlas/registry-join.test.ts` and `V src/customer-test.test.ts` pass with every test in each file executed. `V customer-tests/model-atlas/registry-join.test.ts -t "pin record:"` runs at least six tests, all passing.
+- mutants: (a), (b) and (c) above are unchanged, each RED, on the real README.
+- QA attempt 1's inputs: each of qa1/proof4.log's run-prose, table-empty, table-next and history-wrapped READMEs, written over customer-tests/README.md in a scratch copy, makes `V customer-tests/model-atlas/registry-join.test.ts -t "pin record: the README names"` fail (RED).
+
+The ABLATOR's G1 to G5 (the `current` marker on old and new entries, artifact.name and version coverage by the mutants, and `artifact.fetch` checked only by proof 1) are recorded as low obligations on the next slice touching these files, mg-atlas-repin-20261221-3.
+
+QA attempt 2 is dispatched only after hosted CI `verify` is green on the exact tip that holds the new freeze record.
