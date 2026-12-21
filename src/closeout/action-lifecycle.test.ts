@@ -29,11 +29,11 @@ type FileSystemCall = (...input: unknown[]) => unknown;
 
 vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
-  const { dirname, join } = await import("node:path");
+  const { join } = await import("node:path");
   const createCompetingEvidenceDirectory = (path: unknown): void => {
     const { actionRoot } = competingActor;
     if (actionRoot === undefined || competingActor.acted) return;
-    if (`${path}` !== actionRoot && `${path}` !== dirname(actionRoot)) return;
+    if (`${path}` !== actionRoot) return;
     competingActor.acted = true;
     actual.mkdirSync(actionRoot, { recursive: true, mode: 0o700 });
     actual.writeFileSync(join(actionRoot, competingActor.file), competingActor.content);
