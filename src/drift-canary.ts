@@ -371,7 +371,7 @@ export function readCanaryAtlas(bytes: Uint8Array): CanaryResult<CanaryAtlas> {
   } catch {
     return failure({ line: null, path: "$", code: "C3_atlas_schema", detail: "the atlas export is not valid JSON" });
   }
-  if (!isRecord(parsed) || !(ATLAS_EXPORT_SCHEMA_IDS as readonly string[]).includes(parsed.schema)) {
+  if (!isRecord(parsed) || !(ATLAS_EXPORT_SCHEMA_IDS as readonly unknown[]).includes(parsed.schema)) {
     return failure({
       line: null,
       path: "$.schema",

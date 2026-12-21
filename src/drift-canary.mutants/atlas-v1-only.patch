@@ -1,5 +1,5 @@
 diff --git a/src/drift-canary.ts b/src/drift-canary.ts
-index 3d7ff01..095ff87 100644
+index 188732e..7733d87 100644
 --- a/src/drift-canary.ts
 +++ b/src/drift-canary.ts
 @@ -19,7 +19,7 @@ import { formatTimestamp, timestampMillis } from "./timestamp.js";
