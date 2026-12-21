@@ -1,0 +1,8 @@
+{
+  "base_commit": "132571ecdff33b0eab4a5ebdb4899ee4164caddf",
+  "brief_sha256": "daae03776e0df4dfbfb955dcd2b4974c184c851abf19aa07bf326682f57a093e",
+  "done_sha256": "2e08cf2b4942cdbc056c917a0ad627b7e56e5a212a644ca7a0cf6635f4017df2",
+  "owner": "PM-MISTER-CLEAN",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-rc1r2-safe-defaults"
+}
