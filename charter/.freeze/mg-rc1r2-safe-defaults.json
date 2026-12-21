@@ -1,5 +1,5 @@
 {
-  "commit": "49f682299dedcde41c01f8b0f7c357bf0cb49a86",
+  "commit": "408be8c90d3c6e1dad66884c6e398587ab3d8eae",
   "entries": [
     {
       "mode": "100644",
@@ -94,9 +94,9 @@
     },
     {
       "mode": "100644",
-      "object": "7160dff9140afb6fcee4265d4edf0fe533a562e2",
+      "object": "b4c96b9ec2042352cd855c05ea3d55626efe59b4",
       "path": "MANIFEST.sha256",
-      "sha256": "ee8884489da24ce93b5e585af123b705fbd5ce205f8f9ff5f3bd44f150da4853",
+      "sha256": "1e7224a19f3ab3b17b3fa08d381eca1463b4dea3635610135ee6bbf2621817fe",
       "type": "blob"
     },
     {
@@ -332,9 +332,9 @@
     },
     {
       "mode": "100644",
-      "object": "8051382dd2688befe353a04c7d5f278a907e3209",
+      "object": "f3c33dd929829f3a5d6842ccdd828358fd18b2fc",
       "path": "bin/mister-clean.js",
-      "sha256": "0983f89c637f128f3410897683be4cc31669c97c71e859d0491fa4f9ef4ea344",
+      "sha256": "b08b7b96befcf5a1e2ee34225e6bdbb6a8031d0da6e59a2a2ac2f4167590e403",
       "type": "blob"
     },
     {
@@ -3048,30 +3048,30 @@
     },
     {
       "mode": "100644",
-      "object": "54c61e4fddaf8072ee9429bfcd72769aa348fbd3",
+      "object": "e84bfbfbb8981d517832cb4ae03374a78ac4742b",
       "path": "src/closeout/action-lifecycle.mutants/evidence-dir-always-removed.patch",
-      "sha256": "97fc6f6f483b3af707ac2aa5ad2e9be025c27f40902d050fbfaa363abe0bb7dc",
+      "sha256": "ccfb534efdf0ece70898d6592f284b28a85b9f0ab25de8a6fcd0651adaa748a8",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "ed8ffb3b65a5a25ed2400edb5af1c3a11890f1fc",
+      "object": "f91f3a92f3c9b76c34d8ad76b5d63a2f70f6ee70",
       "path": "src/closeout/action-lifecycle.mutants/evidence-dir-never-removed.patch",
-      "sha256": "e39e67ffaf71f7b048257c72125fb66a5659a3e7c5b386bc734417942e36815d",
+      "sha256": "964d6063d500c8bf5180b1cd50756a8b8addc441a30340d85003208135d4fd74",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "c17b7986c9fa21004e133836290c94fa3fbe305b",
+      "object": "356aeffa1b8cafe659acb257778e6e62e305b6d0",
       "path": "src/closeout/action-lifecycle.test.ts",
-      "sha256": "889a8840ec1b43a5f3ce7f7b417c751de23b4d0c737edb32d9fddb5246c2a577",
+      "sha256": "e7726d2870a4849a630fae342357de623a6d59bbed4c584e0b1a88cfaac4dd63",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "db5670f2620192406e15d24af5bd0374b53913b0",
+      "object": "57f355a9b36c2810002759a050526d570571ad03",
       "path": "src/closeout/action-lifecycle.ts",
-      "sha256": "334f6bb2c5f058cc70efcfbd50646a7cc38ba95992742aa599a44d36070b12c9",
+      "sha256": "f0021c99e884a65f23fc9737e4e8b6aa7bc5da0a616900194d6af490897b0612",
       "type": "blob"
     },
     {
@@ -5400,11 +5400,11 @@
     }
   ],
   "entry_count": 771,
-  "head": "49f682299dedcde41c01f8b0f7c357bf0cb49a86",
+  "head": "408be8c90d3c6e1dad66884c6e398587ab3d8eae",
   "kind": "git-commit-tree",
-  "manifest_sha256": "4e0f2d546c3f316da13651b90902e279db87e0683be69ce796b366ea078f6ff9",
+  "manifest_sha256": "5e6a20ab3c0fb48b31cc7f400f0d8a601e04f2ed6c7055adf39662c3757ec05d",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-rc1r2-safe-defaults",
-  "tree": "4b2fdce65f472cc674729586d05a9dfb70c6de30"
+  "tree": "9f260cf9f5cbde36f46c58fc669753dc10195405"
 }
