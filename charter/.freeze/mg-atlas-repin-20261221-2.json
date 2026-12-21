@@ -1,5 +1,5 @@
 {
-  "commit": "dfe487d8addfc4334413636357fd6da017cf88ce",
+  "commit": "bd98340a6d2615d1fdbda16007633c6ba98abaf3",
   "entries": [
     {
       "mode": "100644",
@@ -1508,9 +1508,9 @@
     },
     {
       "mode": "100644",
-      "object": "e0491d5b6c5d410d992bd82b81fe74bc1b22b7ea",
+      "object": "a031aaa326be5cee607a568cf96e229b0c64be67",
       "path": "customer-tests/model-atlas/registry-join.test.ts",
-      "sha256": "bbd35a2c2abd56ddc50f5a79ada6007b96de13b0483cba792aa6dc6ae8f921a8",
+      "sha256": "03266941d75ddf468d1bd7457601632d85efc20b203419c5dcde4ba1dc625431",
       "type": "blob"
     },
     {
@@ -5386,11 +5386,11 @@
     }
   ],
   "entry_count": 769,
-  "head": "dfe487d8addfc4334413636357fd6da017cf88ce",
+  "head": "bd98340a6d2615d1fdbda16007633c6ba98abaf3",
   "kind": "git-commit-tree",
-  "manifest_sha256": "415b8196eaf1d80d5422db56a1a78518df3d44e8cddaec471540bf90af80e882",
+  "manifest_sha256": "c8d0c742bdb48e454d78a9e50e9bebba651691a0aa36c0fce586731b8bc3f6ac",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-atlas-repin-20261221-2",
-  "tree": "228deda473f1985fdf779f32af56a72795ce57ba"
+  "tree": "8d0da11a6a653d41fdfe259c489c1814368615bd"
 }
