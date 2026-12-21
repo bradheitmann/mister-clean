@@ -1,12 +1,14 @@
 diff --git a/src/closeout/action-lifecycle.ts b/src/closeout/action-lifecycle.ts
-index bb62912..57125b2 100644
+index 57f355a..479fb57 100644
 --- a/src/closeout/action-lifecycle.ts
 +++ b/src/closeout/action-lifecycle.ts
-@@ -1157,7 +1157,6 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+@@ -1173,9 +1173,6 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
      };
    } catch (error) {
-     rmSync(lockPath(context), { force: true });
--    if (createdActionRoot) rmSync(actionRoot, { force: true, recursive: true });
-     throw error;
-   }
- }
+     try {
+-      if (createdActionRoot !== undefined && isCreatedActionRoot(createdActionRoot)) {
+-        rmSync(actionRoot, { force: true, recursive: true });
+-      }
+     } finally {
+       rmSync(lockPath(context), { force: true });
+     }
