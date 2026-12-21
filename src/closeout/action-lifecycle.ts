@@ -957,7 +957,6 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
   const actionRoot = join(context.base, "action-evidence", options.id);
   let createdActionRoot = false;
   try {
-    if (existsSync(actionRoot)) throw new Error(`action evidence directory already exists: ${actionRoot}`);
     mkdirSync(dirname(actionRoot), { recursive: true, mode: 0o700 });
     try {
       mkdirSync(actionRoot, { mode: 0o700 });
