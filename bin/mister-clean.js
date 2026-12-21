@@ -30969,9 +30969,11 @@ async function beginAction(options) {
   };
   writeExclusive(lockPath(context), lock);
   const actionRoot = join17(context.base, "action-evidence", options.id);
+  let createdActionRoot = false;
   try {
     if (existsSync11(actionRoot)) throw new Error(`action evidence directory already exists: ${actionRoot}`);
     mkdirSync6(actionRoot, { recursive: true, mode: 448 });
+    createdActionRoot = true;
     const branch = currentBranch(context.repository);
     const beforeHygiene = captureActionHygiene(context.repository, { now });
     if (beforeHygiene.processes.status !== "complete") {
@@ -31160,7 +31162,7 @@ async function beginAction(options) {
     };
   } catch (error) {
     rmSync5(lockPath(context), { force: true });
-    rmSync5(actionRoot, { force: true, recursive: true });
+    if (createdActionRoot) rmSync5(actionRoot, { force: true, recursive: true });
     throw error;
   }
 }
