@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, renameSync, rmSync, symlinkSync, writeFileSync, type Stats } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -744,6 +744,87 @@ describe("public action evidence lifecycle", () => {
     expect(readFileSync(join(actionRoot, competingActor.file), "utf8")).toBe(competingActor.content);
     expect(refusal).toBeInstanceOf(Error);
     expect(refusal).toMatchObject({ message: `action evidence directory already exists: ${actionRoot}` });
+    expect(existsSync(lock)).toBe(false);
+  }, 25_000);
+
+  it("evidence keep: a begin that fails after another writer replaced its evidence directory keeps the replacement and releases its lock", async () => {
+    const { evidence, repo } = fixture("evidence-replaced");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:30:00.000Z"),
+    });
+    const key = debtKey(prepared.bundleDirectory);
+    const lock = join(prepared.bundleDirectory, ".mister-clean-action.lock.json");
+    const actionRoot = join(realpathSync(prepared.bundleDirectory), "action-evidence", "pay-planning");
+    const base = dirname(evidence);
+    const movedAside = join(base, "moved-aside");
+    const replacement = join(base, "replacement");
+    const keptFile = "prior-evidence.txt";
+    const keptNestedFile = join("nested", "before.json");
+    const keptLink = "link";
+    mkdirSync(join(replacement, "nested"), { recursive: true });
+    writeFileSync(join(replacement, keptFile), "prior evidence bytes\n\x00\xff kept\n");
+    writeFileSync(join(replacement, keptNestedFile), "{\"kept\":true}\n");
+    symlinkSync(keptFile, join(replacement, keptLink));
+    const keptBytes = readFileSync(join(replacement, keptFile));
+    const keptNestedBytes = readFileSync(join(replacement, keptNestedFile));
+    const entriesBefore = readdirSync(replacement).sort();
+    const nestedEntriesBefore = readdirSync(join(replacement, "nested")).sort();
+    const replacementBefore = lstatSync(replacement);
+    expect(existsSync(actionRoot)).toBe(false);
+    expect(existsSync(lock)).toBe(false);
+    let clockCalls = 0;
+    let createdBefore: Stats | undefined;
+    let createdEntriesBefore: string[] | undefined;
+
+    await expect(beginAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      debtKey: key,
+      kind: "local_edit",
+      target: "planning/done/TASK.md",
+      purpose: "fail after another writer replaced the evidence directory",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: (): Date => {
+        clockCalls += 1;
+        if (clockCalls === 1) return new Date("2026-08-26T13:35:00.000Z");
+        expect(existsSync(lock)).toBe(true);
+        createdBefore = lstatSync(actionRoot);
+        createdEntriesBefore = readdirSync(actionRoot).sort();
+        expect(createdBefore.isDirectory()).toBe(true);
+        renameSync(actionRoot, movedAside);
+        renameSync(replacement, actionRoot);
+        expect(lstatSync(movedAside).ino).toBe(createdBefore.ino);
+        expect(lstatSync(actionRoot).ino).toBe(replacementBefore.ino);
+        throw new Error("clock failed after another writer replaced the evidence directory");
+      },
+    })).rejects.toThrow("clock failed after another writer replaced the evidence directory");
+
+    expect(clockCalls).toBe(2);
+    expect(existsSync(actionRoot)).toBe(true);
+    const replacementAfter = lstatSync(actionRoot);
+    expect(replacementAfter.isDirectory()).toBe(true);
+    expect(replacementAfter.dev).toBe(replacementBefore.dev);
+    expect(replacementAfter.ino).toBe(replacementBefore.ino);
+    expect(replacementAfter.mode).toBe(replacementBefore.mode);
+    expect(readdirSync(actionRoot).sort()).toEqual(entriesBefore);
+    expect(readFileSync(join(actionRoot, keptFile))).toEqual(keptBytes);
+    expect(readdirSync(join(actionRoot, "nested")).sort()).toEqual(nestedEntriesBefore);
+    expect(readFileSync(join(actionRoot, keptNestedFile))).toEqual(keptNestedBytes);
+    expect(lstatSync(join(actionRoot, keptLink)).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(join(actionRoot, keptLink))).toBe(keptFile);
+    expect(readFileSync(join(actionRoot, keptLink))).toEqual(keptBytes);
+    expect(existsSync(replacement)).toBe(false);
+    const createdAfter = lstatSync(movedAside);
+    expect(createdAfter.isDirectory()).toBe(true);
+    expect(createdAfter.dev).toBe(createdBefore?.dev);
+    expect(createdAfter.ino).toBe(createdBefore?.ino);
+    expect(createdAfter.mode).toBe(createdBefore?.mode);
+    expect(readdirSync(movedAside).sort()).toEqual(createdEntriesBefore);
     expect(existsSync(lock)).toBe(false);
   }, 25_000);
 });
