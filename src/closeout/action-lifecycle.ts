@@ -73,6 +73,7 @@ import {
   stagedEvidencePath,
   text,
   transactionalWrite,
+  unpublishEvidenceStaging,
   writeEvidenceRecord,
   writeExclusive,
   type BundleContext,
@@ -968,6 +969,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
   const actionRoot = join(context.base, evidencePrefix);
   let reservationCreated = false;
   let staging: EvidenceStaging | undefined;
+  let published = false;
   try {
     mkdirSync(dirname(actionRoot), { recursive: true, mode: 0o700 });
     try {
@@ -1175,8 +1177,9 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     const bundle = rehashBundle(context.bundle, report, manifest, context.base);
     lock.bundle_sha256 = digestBytes(jsonBytes(bundle));
     replaceJson(lockPath(context), lock);
-    await transactionalWrite(context, { report, manifest, bundle }, options.runtimeAttestation);
     renameSync(staging.directory, actionRoot);
+    published = true;
+    await transactionalWrite(context, { report, manifest, bundle }, options.runtimeAttestation);
     return {
       actionId: options.id,
       bundleDirectory: context.base,
@@ -1186,8 +1189,9 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     };
   } catch (error) {
     try {
-      if (staging !== undefined) discardEvidenceStaging(staging);
-      if (reservationCreated) removeEmptyDirectory(actionRoot);
+      const unpublished = staging === undefined || !published || unpublishEvidenceStaging(staging);
+      if (staging !== undefined && unpublished) discardEvidenceStaging(staging);
+      if (reservationCreated && unpublished) removeEmptyDirectory(actionRoot);
     } finally {
       rmSync(lockPath(context), { force: true });
     }

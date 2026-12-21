@@ -198,6 +198,15 @@ export function discardEvidenceStaging(staging: EvidenceStaging): void {
   }
 }
 
+export function unpublishEvidenceStaging(staging: EvidenceStaging): boolean {
+  try {
+    renameSync(staging.target, staging.directory);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function digestRef(base: string, path: string, staging?: EvidenceStaging): JsonObject {
   const absolute = staging === undefined ? resolveContained(base, path, "evidence path") : stagedEvidencePath(staging, path);
   return { path, sha256: sha256File(absolute) };
