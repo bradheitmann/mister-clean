@@ -30148,7 +30148,7 @@ function resolveContained(base, candidate, label) {
   }
   return absolute2;
 }
-function stagedPath(staging, path) {
+function stagedEvidencePath(staging, path) {
   const published = resolveContained(staging.base, path, "action evidence path");
   const nested = relative16(staging.target, published);
   if (nested === ".." || nested.startsWith(`..${sep16}`) || isAbsolute20(nested)) {
@@ -30173,12 +30173,17 @@ function openEvidenceStaging(base, prefix) {
   mkdirSync5(directory, { mode: 448 });
   return { base, prefix, directory, target, files: /* @__PURE__ */ new Map(), directories: [directory] };
 }
-function stageEvidenceDirectory(staging, path) {
-  const directory = stagedPath(staging, path);
-  createStagedDirectories(staging, directory);
-  return directory;
+function observedPath2(path) {
+  try {
+    return lstatSync13(path);
+  } catch {
+    return void 0;
+  }
 }
 function stageEvidenceTree(staging, root) {
+  const observed = observedPath2(root);
+  if (observed === void 0 || !observed.isDirectory()) return;
+  if (!staging.directories.includes(root)) staging.directories.push(root);
   let names;
   try {
     names = readdirSync9(root);
@@ -30187,17 +30192,12 @@ function stageEvidenceTree(staging, root) {
   }
   for (const name of names) {
     const path = join16(root, name);
-    let observed;
-    try {
-      observed = lstatSync13(path);
-    } catch {
-      continue;
-    }
-    if (observed.isDirectory()) {
-      if (!staging.directories.includes(path)) staging.directories.push(path);
+    const entry = observedPath2(path);
+    if (entry === void 0) continue;
+    if (entry.isDirectory()) {
       stageEvidenceTree(staging, path);
-    } else if (observed.isFile() && !staging.files.has(path)) {
-      staging.files.set(path, observed);
+    } else if (entry.isFile() && !staging.files.has(path)) {
+      staging.files.set(path, entry);
     }
   }
 }
@@ -30222,11 +30222,11 @@ function discardEvidenceStaging(staging) {
   }
 }
 function digestRef2(base, path, staging) {
-  const absolute2 = staging === void 0 ? resolveContained(base, path, "evidence path") : stagedPath(staging, path);
+  const absolute2 = staging === void 0 ? resolveContained(base, path, "evidence path") : stagedEvidencePath(staging, path);
   return { path, sha256: sha256File2(absolute2) };
 }
 function writeEvidenceRecord(context, path, record5, staging) {
-  const absolute2 = staging === void 0 ? resolveContained(context.base, path, "action evidence path") : stagedPath(staging, path);
+  const absolute2 = staging === void 0 ? resolveContained(context.base, path, "action evidence path") : stagedEvidencePath(staging, path);
   if (staging === void 0) mkdirSync5(dirname14(absolute2), { recursive: true, mode: 448 });
   else createStagedDirectories(staging, dirname14(absolute2));
   writeFileSync6(absolute2, jsonBytes(record5), { encoding: "utf8", mode: 384, flag: "wx" });
@@ -31091,7 +31091,7 @@ async function beginAction(options) {
       "semantic_boundary",
       "semantic_trust_policy"
     );
-    const preHome = stageEvidenceDirectory(staging, `${evidencePrefix}/pre-snapshot`);
+    const preHome = stagedEvidencePath(staging, `${evidencePrefix}/pre-snapshot`);
     let pre;
     try {
       pre = await prepareSnapshot(
