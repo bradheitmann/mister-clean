@@ -24,7 +24,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
-const EXPECTED_SCHEMA = "model-atlas.export/1";
+const EXPECTED_SCHEMA = "model-atlas.export/2";
 const RECORD_ID = /^[a-z0-9][a-z0-9.-]*$/u;
 
 type Json = null | boolean | number | string | Json[] | { readonly [key: string]: Json };
