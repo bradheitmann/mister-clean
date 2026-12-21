@@ -37,7 +37,7 @@ afterEach(() => {
 type Lines = readonly string[];
 type Found = string | undefined;
 type RowLine = { line: number; text: string };
-type PinTable = { header: string[]; rows: string[][]; rowLines: ReadonlyArray<RowLine> };
+type PinTable = { line: number; header: string[]; rows: string[][]; rowLines: ReadonlyArray<RowLine> };
 
 function cells(row: string): string[] {
   return row.trim().replace(/^\|/u, "").replace(/\|$/u, "").split("|").map((cell) => cell.trim());
@@ -54,15 +54,21 @@ function tableIn(block: ReadonlyArray<RowLine>): PinTable | undefined {
   const headerCells = cells(header.text);
   const delimiterCells = cells(delimiter.text);
   if (!headerCells.includes(artifactHeader) || delimiterCells.length !== headerCells.length || !delimiterCells.every(isDelimiterCell)) return undefined;
-  return { header: headerCells, rows: block.slice(2).map((row) => cells(row.text)), rowLines: block };
+  return { line: header.line, header: headerCells, rows: block.slice(2).map((row) => cells(row.text)), rowLines: block };
 }
 
-function artifactTables(lines: Lines): PinTable[] {
+function canOpenTable(lines: Lines, index: number): boolean {
+  const above = lines[index - 1]?.trim() ?? "";
+  return above === "" || /^#{1,6} /u.test(above);
+}
+
+function artifactTables(lines: Lines): { tables: PinTable[]; glued: PinTable[] } {
   const tables: PinTable[] = [];
+  const glued: PinTable[] = [];
   let block: RowLine[] = [];
   const flush = () => {
     const table = tableIn(block);
-    if (table !== undefined) tables.push(table);
+    if (table !== undefined) (canOpenTable(lines, table.line - 1) ? tables : glued).push(table);
     block = [];
   };
   lines.forEach((text, index) => {
@@ -73,7 +79,7 @@ function artifactTables(lines: Lines): PinTable[] {
     flush();
   });
   flush();
-  return tables;
+  return { tables, glued };
 }
 
 function paragraphAt(lines: Lines, start: number): string {
@@ -126,7 +132,9 @@ function tableProblems(table: PinTable): string[] {
   if (escapedPipes.length > 0) {
     return escapedPipes.map((row) => `the table's row on line ${row.line}: expected no \\|, found \\|`);
   }
-  const row = table.rows.find((candidate) => candidate[0] === rowName);
+  const named = table.rows.filter((candidate) => candidate[0] === rowName);
+  if (named.length !== 1) return countProblem(`the rows named ${rowName}`, named.length);
+  const row = named[0];
   const artifactCell = row === undefined ? undefined : row[table.header.indexOf(artifactHeader)];
   const problems: string[] = [];
   if (row !== undefined && row.length !== table.header.length) {
@@ -163,14 +171,15 @@ function pinRecordProblems(readme: string): string[] {
     ...fenceLines(lines).map(({ line, fence }) => `the README's fenced code block on line ${line}: expected none, found ${fence}`),
   ];
   if (unreadable.length > 0) return unreadable;
-  const tables = artifactTables(lines);
+  const { tables, glued } = artifactTables(lines);
   const runOneLines = linesStartingWith(lines, runOneStart);
   const historyLines = linesStartingWith(lines, historyStart);
   const table = tables.length === 1 ? tables[0] : undefined;
   const runOneLine = runOneLines.length === 1 ? runOneLines[0] : undefined;
   const historyLine = historyLines.length === 1 ? historyLines[0] : undefined;
   return [
-    ...countProblem(`the tables with an ${artifactHeader} header cell`, tables.length),
+    ...glued.map((gluedTable) => `the table with an ${artifactHeader} header cell on line ${gluedTable.line}: expected a blank line or a heading on the line above, found text on line ${gluedTable.line - 1}`),
+    ...(glued.length === 0 ? countProblem(`the tables with an ${artifactHeader} header cell`, tables.length) : []),
     ...countProblem("the Run one paragraphs", runOneLines.length),
     ...countProblem("the Pin history paragraphs", historyLines.length),
     ...(table === undefined ? [] : tableProblems(table)),
@@ -218,6 +227,12 @@ describe("model-atlas customer test pin", () => {
     const line = readme.split("\n").find((candidate) => candidate.startsWith(prefix));
     if (line === undefined) throw new Error(`no README line starts with ${prefix}`);
     return line;
+  }
+
+  function lineNumberStartingWith(text: string, prefix: string): number {
+    const index = text.split("\n").findIndex((candidate) => candidate.startsWith(prefix));
+    if (index === -1) throw new Error(`no README line starts with ${prefix}`);
+    return index + 1;
   }
 
   function editedReadme(...edits: ReadonlyArray<readonly [string, string]>): string {
@@ -367,6 +382,28 @@ describe("model-atlas customer test pin", () => {
     const rowLineNumber = readme.split("\n").indexOf(lineStartingWith(`| ${rowName} |`)) + 1;
     const variant = editedReadme(["`<id>@<export_version>`", "`<id>\\|<export_version>`"]);
     expect(pinRecordProblems(variant)).toEqual([`the table's row on line ${rowLineNumber}: expected no \\|, found \\|`]);
+  });
+
+  it("pin record: a table glued to the text line above it is reported, and is not a table", () => {
+    const introLine = lineStartingWith("Tests this repository keeps");
+    const variant = editedReadme([`${introLine}\n\n`, `${introLine}\n`]);
+    const headerLine = lineNumberStartingWith(variant, "| Test |");
+    expect(pinRecordProblems(variant)).toEqual([
+      `the table with an ${artifactHeader} header cell on line ${headerLine}: expected a blank line or a heading on the line above, found text on line ${headerLine - 1}`,
+    ]);
+  });
+
+  it("pin record: a heading on the line above the table leaves it a table", () => {
+    const introLine = lineStartingWith("Tests this repository keeps");
+    const variant = editedReadme([`${introLine}\n\n`, `${introLine}\n## Tests\n`]);
+    expect(pinRecordProblems(variant)).toEqual([]);
+  });
+
+  it("pin record: a second row named model-atlas/registry-join is reported by count", () => {
+    const decoyRow = `| ${rowName} | the model-facts registry, listed twice | listed twice | ${staleCell} |\n`;
+    const delimiterLine = lineStartingWith("|---|");
+    const variant = editedReadme([`${delimiterLine}\n`, `${delimiterLine}\n${decoyRow}`]);
+    expect(pinRecordProblems(variant)).toEqual([`the rows named ${rowName}: expected 1, found 2`]);
   });
 });
 
