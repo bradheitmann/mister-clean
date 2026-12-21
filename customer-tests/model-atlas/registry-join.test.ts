@@ -130,3 +130,23 @@ it("money: a fact missing micro_usd_per_mtok fails, naming the record, the fact 
   const path = exportWithRoute({ output_usd_per_mtok: { value: "0.15" } }, { value: false });
   expect(failuresOn(path)).toEqual([expect.stringContaining(`${MONEY_ROUTE}: tariff.output_usd_per_mtok has no micro_usd_per_mtok (value "0.15")`)]);
 });
+
+it("money: a malformed decimal string fails, naming the record, the fact and the string seen", () => {
+  const malformed = [
+    ["01", 1000000, false],
+    ["1.", 1000000, false],
+    ["1.1234567", 11234567, false],
+    ["-1", 1000000, false],
+    ["1e2", 1000000, false],
+    [" 1", 1000000, false],
+    ["", 0, true],
+  ] as const;
+  const refusals = malformed.map(([value, micro_usd_per_mtok, free]) =>
+    failuresOn(exportWithRoute({ input_usd_per_mtok: { value, micro_usd_per_mtok } }, { value: free })),
+  );
+  expect(refusals).toEqual(
+    malformed.map(([value]) => [
+      expect.stringContaining(`${MONEY_ROUTE}: tariff.input_usd_per_mtok value ${JSON.stringify(value)} is not a decimal string matching `),
+    ]),
+  );
+});
