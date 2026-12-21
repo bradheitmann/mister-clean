@@ -30221,6 +30221,14 @@ function discardEvidenceStaging(staging) {
     removeEmptyDirectory(directory);
   }
 }
+function unpublishEvidenceStaging(staging) {
+  try {
+    renameSync2(staging.target, staging.directory);
+    return true;
+  } catch {
+    return false;
+  }
+}
 function digestRef2(base, path, staging) {
   const absolute2 = staging === void 0 ? resolveContained(base, path, "evidence path") : stagedEvidencePath(staging, path);
   return { path, sha256: sha256File2(absolute2) };
@@ -31052,6 +31060,7 @@ async function beginAction(options) {
   const actionRoot = join17(context.base, evidencePrefix);
   let reservationCreated = false;
   let staging;
+  let published = false;
   try {
     mkdirSync6(dirname15(actionRoot), { recursive: true, mode: 448 });
     try {
@@ -31250,8 +31259,9 @@ async function beginAction(options) {
     const bundle = rehashBundle(context.bundle, report, manifest2, context.base);
     lock.bundle_sha256 = digestBytes(jsonBytes(bundle));
     replaceJson(lockPath(context), lock);
-    await transactionalWrite(context, { report, manifest: manifest2, bundle }, options.runtimeAttestation);
     renameSync3(staging.directory, actionRoot);
+    published = true;
+    await transactionalWrite(context, { report, manifest: manifest2, bundle }, options.runtimeAttestation);
     return {
       actionId: options.id,
       bundleDirectory: context.base,
@@ -31261,8 +31271,9 @@ async function beginAction(options) {
     };
   } catch (error) {
     try {
-      if (staging !== void 0) discardEvidenceStaging(staging);
-      if (reservationCreated) removeEmptyDirectory(actionRoot);
+      const unpublished = staging === void 0 || !published || unpublishEvidenceStaging(staging);
+      if (staging !== void 0 && unpublished) discardEvidenceStaging(staging);
+      if (reservationCreated && unpublished) removeEmptyDirectory(actionRoot);
     } finally {
       rmSync5(lockPath(context), { force: true });
     }
