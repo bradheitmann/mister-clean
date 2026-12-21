@@ -13,7 +13,6 @@ const fixture = resolve(repositoryRoot, spec.fixture);
 const script = join(here, "registry-join.ts");
 const scratch: string[] = [];
 const MONEY_ROUTE = "route.money-fixture";
-const MONEY_PROVENANCE = { kind: "documented", last_verified: "2026-12-20", source: "test" };
 
 function run(args: string[]) {
   return spawnSync("bun", [script, ...args], { cwd: repositoryRoot, encoding: "utf8" });
@@ -22,10 +21,6 @@ function run(args: string[]) {
 afterEach(() => {
   for (const root of scratch.splice(0)) rmSync(root, { recursive: true, force: true });
 });
-
-function moneyFact(fields: Record<string, unknown>): Record<string, unknown> {
-  return { ...MONEY_PROVENANCE, ...fields };
-}
 
 function exportWithRoute(tariff: Record<string, unknown>, isFree: unknown): string {
   const root = mkdtempSync(join(tmpdir(), "mister-clean-registry-join-"));
@@ -82,19 +77,19 @@ it("schema: export/1 is refused naming the schema seen and model-atlas.export/2"
 it("money: a priced fact passes", () => {
   const priced = [["0.15", 150000], ["1.0", 1000000], ["0.0028", 2800], ["0.000001", 1], ["12", 12000000]] as const;
   for (const [value, micro] of priced) {
-    const result = run([exportWithRoute({ input_usd_per_mtok: moneyFact({ value, micro_usd_per_mtok: micro }) }, moneyFact({ value: false }))]);
+    const result = run([exportWithRoute({ input_usd_per_mtok: { value, micro_usd_per_mtok: micro } }, { value: false })]);
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
   }
 });
 
 it("money: a JSON-number value fails, naming the record, the fact and the value seen", () => {
-  const path = exportWithRoute({ input_usd_per_mtok: moneyFact({ value: 0.15, micro_usd_per_mtok: 150000 }) }, moneyFact({ value: false }));
+  const path = exportWithRoute({ input_usd_per_mtok: { value: 0.15, micro_usd_per_mtok: 150000 } }, { value: false });
   expect(failuresOn(path)).toEqual([expect.stringContaining(`${MONEY_ROUTE}: tariff.input_usd_per_mtok value 0.15 is not a decimal string`)]);
 });
 
 it("money: a mismatch fails, naming the record, the fact, the amount seen and the amount the value gives", () => {
-  const path = exportWithRoute({ input_usd_per_mtok: moneyFact({ value: "0.15", micro_usd_per_mtok: 150001 }) }, moneyFact({ value: false }));
+  const path = exportWithRoute({ input_usd_per_mtok: { value: "0.15", micro_usd_per_mtok: 150001 } }, { value: false });
   expect(failuresOn(path)).toEqual([
     expect.stringContaining(`${MONEY_ROUTE}: tariff.input_usd_per_mtok micro_usd_per_mtok 150001 differs from value "0.15" times 1000000 (150000)`),
   ]);
@@ -102,15 +97,15 @@ it("money: a mismatch fails, naming the record, the fact, the amount seen and th
 
 it("money: an unpriced null passes", () => {
   const result = run([
-    exportWithRoute({ cached_input_usd_per_mtok: moneyFact({ unknown: "no cached-input rate is published", micro_usd_per_mtok: null }) }, moneyFact({ value: false })),
+    exportWithRoute({ cached_input_usd_per_mtok: { unknown: "no cached-input rate is published", micro_usd_per_mtok: null } }, { value: false }),
   ]);
   expect(result.stderr).toBe("");
   expect(result.status).toBe(0);
 });
 
 it("money: an unpriced 0 on a paid route fails, naming the route that is not free", () => {
-  for (const isFree of [moneyFact({ value: false }), undefined]) {
-    const path = exportWithRoute({ cached_input_usd_per_mtok: moneyFact({ unknown: "no cached-input rate is published", micro_usd_per_mtok: 0 }) }, isFree);
+  for (const isFree of [{ value: false }, undefined]) {
+    const path = exportWithRoute({ cached_input_usd_per_mtok: { unknown: "no cached-input rate is published", micro_usd_per_mtok: 0 } }, isFree);
     expect(failuresOn(path)).toContainEqual(expect.stringContaining(`${MONEY_ROUTE}: tariff.cached_input_usd_per_mtok micro_usd_per_mtok 0 on a route that is not free`));
   }
 });
@@ -118,8 +113,8 @@ it("money: an unpriced 0 on a paid route fails, naming the route that is not fre
 it("money: a 0 on a free route passes", () => {
   const result = run([
     exportWithRoute(
-      { input_usd_per_mtok: moneyFact({ value: "0", micro_usd_per_mtok: 0 }), cached_input_usd_per_mtok: moneyFact({ unknown: "no cached-input rate is published", micro_usd_per_mtok: null }) },
-      moneyFact({ value: true }),
+      { input_usd_per_mtok: { value: "0", micro_usd_per_mtok: 0 }, cached_input_usd_per_mtok: { unknown: "no cached-input rate is published", micro_usd_per_mtok: null } },
+      { value: true },
     ),
   ]);
   expect(result.stderr).toBe("");
@@ -127,11 +122,11 @@ it("money: a 0 on a free route passes", () => {
 });
 
 it("money: a priced 0 on a paid route fails, naming the route that is not free", () => {
-  const path = exportWithRoute({ input_usd_per_mtok: moneyFact({ value: "0", micro_usd_per_mtok: 0 }) }, moneyFact({ value: false }));
+  const path = exportWithRoute({ input_usd_per_mtok: { value: "0", micro_usd_per_mtok: 0 } }, { value: false });
   expect(failuresOn(path)).toEqual([expect.stringContaining(`${MONEY_ROUTE}: tariff.input_usd_per_mtok micro_usd_per_mtok 0 on a route that is not free (is_free.value false)`)]);
 });
 
 it("money: a fact missing micro_usd_per_mtok fails, naming the record, the fact and the value seen", () => {
-  const path = exportWithRoute({ output_usd_per_mtok: moneyFact({ value: "0.15" }) }, moneyFact({ value: false }));
+  const path = exportWithRoute({ output_usd_per_mtok: { value: "0.15" } }, { value: false });
   expect(failuresOn(path)).toEqual([expect.stringContaining(`${MONEY_ROUTE}: tariff.output_usd_per_mtok has no micro_usd_per_mtok (value "0.15")`)]);
 });
