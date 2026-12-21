@@ -30066,6 +30066,7 @@ function auditRepositoryBoundaries(rootInput) {
 import { randomUUID as randomUUID6 } from "crypto";
 import {
   existsSync as existsSync11,
+  lstatSync as lstatSync13,
   mkdirSync as mkdirSync6,
   realpathSync as realpathSync9,
   rmSync as rmSync5,
@@ -30969,7 +30970,15 @@ async function beginAction(options) {
   };
   writeExclusive(lockPath(context), lock);
   const actionRoot = join17(context.base, "action-evidence", options.id);
-  let createdActionRoot = false;
+  const isCreatedActionRoot = (created) => {
+    try {
+      const current = lstatSync13(actionRoot);
+      return current.isDirectory() && current.dev === created.dev && current.ino === created.ino;
+    } catch {
+      return false;
+    }
+  };
+  let createdActionRoot;
   try {
     mkdirSync6(dirname15(actionRoot), { recursive: true, mode: 448 });
     try {
@@ -30979,7 +30988,7 @@ async function beginAction(options) {
       if (code !== "EEXIST") throw error;
       throw new Error(`action evidence directory already exists: ${actionRoot}`);
     }
-    createdActionRoot = true;
+    createdActionRoot = lstatSync13(actionRoot);
     const branch = currentBranch(context.repository);
     const beforeHygiene = captureActionHygiene(context.repository, { now });
     if (beforeHygiene.processes.status !== "complete") {
@@ -31167,8 +31176,13 @@ async function beginAction(options) {
       state: "open"
     };
   } catch (error) {
-    rmSync5(lockPath(context), { force: true });
-    if (createdActionRoot) rmSync5(actionRoot, { force: true, recursive: true });
+    try {
+      if (createdActionRoot !== void 0 && isCreatedActionRoot(createdActionRoot)) {
+        rmSync5(actionRoot, { force: true, recursive: true });
+      }
+    } finally {
+      rmSync5(lockPath(context), { force: true });
+    }
     throw error;
   }
 }
@@ -31458,7 +31472,7 @@ import { spawn as spawn3 } from "child_process";
 import { createHash as createHash25 } from "crypto";
 import {
   closeSync as closeSync6,
-  lstatSync as lstatSync13,
+  lstatSync as lstatSync14,
   mkdirSync as mkdirSync7,
   mkdtempSync as mkdtempSync3,
   openSync as openSync6,
@@ -32601,7 +32615,7 @@ function fileSha256(path) {
 }
 function treeEntry(absolute2, path) {
   try {
-    const stats = lstatSync13(absolute2);
+    const stats = lstatSync14(absolute2);
     const mode = stats.mode & 4095;
     if (stats.isSymbolicLink()) return { path, type: "symlink", mode, content: readlinkSync5(absolute2) };
     if (stats.isDirectory()) return { path, type: "directory", mode, content: "" };
