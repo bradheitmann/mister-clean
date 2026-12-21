@@ -3,7 +3,6 @@ import {
   closeSync,
   copyFileSync,
   existsSync,
-  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -12,7 +11,6 @@ import {
   rmSync,
   statSync,
   writeFileSync,
-  type Stats,
 } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, isAbsolute, join, posix as pathPosix, relative, resolve, sep } from "node:path";
@@ -54,6 +52,7 @@ import {
   clone,
   digestBytes,
   digestRef,
+  discardEvidenceStaging,
   equal,
   frozenDetectorPolicyEqual,
   jsonBytes,
@@ -61,18 +60,23 @@ import {
   loadContext,
   lockPath,
   object,
+  openEvidenceStaging,
   portablePath,
   readActionHygieneSnapshot,
   readJson,
   rehashBundle,
+  removeEmptyDirectory,
   replaceJson,
   requireValidBundle,
   resolveContained,
+  stageEvidenceDirectory,
+  stageEvidenceTree,
   text,
   transactionalWrite,
   writeEvidenceRecord,
   writeExclusive,
   type BundleContext,
+  type EvidenceStaging,
   type JsonObject,
 } from "./action-lifecycle-runtime.js";
 import { gitExecFileSync } from "./git-hardening.js";
@@ -207,6 +211,7 @@ function actionCoordination(
   branch: string,
   openedAt: string,
   owner: string,
+  staging: EvidenceStaging,
 ): { readonly actionFields: JsonObject; readonly coordination: JsonObject } {
   if (context.manifest.schema_version !== "1.2") {
     throw new Error("action lifecycle requires action-manifest schema 1.2 versioned coordination records");
@@ -246,7 +251,7 @@ function actionCoordination(
     debt_key: debt.debt_key,
     repository_object: before,
     observed_at: openedAt,
-  });
+  }, staging);
   const bootstrapPath = `action-evidence/${actionId}/coordination/lane-bootstrap.json`;
   const bootstrapEvidence = writeEvidenceRecord(context, bootstrapPath, {
     record_type: "mister-clean.lane-bootstrap",
@@ -259,7 +264,7 @@ function actionCoordination(
     head: before.head_commit,
     repository_object: before,
     observed_at: openedAt,
-  });
+  }, staging);
   const claim = {
     key: domainKey,
     access: "write",
@@ -398,6 +403,7 @@ async function prepareSnapshot(
     readonly semanticTrustPolicy?: string;
     readonly executeSemantic?: boolean;
   },
+  publishedHome?: string,
 ): Promise<Snapshot> {
   const exactRequestSource = requestSource(context);
   const prepared = await prepareCloseout({
@@ -421,7 +427,9 @@ async function prepareSnapshot(
     now,
   });
   const directory = realpathSync(prepared.bundleDirectory);
-  const prefix = portablePath(context.base, directory);
+  const prefix = portablePath(context.base, publishedHome === undefined
+    ? directory
+    : join(publishedHome, portablePath(evidenceHome, directory)));
   const bundle = readJson(prepared.bundlePath);
   const report = readJson(join(directory, "closeout-report.json"));
   const manifest = readJson(join(directory, "action-manifest.json"));
@@ -956,16 +964,10 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     acquired_at: openedAt,
   };
   writeExclusive(lockPath(context), lock);
-  const actionRoot = join(context.base, "action-evidence", options.id);
-  const isCreatedActionRoot = (created: Stats): boolean => {
-    try {
-      const current = lstatSync(actionRoot);
-      return current.isDirectory() && current.dev === created.dev && current.ino === created.ino;
-    } catch {
-      return false;
-    }
-  };
-  let createdActionRoot: Stats | undefined;
+  const evidencePrefix = `action-evidence/${options.id}`;
+  const actionRoot = join(context.base, evidencePrefix);
+  let reservationCreated = false;
+  let staging: EvidenceStaging | undefined;
   try {
     mkdirSync(dirname(actionRoot), { recursive: true, mode: 0o700 });
     try {
@@ -975,7 +977,8 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       if (code !== "EEXIST") throw error;
       throw new Error(`action evidence directory already exists: ${actionRoot}`);
     }
-    createdActionRoot = lstatSync(actionRoot);
+    reservationCreated = true;
+    staging = openEvidenceStaging(context.base, evidencePrefix);
     const branch = currentBranch(context.repository);
     const beforeHygiene = captureActionHygiene(context.repository, { now });
     if (beforeHygiene.processes.status !== "complete") {
@@ -990,8 +993,9 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     }
     const beforeHygieneRef = writeEvidenceRecord(
       context,
-      `action-evidence/${options.id}/hygiene/before.json`,
+      `${evidencePrefix}/hygiene/before.json`,
       beforeHygiene as unknown as JsonObject,
+      staging,
     );
     const frozenPublicSafety = originalInputPath(context, "public_safety", "public_safety_denylist");
     const frozenSemantic = originalInputPath(context, "semantic_boundary", "semantic_probe_manifest");
@@ -1005,24 +1009,31 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       "semantic_boundary",
       "semantic_trust_policy",
     );
-    const pre = await prepareSnapshot(
-      context,
-      join(actionRoot, "pre-snapshot"),
-      "pre",
-      options.runtimeAttestation,
-      now,
-      {
-        ...(frozenPublicSafety === undefined ? {} : { publicSafety: frozenPublicSafety }),
-        ...(frozenSemantic === undefined ? {} : { semantic: frozenSemantic }),
-        ...(frozenSemanticEvidencePackage === undefined ? {} : {
-          semanticEvidencePackage: frozenSemanticEvidencePackage,
-        }),
-        ...(frozenSemanticTrustPolicy === undefined ? {} : {
-          semanticTrustPolicy: frozenSemanticTrustPolicy,
-        }),
-        executeSemantic: semanticExecutionEnabled(context),
-      },
-    );
+    const preHome = stageEvidenceDirectory(staging, `${evidencePrefix}/pre-snapshot`);
+    let pre: Snapshot;
+    try {
+      pre = await prepareSnapshot(
+        context,
+        preHome,
+        "pre",
+        options.runtimeAttestation,
+        now,
+        {
+          ...(frozenPublicSafety === undefined ? {} : { publicSafety: frozenPublicSafety }),
+          ...(frozenSemantic === undefined ? {} : { semantic: frozenSemantic }),
+          ...(frozenSemanticEvidencePackage === undefined ? {} : {
+            semanticEvidencePackage: frozenSemanticEvidencePackage,
+          }),
+          ...(frozenSemanticTrustPolicy === undefined ? {} : {
+            semanticTrustPolicy: frozenSemanticTrustPolicy,
+          }),
+          executeSemantic: semanticExecutionEnabled(context),
+        },
+        join(actionRoot, "pre-snapshot"),
+      );
+    } finally {
+      stageEvidenceTree(staging, preHome);
+    }
     if (!equal(pre.repositoryObject, before)) throw new Error("repository changed while capturing the action pre-state");
     const baselineCoverage = object(context.regression.detector_coverage, "$.regression.detector_coverage");
     if (!equal(pre.detectorCoverage.run_policy, baselineCoverage.run_policy)) {
@@ -1091,6 +1102,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       branch,
       openedAt,
       ownerIdentity,
+      staging,
     );
     const action: JsonObject = {
       id: options.id,
@@ -1140,8 +1152,8 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       },
       pre_snapshot: {
         directory: pre.prefix,
-        bundle_ref: digestRef(context.base, `${pre.prefix}/closure-bundle.json`),
-        regression_ref: digestRef(context.base, `${pre.prefix}/regression-delta.json`),
+        bundle_ref: digestRef(context.base, `${pre.prefix}/closure-bundle.json`, staging),
+        regression_ref: digestRef(context.base, `${pre.prefix}/regression-delta.json`, staging),
       },
       action_hygiene: {
         contract: ACTION_HYGIENE_CONTRACT,
@@ -1153,7 +1165,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
         "$.successor_readiness.native_gate_control",
       )),
     };
-    replaceJson(lifecyclePath(context, options.id), lifecycle);
+    writeEvidenceRecord(context, portablePath(context.base, lifecyclePath(context, options.id)), lifecycle, staging);
     const report = clone(context.report);
     const manifest = clone(context.manifest);
     report.actions = [...array(report.actions, "$.report.actions"), clone(action)];
@@ -1164,6 +1176,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     lock.bundle_sha256 = digestBytes(jsonBytes(bundle));
     replaceJson(lockPath(context), lock);
     await transactionalWrite(context, { report, manifest, bundle }, options.runtimeAttestation);
+    renameSync(staging.directory, actionRoot);
     return {
       actionId: options.id,
       bundleDirectory: context.base,
@@ -1173,9 +1186,8 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     };
   } catch (error) {
     try {
-      if (createdActionRoot !== undefined && isCreatedActionRoot(createdActionRoot)) {
-        rmSync(actionRoot, { force: true, recursive: true });
-      }
+      if (staging !== undefined) discardEvidenceStaging(staging);
+      if (reservationCreated) removeEmptyDirectory(actionRoot);
     } finally {
       rmSync(lockPath(context), { force: true });
     }

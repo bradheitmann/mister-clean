@@ -3,16 +3,21 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   closeSync,
   copyFileSync,
+  lstatSync,
   mkdirSync,
   openSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
+  rmdirSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
+  type Stats,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { canonicalEqual, canonicalJson } from "../canonical-json.js";
 import { validateBundleFile } from "./bundle.js";
@@ -104,16 +109,114 @@ export function resolveContained(base: string, candidate: unknown, label: string
   return absolute;
 }
 
-export function digestRef(base: string, path: string): JsonObject {
-  const absolute = resolveContained(base, path, "evidence path");
+export interface EvidenceStaging {
+  readonly base: string;
+  readonly prefix: string;
+  readonly directory: string;
+  readonly target: string;
+  readonly files: Map<string, Stats>;
+  readonly directories: string[];
+}
+
+function stagedPath(staging: EvidenceStaging, path: string): string {
+  const published = resolveContained(staging.base, path, "action evidence path");
+  const nested = relative(staging.target, published);
+  if (nested === ".." || nested.startsWith(`..${sep}`) || isAbsolute(nested)) {
+    throw new Error(`staged evidence path must stay under ${staging.prefix}: ${path}`);
+  }
+  return join(staging.directory, nested);
+}
+
+function createStagedDirectories(staging: EvidenceStaging, directory: string): void {
+  const nested = relative(staging.directory, directory);
+  let level = staging.directory;
+  for (const segment of nested === "" ? [] : nested.split(sep)) {
+    level = join(level, segment);
+    if (staging.directories.includes(level)) continue;
+    mkdirSync(level, { mode: 0o700 });
+    staging.directories.push(level);
+  }
+}
+
+export function openEvidenceStaging(base: string, prefix: string): EvidenceStaging {
+  const target = resolveContained(base, prefix, "action evidence path");
+  const random = randomUUID().replaceAll("-", "");
+  const directory = join(dirname(target), `.staging-${basename(target)}-${random}`);
+  mkdirSync(directory, { mode: 0o700 });
+  return { base, prefix, directory, target, files: new Map(), directories: [directory] };
+}
+
+export function stageEvidenceDirectory(staging: EvidenceStaging, path: string): string {
+  const directory = stagedPath(staging, path);
+  createStagedDirectories(staging, directory);
+  return directory;
+}
+
+export function stageEvidenceTree(staging: EvidenceStaging, root: string): void {
+  let names: string[];
+  try {
+    names = readdirSync(root);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const path = join(root, name);
+    let observed: Stats;
+    try {
+      observed = lstatSync(path);
+    } catch {
+      continue;
+    }
+    if (observed.isDirectory()) {
+      if (!staging.directories.includes(path)) staging.directories.push(path);
+      stageEvidenceTree(staging, path);
+    } else if (observed.isFile() && !staging.files.has(path)) {
+      staging.files.set(path, observed);
+    }
+  }
+}
+
+export function removeEmptyDirectory(path: string): void {
+  try {
+    rmdirSync(path);
+  } catch {
+    return;
+  }
+}
+
+export function discardEvidenceStaging(staging: EvidenceStaging): void {
+  for (const [path, written] of staging.files) {
+    try {
+      const current = lstatSync(path);
+      if (current.isFile() && current.dev === written.dev && current.ino === written.ino) unlinkSync(path);
+    } catch {
+      continue;
+    }
+  }
+  for (const directory of staging.directories.slice().reverse()) {
+    removeEmptyDirectory(directory);
+  }
+}
+
+export function digestRef(base: string, path: string, staging?: EvidenceStaging): JsonObject {
+  const absolute = staging === undefined ? resolveContained(base, path, "evidence path") : stagedPath(staging, path);
   return { path, sha256: sha256File(absolute) };
 }
 
-export function writeEvidenceRecord(context: BundleContext, path: string, record: JsonObject): JsonObject {
-  const absolute = resolveContained(context.base, path, "action evidence path");
-  mkdirSync(dirname(absolute), { recursive: true, mode: 0o700 });
+export function writeEvidenceRecord(
+  context: BundleContext,
+  path: string,
+  record: JsonObject,
+  staging?: EvidenceStaging,
+): JsonObject {
+  const absolute = staging === undefined
+    ? resolveContained(context.base, path, "action evidence path")
+    : stagedPath(staging, path);
+  if (staging === undefined) mkdirSync(dirname(absolute), { recursive: true, mode: 0o700 });
+  else createStagedDirectories(staging, dirname(absolute));
   writeFileSync(absolute, jsonBytes(record), { encoding: "utf8", mode: 0o600, flag: "wx" });
-  return digestRef(context.base, path);
+  if (staging !== undefined) staging.files.set(absolute, lstatSync(absolute));
+  return digestRef(context.base, path, staging);
 }
 
 export function readBoundEvidenceRecord(context: BundleContext, rawRef: unknown, label: string): JsonObject {
