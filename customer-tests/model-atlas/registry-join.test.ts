@@ -22,13 +22,17 @@ afterEach(() => {
   for (const root of scratch.splice(0)) rmSync(root, { recursive: true, force: true });
 });
 
-function exportWithRoute(tariff: Record<string, unknown>, isFree: unknown): string {
+function exportWithRecord(record: Record<string, unknown>): string {
   const root = mkdtempSync(join(tmpdir(), "mister-clean-registry-join-"));
   scratch.push(root);
   const parsed = JSON.parse(readFileSync(fixture, "utf8")) as { records: readonly unknown[] };
   const path = join(root, "export.json");
-  writeFileSync(path, JSON.stringify({ ...parsed, records: [...parsed.records, { id: MONEY_ROUTE, kind: "route", is_free: isFree, tariff }] }, null, 2));
+  writeFileSync(path, JSON.stringify({ ...parsed, records: [...parsed.records, record] }, null, 2));
   return path;
+}
+
+function exportWithRoute(tariff: Record<string, unknown>, isFree: unknown): string {
+  return exportWithRecord({ id: MONEY_ROUTE, kind: "route", is_free: isFree, tariff });
 }
 
 function failuresOn(path: string): string[] {
@@ -195,4 +199,22 @@ it("money: an unpriced fact with a micro_usd_per_mtok that is not null fails, na
       ),
     ]),
   );
+});
+
+it("route scope: the money rules judge records whose kind is route, and no other record", () => {
+  const tariff = {
+    input_usd_per_mtok: { value: "0.15", micro_usd_per_mtok: 150001 },
+    cached_input_usd_per_mtok: { unknown: "no cached-input rate is published", micro_usd_per_mtok: 5 },
+    output_usd_per_mtok: { value: "0", micro_usd_per_mtok: 0 },
+  };
+  const reasoningLevels = { kind: "documented", source: "src.models-dev-api", last_verified: "2026-11-17", value: ["high"] };
+  const records = [
+    { id: "card.money-unjudged", kind: "card", is_free: { value: false }, reasoning_levels: reasoningLevels, tariff },
+    { id: "provider.money-unjudged", kind: "provider", is_free: { value: false }, tariff },
+  ];
+  const outcomes = records.map((record) => {
+    const result = run([exportWithRecord(record)]);
+    return [result.status, result.stderr] as const;
+  });
+  expect(outcomes).toEqual(records.map(() => [0, ""]));
 });
