@@ -8,6 +8,10 @@ owner = "repository owner; operated by the project PM"
 description = "The offline scorer scores saved answers of at least three model subjects, each bound to its harness log, on two synthetic case sets (one decision-shaped task with a label oracle, one exact-text task); it calls no model and its reports reproduce byte for byte (charter/DONE/slice-zero.md, proof 6)"
 command = "bun offline-scorer/score.ts <set>.case-set.json <private real-run folder>/<set>.answers.jsonl, for the sets json-validity and canonical-json in the scorer's slice-zero folder"
 proven_on = "2026-11-17"  # ISO date when it last ran green on real infrastructure, else empty
+proven_by_run = "slice-zero real run 2026-11-17T00:52:09Z to 01:00:47Z (private folder agent-private/mister-clean/master-gate/slice-zero/real-run, collect.log), scorer at frozen head d3a7a9a"
+proven_by_sha256 = "514ccce5a40fb80a5b2dfc00e691bd3b3869e01461ccfdaad8ee9078c9c9551c"
+proven_configuration = "offline scorer at d3a7a9a on json-validity and canonical-json, 3 attempts per case, 126 saved answers from xiaomi/mimo-v2.6-flash, deepseek/deepseek-v4.1-flash-1017 and google/gemini-2.5-flash-lite through the pi harness with no tools on the owner-provided openrouter route; no fallback declared"
+proven_signed_by = "CH/QA pi xiaomi/mimo-v2.6-flash, cross-family to the anthropic author, reopened both reports against REPORTS.sha256 in proof 6 at 2026-11-17T01:09:05Z and accepted at 2026-11-17T01:35:54Z (qa/slice-zero/receipt.json)"
 # Verification is a loop: budget it.
 [verification_budget]
 qa_attempts_per_slice = 3
