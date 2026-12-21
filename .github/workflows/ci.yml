@@ -103,7 +103,7 @@ jobs:
     name: charter (non-required; fails as NOT CHECKED while the charter source is unreachable)
     runs-on: ubuntu-latest
     env:
-      CHARTER_REV: 32180c33fe339d91c726489d5bee11735dd8cebe
+      CHARTER_REV: e93d71af88f39659f23b10916b86f8d32945e357
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803  # v6
         with:
