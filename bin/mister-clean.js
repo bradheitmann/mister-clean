@@ -7362,7 +7362,7 @@ var require_dist = __commonJS({
 
 // src/cli.ts
 import { appendFileSync as appendFileSync3, existsSync as existsSync18, readFileSync as readFileSync23, realpathSync as realpathSync13, statSync as statSync9, writeFileSync as writeFileSync11 } from "fs";
-import { basename as basename16, dirname as dirname21, extname as extname6, isAbsolute as isAbsolute25, join as join24, relative as relative21, resolve as resolve30, sep as sep21 } from "path";
+import { basename as basename17, dirname as dirname21, extname as extname6, isAbsolute as isAbsolute25, join as join24, relative as relative21, resolve as resolve30, sep as sep21 } from "path";
 import { fileURLToPath as fileURLToPath3, pathToFileURL } from "url";
 
 // src/attestation.ts
@@ -30066,9 +30066,9 @@ function auditRepositoryBoundaries(rootInput) {
 import { randomUUID as randomUUID6 } from "crypto";
 import {
   existsSync as existsSync11,
-  lstatSync as lstatSync13,
   mkdirSync as mkdirSync6,
   realpathSync as realpathSync9,
+  renameSync as renameSync3,
   rmSync as rmSync5,
   writeFileSync as writeFileSync7
 } from "fs";
@@ -30080,16 +30080,20 @@ import { createHash as createHash23, randomUUID as randomUUID5 } from "crypto";
 import {
   closeSync as closeSync4,
   copyFileSync,
+  lstatSync as lstatSync13,
   mkdirSync as mkdirSync5,
   openSync as openSync4,
+  readdirSync as readdirSync9,
   readFileSync as readFileSync14,
   realpathSync as realpathSync8,
   renameSync as renameSync2,
+  rmdirSync,
   rmSync as rmSync4,
   statSync as statSync3,
+  unlinkSync,
   writeFileSync as writeFileSync6
 } from "fs";
-import { dirname as dirname14, isAbsolute as isAbsolute20, join as join16, relative as relative16, resolve as resolve24, sep as sep16 } from "path";
+import { basename as basename13, dirname as dirname14, isAbsolute as isAbsolute20, join as join16, relative as relative16, resolve as resolve24, sep as sep16 } from "path";
 var HEX645 = /^[0-9a-f]{64}$/;
 function object6(value, path) {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(`${path}: expected object`);
@@ -30144,15 +30148,90 @@ function resolveContained(base, candidate, label) {
   }
   return absolute2;
 }
-function digestRef2(base, path) {
-  const absolute2 = resolveContained(base, path, "evidence path");
+function stagedPath(staging, path) {
+  const published = resolveContained(staging.base, path, "action evidence path");
+  const nested = relative16(staging.target, published);
+  if (nested === ".." || nested.startsWith(`..${sep16}`) || isAbsolute20(nested)) {
+    throw new Error(`staged evidence path must stay under ${staging.prefix}: ${path}`);
+  }
+  return join16(staging.directory, nested);
+}
+function createStagedDirectories(staging, directory) {
+  const nested = relative16(staging.directory, directory);
+  let level = staging.directory;
+  for (const segment of nested === "" ? [] : nested.split(sep16)) {
+    level = join16(level, segment);
+    if (staging.directories.includes(level)) continue;
+    mkdirSync5(level, { mode: 448 });
+    staging.directories.push(level);
+  }
+}
+function openEvidenceStaging(base, prefix) {
+  const target = resolveContained(base, prefix, "action evidence path");
+  const random = randomUUID5().replaceAll("-", "");
+  const directory = join16(dirname14(target), `.staging-${basename13(target)}-${random}`);
+  mkdirSync5(directory, { mode: 448 });
+  return { base, prefix, directory, target, files: /* @__PURE__ */ new Map(), directories: [directory] };
+}
+function stageEvidenceDirectory(staging, path) {
+  const directory = stagedPath(staging, path);
+  createStagedDirectories(staging, directory);
+  return directory;
+}
+function stageEvidenceTree(staging, root) {
+  let names;
+  try {
+    names = readdirSync9(root);
+  } catch {
+    return;
+  }
+  for (const name of names) {
+    const path = join16(root, name);
+    let observed;
+    try {
+      observed = lstatSync13(path);
+    } catch {
+      continue;
+    }
+    if (observed.isDirectory()) {
+      if (!staging.directories.includes(path)) staging.directories.push(path);
+      stageEvidenceTree(staging, path);
+    } else if (observed.isFile() && !staging.files.has(path)) {
+      staging.files.set(path, observed);
+    }
+  }
+}
+function removeEmptyDirectory(path) {
+  try {
+    rmdirSync(path);
+  } catch {
+    return;
+  }
+}
+function discardEvidenceStaging(staging) {
+  for (const [path, written] of staging.files) {
+    try {
+      const current = lstatSync13(path);
+      if (current.isFile() && current.dev === written.dev && current.ino === written.ino) unlinkSync(path);
+    } catch {
+      continue;
+    }
+  }
+  for (const directory of staging.directories.slice().reverse()) {
+    removeEmptyDirectory(directory);
+  }
+}
+function digestRef2(base, path, staging) {
+  const absolute2 = staging === void 0 ? resolveContained(base, path, "evidence path") : stagedPath(staging, path);
   return { path, sha256: sha256File2(absolute2) };
 }
-function writeEvidenceRecord(context, path, record5) {
-  const absolute2 = resolveContained(context.base, path, "action evidence path");
-  mkdirSync5(dirname14(absolute2), { recursive: true, mode: 448 });
+function writeEvidenceRecord(context, path, record5, staging) {
+  const absolute2 = staging === void 0 ? resolveContained(context.base, path, "action evidence path") : stagedPath(staging, path);
+  if (staging === void 0) mkdirSync5(dirname14(absolute2), { recursive: true, mode: 448 });
+  else createStagedDirectories(staging, dirname14(absolute2));
   writeFileSync6(absolute2, jsonBytes(record5), { encoding: "utf8", mode: 384, flag: "wx" });
-  return digestRef2(context.base, path);
+  if (staging !== void 0) staging.files.set(absolute2, lstatSync13(absolute2));
+  return digestRef2(context.base, path, staging);
 }
 function readBoundEvidenceRecord(context, rawRef, label) {
   const ref = object6(rawRef, label);
@@ -30343,7 +30422,7 @@ function normalizedActionTarget(target) {
   }
   return { role: "writer", paths: [normalized] };
 }
-function actionCoordination(context, actionId2, debt, target, before, branch, openedAt, owner) {
+function actionCoordination(context, actionId2, debt, target, before, branch, openedAt, owner, staging) {
   if (context.manifest.schema_version !== "1.2") {
     throw new Error("action lifecycle requires action-manifest schema 1.2 versioned coordination records");
   }
@@ -30380,7 +30459,7 @@ function actionCoordination(context, actionId2, debt, target, before, branch, op
     debt_key: debt.debt_key,
     repository_object: before,
     observed_at: openedAt
-  });
+  }, staging);
   const bootstrapPath = `action-evidence/${actionId2}/coordination/lane-bootstrap.json`;
   const bootstrapEvidence = writeEvidenceRecord(context, bootstrapPath, {
     record_type: "mister-clean.lane-bootstrap",
@@ -30393,7 +30472,7 @@ function actionCoordination(context, actionId2, debt, target, before, branch, op
     head: before.head_commit,
     repository_object: before,
     observed_at: openedAt
-  });
+  }, staging);
   const claim = {
     key: domainKey,
     access: "write",
@@ -30499,7 +30578,7 @@ function requestSource(context) {
 function criteriaIds(context) {
   return array4(object6(context.bundle.criteria_discovery, "$.criteria_discovery").criteria_ids, "$.criteria_discovery.criteria_ids").map((value, index) => text2(value, `$.criteria_discovery.criteria_ids[${index}]`));
 }
-async function prepareSnapshot(context, evidenceHome, runId, runtimeAttestation, now, frozenInputs) {
+async function prepareSnapshot(context, evidenceHome, runId, runtimeAttestation, now, frozenInputs, publishedHome) {
   const exactRequestSource = requestSource(context);
   const prepared = await prepareCloseout({
     repo: context.repository,
@@ -30522,7 +30601,7 @@ async function prepareSnapshot(context, evidenceHome, runId, runtimeAttestation,
     now
   });
   const directory = realpathSync9(prepared.bundleDirectory);
-  const prefix = portablePath2(context.base, directory);
+  const prefix = portablePath2(context.base, publishedHome === void 0 ? directory : join17(publishedHome, portablePath2(evidenceHome, directory)));
   const bundle = readJson2(prepared.bundlePath);
   const report = readJson2(join17(directory, "closeout-report.json"));
   const manifest2 = readJson2(join17(directory, "action-manifest.json"));
@@ -30969,16 +31048,10 @@ async function beginAction(options) {
     acquired_at: openedAt
   };
   writeExclusive(lockPath(context), lock);
-  const actionRoot = join17(context.base, "action-evidence", options.id);
-  const isCreatedActionRoot = (created) => {
-    try {
-      const current = lstatSync13(actionRoot);
-      return current.isDirectory() && current.dev === created.dev && current.ino === created.ino;
-    } catch {
-      return false;
-    }
-  };
-  let createdActionRoot;
+  const evidencePrefix = `action-evidence/${options.id}`;
+  const actionRoot = join17(context.base, evidencePrefix);
+  let reservationCreated = false;
+  let staging;
   try {
     mkdirSync6(dirname15(actionRoot), { recursive: true, mode: 448 });
     try {
@@ -30988,7 +31061,8 @@ async function beginAction(options) {
       if (code !== "EEXIST") throw error;
       throw new Error(`action evidence directory already exists: ${actionRoot}`);
     }
-    createdActionRoot = lstatSync13(actionRoot);
+    reservationCreated = true;
+    staging = openEvidenceStaging(context.base, evidencePrefix);
     const branch = currentBranch(context.repository);
     const beforeHygiene = captureActionHygiene(context.repository, { now });
     if (beforeHygiene.processes.status !== "complete") {
@@ -31001,8 +31075,9 @@ async function beginAction(options) {
     }
     const beforeHygieneRef = writeEvidenceRecord(
       context,
-      `action-evidence/${options.id}/hygiene/before.json`,
-      beforeHygiene
+      `${evidencePrefix}/hygiene/before.json`,
+      beforeHygiene,
+      staging
     );
     const frozenPublicSafety = originalInputPath(context, "public_safety", "public_safety_denylist");
     const frozenSemantic = originalInputPath(context, "semantic_boundary", "semantic_probe_manifest");
@@ -31016,24 +31091,31 @@ async function beginAction(options) {
       "semantic_boundary",
       "semantic_trust_policy"
     );
-    const pre = await prepareSnapshot(
-      context,
-      join17(actionRoot, "pre-snapshot"),
-      "pre",
-      options.runtimeAttestation,
-      now,
-      {
-        ...frozenPublicSafety === void 0 ? {} : { publicSafety: frozenPublicSafety },
-        ...frozenSemantic === void 0 ? {} : { semantic: frozenSemantic },
-        ...frozenSemanticEvidencePackage === void 0 ? {} : {
-          semanticEvidencePackage: frozenSemanticEvidencePackage
+    const preHome = stageEvidenceDirectory(staging, `${evidencePrefix}/pre-snapshot`);
+    let pre;
+    try {
+      pre = await prepareSnapshot(
+        context,
+        preHome,
+        "pre",
+        options.runtimeAttestation,
+        now,
+        {
+          ...frozenPublicSafety === void 0 ? {} : { publicSafety: frozenPublicSafety },
+          ...frozenSemantic === void 0 ? {} : { semantic: frozenSemantic },
+          ...frozenSemanticEvidencePackage === void 0 ? {} : {
+            semanticEvidencePackage: frozenSemanticEvidencePackage
+          },
+          ...frozenSemanticTrustPolicy === void 0 ? {} : {
+            semanticTrustPolicy: frozenSemanticTrustPolicy
+          },
+          executeSemantic: semanticExecutionEnabled(context)
         },
-        ...frozenSemanticTrustPolicy === void 0 ? {} : {
-          semanticTrustPolicy: frozenSemanticTrustPolicy
-        },
-        executeSemantic: semanticExecutionEnabled(context)
-      }
-    );
+        join17(actionRoot, "pre-snapshot")
+      );
+    } finally {
+      stageEvidenceTree(staging, preHome);
+    }
     if (!equal(pre.repositoryObject, before)) throw new Error("repository changed while capturing the action pre-state");
     const baselineCoverage = object6(context.regression.detector_coverage, "$.regression.detector_coverage");
     if (!equal(pre.detectorCoverage.run_policy, baselineCoverage.run_policy)) {
@@ -31094,7 +31176,8 @@ async function beginAction(options) {
       before,
       branch,
       openedAt,
-      ownerIdentity
+      ownerIdentity,
+      staging
     );
     const action = {
       id: options.id,
@@ -31144,8 +31227,8 @@ async function beginAction(options) {
       },
       pre_snapshot: {
         directory: pre.prefix,
-        bundle_ref: digestRef2(context.base, `${pre.prefix}/closure-bundle.json`),
-        regression_ref: digestRef2(context.base, `${pre.prefix}/regression-delta.json`)
+        bundle_ref: digestRef2(context.base, `${pre.prefix}/closure-bundle.json`, staging),
+        regression_ref: digestRef2(context.base, `${pre.prefix}/regression-delta.json`, staging)
       },
       action_hygiene: {
         contract: ACTION_HYGIENE_CONTRACT2,
@@ -31157,7 +31240,7 @@ async function beginAction(options) {
         "$.successor_readiness.native_gate_control"
       ))
     };
-    replaceJson(lifecyclePath(context, options.id), lifecycle2);
+    writeEvidenceRecord(context, portablePath2(context.base, lifecyclePath(context, options.id)), lifecycle2, staging);
     const report = clone(context.report);
     const manifest2 = clone(context.manifest);
     report.actions = [...array4(report.actions, "$.report.actions"), clone(action)];
@@ -31168,6 +31251,7 @@ async function beginAction(options) {
     lock.bundle_sha256 = digestBytes(jsonBytes(bundle));
     replaceJson(lockPath(context), lock);
     await transactionalWrite(context, { report, manifest: manifest2, bundle }, options.runtimeAttestation);
+    renameSync3(staging.directory, actionRoot);
     return {
       actionId: options.id,
       bundleDirectory: context.base,
@@ -31177,9 +31261,8 @@ async function beginAction(options) {
     };
   } catch (error) {
     try {
-      if (createdActionRoot !== void 0 && isCreatedActionRoot(createdActionRoot)) {
-        rmSync5(actionRoot, { force: true, recursive: true });
-      }
+      if (staging !== void 0) discardEvidenceStaging(staging);
+      if (reservationCreated) removeEmptyDirectory(actionRoot);
     } finally {
       rmSync5(lockPath(context), { force: true });
     }
@@ -31476,7 +31559,7 @@ import {
   mkdirSync as mkdirSync7,
   mkdtempSync as mkdtempSync3,
   openSync as openSync6,
-  readdirSync as readdirSync9,
+  readdirSync as readdirSync10,
   readFileSync as readFileSync16,
   readlinkSync as readlinkSync5,
   readSync as readSync3,
@@ -31486,7 +31569,7 @@ import {
   writeFileSync as writeFileSync8
 } from "fs";
 import { tmpdir as tmpdir7 } from "os";
-import { basename as basename13, dirname as dirname16, isAbsolute as isAbsolute22, join as join18, relative as relative18, resolve as resolve26, sep as sep18 } from "path";
+import { basename as basename14, dirname as dirname16, isAbsolute as isAbsolute22, join as join18, relative as relative18, resolve as resolve26, sep as sep18 } from "path";
 
 // src/eval-row.ts
 var EVAL_ROW_VERSIONS = ["1", "2", "3", "4"];
@@ -32332,7 +32415,7 @@ function readManifestJson(path) {
 function validateManifestFile(path, consumerRoot) {
   const absolute2 = resolve26(path);
   return validateCustomerTestManifest(readManifestJson(absolute2), {
-    directoryName: basename13(dirname16(absolute2)),
+    directoryName: basename14(dirname16(absolute2)),
     present: presenceIn(consumerRoot)
   });
 }
@@ -32343,7 +32426,7 @@ function discoverManifests(consumerRoot, focus) {
   const directory = join18(consumerRoot, "customer-tests", focus);
   let names;
   try {
-    names = readdirSync9(directory);
+    names = readdirSync10(directory);
   } catch (error) {
     throw new CustomerTestInputError(`${directory}: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -32429,7 +32512,7 @@ function decodeText(bytes2) {
   return new TextDecoder().decode(bytes2);
 }
 function safeName(name) {
-  const leaf = basename13(name);
+  const leaf = basename14(name);
   return leaf === "" || leaf === "." || leaf === ".." ? "artifact" : leaf;
 }
 function expandArgv(argv2, artifactPath, pin) {
@@ -32636,7 +32719,7 @@ function collectTree(root) {
       continue;
     }
     try {
-      for (const name of readdirSync9(absolute2)) pending.push(path === "" ? name : join18(path, name));
+      for (const name of readdirSync10(absolute2)) pending.push(path === "" ? name : join18(path, name));
       entries2.push(entry);
     } catch (error) {
       entries2.push({ path: entry.path, type: "unreadable", mode: 0, content: errorCode(error) });
@@ -32673,7 +32756,7 @@ function neutralizeClone(consumer, clone2, consumerAsPassed) {
     const pending = [join18(clone2, ".git")];
     let scanned = 0;
     for (let directory = pending.pop(); directory !== void 0; directory = pending.pop()) {
-      for (const entry of readdirSync9(directory, { withFileTypes: true })) {
+      for (const entry of readdirSync10(directory, { withFileTypes: true })) {
         const path = join18(directory, entry.name);
         if (entry.isDirectory()) {
           pending.push(path);
@@ -33892,12 +33975,12 @@ function decideCanary(inputs) {
 // src/mister-clean-invocation-journal.ts
 import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync8, readFileSync as readFileSync18 } from "fs";
 import { createHash as createHash27, randomUUID as randomUUID7 } from "crypto";
-import { basename as basename15, dirname as dirname18, isAbsolute as isAbsolute23 } from "path";
+import { basename as basename16, dirname as dirname18, isAbsolute as isAbsolute23 } from "path";
 
 // src/sealed-segments.ts
 import { chmodSync as chmodSync2, existsSync as existsSync12, readFileSync as readFileSync17, renameSync as renameSync4, statSync as statSync6, writeFileSync as writeFileSync9 } from "fs";
 import { createHash as createHash26 } from "crypto";
-import { basename as basename14, dirname as dirname17, join as join19 } from "path";
+import { basename as basename15, dirname as dirname17, join as join19 } from "path";
 var SEGMENT_MANIFEST_RECORD_TYPE = "mister-clean.segment-manifest";
 var SEGMENT_MANIFEST_SCHEMA_VERSION = "1";
 var SealedSegmentTamperedError = class extends Error {
@@ -33919,7 +34002,7 @@ var SegmentStoreInvalidError = class extends Error {
 };
 function segmentLayout(livePath) {
   const directory = dirname17(livePath);
-  const name = basename14(livePath);
+  const name = basename15(livePath);
   const base = name.endsWith(".jsonl") ? name.slice(0, -".jsonl".length) : name;
   const ordinal = (value) => String(value).padStart(6, "0");
   return {
@@ -33958,11 +34041,11 @@ function parseManifest2(layout) {
   try {
     parsed = JSON.parse(utf83.decode(readSegmentFile(layout.manifestPath)));
   } catch {
-    throw new SegmentStoreInvalidError(`segment manifest ${basename14(layout.manifestPath)} is not valid JSON`);
+    throw new SegmentStoreInvalidError(`segment manifest ${basename15(layout.manifestPath)} is not valid JSON`);
   }
   const record5 = parsed;
   if (!record5 || record5.record_type !== SEGMENT_MANIFEST_RECORD_TYPE || record5.schema_version !== SEGMENT_MANIFEST_SCHEMA_VERSION || !Array.isArray(record5.segments)) {
-    throw new SegmentStoreInvalidError(`segment manifest ${basename14(layout.manifestPath)} is not a ${SEGMENT_MANIFEST_RECORD_TYPE}/${SEGMENT_MANIFEST_SCHEMA_VERSION}`);
+    throw new SegmentStoreInvalidError(`segment manifest ${basename15(layout.manifestPath)} is not a ${SEGMENT_MANIFEST_RECORD_TYPE}/${SEGMENT_MANIFEST_SCHEMA_VERSION}`);
   }
   for (const [index, segment] of record5.segments.entries()) {
     if (segment.file !== layout.sealedFile(index + 1) || !/^[0-9a-f]{64}$/u.test(String(segment.sha256))) {
@@ -34165,7 +34248,7 @@ var AppendOnlyLocalMisterCleanInvocationJournal = class {
   #assertExistingIntegrity() {
     openSegments(this.#segments, summarizeJournalSegment);
     const live = existsSync13(this.#path) ? readFileSync18(this.#path, "utf8") : "";
-    for (const { line, at } of journalSegmentLines(live, basename15(this.#path), true)) parseJournalLine(line, at);
+    for (const { line, at } of journalSegmentLines(live, basename16(this.#path), true)) parseJournalLine(line, at);
   }
 };
 function invocationJournalPathFromEnvironment(environment) {
@@ -35348,7 +35431,7 @@ function runValidateRecordFile(kind, validate, summarize, path, args, io) {
     io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
     return 2;
   }
-  const sidecarPath = sidecarOption ?? join24(dirname21(path), `${basename16(path, extname6(path))}.sha256`);
+  const sidecarPath = sidecarOption ?? join24(dirname21(path), `${basename17(path, extname6(path))}.sha256`);
   const sidecar = noSidecar || !existsSync18(sidecarPath) ? null : readFileSync23(sidecarPath, "utf8");
   const report = validate(bytes2, sidecar, { allowUnclosed: noSidecar });
   if (json) {
@@ -35949,7 +36032,7 @@ function reportCanaryProblems(label, problems, io) {
   }
 }
 function sidecarBeside(path) {
-  const sidecarPath = join24(dirname21(path), `${basename16(path, extname6(path))}.sha256`);
+  const sidecarPath = join24(dirname21(path), `${basename17(path, extname6(path))}.sha256`);
   return existsSync18(sidecarPath) ? readFileSync23(sidecarPath, "utf8") : null;
 }
 function runCanaryCheck(args, io) {
