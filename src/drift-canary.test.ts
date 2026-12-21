@@ -399,11 +399,39 @@ describe("canary freshness", () => {
     });
   }
 
-  it("refuses an export with another schema or no export_version", () => {
-    const wrong = new TextEncoder().encode(JSON.stringify({ schema: "model-atlas.export/2", export_version: "x", records: [] }));
-    expect(problemsOf(readCanaryAtlas(wrong))[0]?.code).toBe("C3_atlas_schema");
+  it("refuses an export with another schema, naming the value seen and both accepted, and one with no export_version", () => {
+    const wrong = new TextEncoder().encode(JSON.stringify({ schema: "model-atlas.export/3", export_version: "x", records: [] }));
+    const problem = problemsOf(readCanaryAtlas(wrong))[0];
+    expect(problem?.code).toBe("C3_atlas_schema");
+    for (const name of ["model-atlas.export/3", "model-atlas.export/1", "model-atlas.export/2"]) expect(problem?.detail).toContain(name);
     const bare = new TextEncoder().encode(JSON.stringify({ schema: "model-atlas.export/1", records: [] }));
     expect(problemsOf(readCanaryAtlas(bare))[0]?.path).toBe("$.export_version");
+  });
+
+  it("atlas schema: export/2 is read like export/1", () => {
+    const first = must(readCanaryAtlas(atlasBytes(freshAtlas())));
+    const export2 = JSON.parse(new TextDecoder().decode(atlasBytes(freshAtlas()))) as Record<string, unknown>;
+    const [route] = export2.records as Record<string, unknown>[];
+    const second = must(
+      readCanaryAtlas(
+        new TextEncoder().encode(
+          JSON.stringify({
+            ...export2,
+            schema: "model-atlas.export/2",
+            records: [{ ...route, is_free: "not read", tariff: { input_usd_per_mtok: { micro_usd_per_mtok: "not read", value: 1 } } }],
+          }),
+        ),
+      ),
+    );
+    expect(second).toEqual({ ...first, sha256: second.sha256 });
+    expect(second.sha256).not.toBe(first.sha256);
+  });
+
+  it("atlas schema: the pinned 2026.12.20-3 fixture reads 140 routes", () => {
+    const fixture = fileURLToPath(new URL("../customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.20-3.json", import.meta.url));
+    const atlas = must(readCanaryAtlas(new Uint8Array(readFileSync(fixture))));
+    expect(atlas.export_version).toBe("2026.12.20-3");
+    expect(atlas.routes).toHaveLength(140);
   });
 
   it("takes the UTC date of now, late in the day and just after midnight", () => {
