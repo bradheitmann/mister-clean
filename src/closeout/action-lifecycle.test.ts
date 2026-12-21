@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, type PathLike, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -40,11 +40,6 @@ vi.mock("node:fs", async (importOriginal) => {
   };
   const wrapped = {
     ...actual,
-    existsSync: ((path: unknown): boolean => {
-      const seen = actual.existsSync(path as PathLike);
-      createCompetingEvidenceDirectory(path);
-      return seen;
-    }) as typeof actual.existsSync,
     mkdirSync: ((path: unknown, options?: unknown): unknown => {
       createCompetingEvidenceDirectory(path);
       return (actual.mkdirSync as FileSystemCall)(path, options);
