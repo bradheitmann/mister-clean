@@ -338,6 +338,28 @@ describe("Mister Clean MCP server", () => {
     expect(text).toContain("standing authorization");
   });
 
+  it("prompt default: mister_clean_closeout without a mode reads in AUDIT mode, never CLOSE", async () => {
+    const prompt = await client.getPrompt({
+      name: "mister_clean_closeout",
+      arguments: { repository: "example-repository" },
+    });
+    const content = prompt.messages[0]?.content;
+    const text = content?.type === "text" ? content.text : "";
+    expect(text).toContain("in AUDIT mode");
+    expect(text).not.toContain("in CLOSE mode");
+  });
+
+  it("prompt default: mister_clean_orchestration_goal without a mode reads in AUDIT mode, never CLOSE", async () => {
+    const prompt = await client.getPrompt({
+      name: "mister_clean_orchestration_goal",
+      arguments: { repository: "example-repository" },
+    });
+    const content = prompt.messages[0]?.content;
+    const text = content?.type === "text" ? content.text : "";
+    expect(text).toContain("in `AUDIT` mode");
+    expect(text).not.toContain("in `CLOSE` mode");
+  });
+
   it("instantiates the optional persistent goal without making it evidence", async () => {
     const prompt = await client.getPrompt({
       name: "mister_clean_orchestration_goal",
