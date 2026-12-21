@@ -30971,8 +30971,14 @@ async function beginAction(options) {
   const actionRoot = join17(context.base, "action-evidence", options.id);
   let createdActionRoot = false;
   try {
-    if (existsSync11(actionRoot)) throw new Error(`action evidence directory already exists: ${actionRoot}`);
-    mkdirSync6(actionRoot, { recursive: true, mode: 448 });
+    mkdirSync6(dirname15(actionRoot), { recursive: true, mode: 448 });
+    try {
+      mkdirSync6(actionRoot, { mode: 448 });
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+      if (code !== "EEXIST") throw error;
+      throw new Error(`action evidence directory already exists: ${actionRoot}`);
+    }
     createdActionRoot = true;
     const branch = currentBranch(context.repository);
     const beforeHygiene = captureActionHygiene(context.repository, { now });
