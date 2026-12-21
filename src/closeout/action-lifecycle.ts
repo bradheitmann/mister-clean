@@ -958,7 +958,14 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
   let createdActionRoot = false;
   try {
     if (existsSync(actionRoot)) throw new Error(`action evidence directory already exists: ${actionRoot}`);
-    mkdirSync(actionRoot, { recursive: true, mode: 0o700 });
+    mkdirSync(dirname(actionRoot), { recursive: true, mode: 0o700 });
+    try {
+      mkdirSync(actionRoot, { mode: 0o700 });
+    } catch (error) {
+      const code = error && typeof error === "object" && "code" in error ? String(error.code) : "";
+      if (code !== "EEXIST") throw error;
+      throw new Error(`action evidence directory already exists: ${actionRoot}`);
+    }
     createdActionRoot = true;
     const branch = currentBranch(context.repository);
     const beforeHygiene = captureActionHygiene(context.repository, { now });
