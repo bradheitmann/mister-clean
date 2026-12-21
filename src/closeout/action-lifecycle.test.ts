@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, type PathLike, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -17,6 +17,41 @@ import {
 } from "./semantic.js";
 import { mintServerAttestationBinding } from "../runtime-binding.js";
 import { applyHermeticHookPolicy } from "../test-support/fixture-repo.js";
+
+const competingActor = vi.hoisted(() => ({
+  actionRoot: undefined as string | undefined,
+  acted: false,
+  file: "competing-actor.txt",
+  content: "another actor's evidence\n",
+}));
+
+type FileSystemCall = (...input: unknown[]) => unknown;
+
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  const { dirname, join } = await import("node:path");
+  const createCompetingEvidenceDirectory = (path: unknown): void => {
+    const { actionRoot } = competingActor;
+    if (actionRoot === undefined || competingActor.acted) return;
+    if (`${path}` !== actionRoot && `${path}` !== dirname(actionRoot)) return;
+    competingActor.acted = true;
+    actual.mkdirSync(actionRoot, { recursive: true, mode: 0o700 });
+    actual.writeFileSync(join(actionRoot, competingActor.file), competingActor.content);
+  };
+  const wrapped = {
+    ...actual,
+    existsSync: ((path: unknown): boolean => {
+      const seen = actual.existsSync(path as PathLike);
+      createCompetingEvidenceDirectory(path);
+      return seen;
+    }) as typeof actual.existsSync,
+    mkdirSync: ((path: unknown, options?: unknown): unknown => {
+      createCompetingEvidenceDirectory(path);
+      return (actual.mkdirSync as FileSystemCall)(path, options);
+    }) as typeof actual.mkdirSync,
+  };
+  return { ...wrapped, default: wrapped };
+});
 
 const roots: string[] = [];
 const SOURCE_RUNTIME = mintServerAttestationBinding({
@@ -124,6 +159,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  competingActor.actionRoot = undefined;
+  competingActor.acted = false;
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
@@ -670,6 +707,49 @@ describe("public action evidence lifecycle", () => {
 
     expect(clockCalls).toBe(2);
     expect(existsSync(actionRoot)).toBe(false);
+    expect(existsSync(lock)).toBe(false);
+  }, 25_000);
+
+  it("evidence keep: an evidence directory another actor creates during the begin is refused and kept", async () => {
+    const { evidence, repo } = fixture("evidence-competing-actor");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:20:00.000Z"),
+    });
+    const key = debtKey(prepared.bundleDirectory);
+    const lock = join(prepared.bundleDirectory, ".mister-clean-action.lock.json");
+    const actionRoot = join(realpathSync(prepared.bundleDirectory), "action-evidence", "pay-planning");
+    expect(existsSync(actionRoot)).toBe(false);
+    expect(existsSync(lock)).toBe(false);
+    let clockCalls = 0;
+    competingActor.actionRoot = actionRoot;
+    competingActor.acted = false;
+
+    const refusal = await beginAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      debtKey: key,
+      kind: "local_edit",
+      target: "planning/done/TASK.md",
+      purpose: "refuse an evidence directory another actor created during the begin",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: (): Date => {
+        clockCalls += 1;
+        if (clockCalls > 1) throw new Error("clock failed after another actor created the evidence directory");
+        return new Date("2026-08-26T13:25:00.000Z");
+      },
+    }).catch((error: unknown) => error);
+
+    expect(competingActor.acted).toBe(true);
+    expect(existsSync(actionRoot)).toBe(true);
+    expect(readdirSync(actionRoot)).toEqual([competingActor.file]);
+    expect(readFileSync(join(actionRoot, competingActor.file), "utf8")).toBe(competingActor.content);
+    expect(refusal).toBeInstanceOf(Error);
+    expect(refusal).toMatchObject({ message: `action evidence directory already exists: ${actionRoot}` });
     expect(existsSync(lock)).toBe(false);
   }, 25_000);
 });
