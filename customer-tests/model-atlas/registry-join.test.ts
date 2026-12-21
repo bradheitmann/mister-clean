@@ -177,3 +177,22 @@ it("money: a priced fact with a null micro_usd_per_mtok fails, naming the record
     expect.stringContaining(`${MONEY_ROUTE}: tariff.input_usd_per_mtok micro_usd_per_mtok null differs from value "0.15" times 1000000 (150000)`),
   ]);
 });
+
+it("money: an unpriced fact with a micro_usd_per_mtok that is not null fails, naming the record, the fact and the amount seen", () => {
+  const amounts = [5, 0] as const;
+  const refusals = amounts.map((micro_usd_per_mtok) =>
+    failuresOn(
+      exportWithRoute(
+        { cached_input_usd_per_mtok: { unknown: "no cached-input rate is published", micro_usd_per_mtok } },
+        { value: true },
+      ),
+    ),
+  );
+  expect(refusals).toEqual(
+    amounts.map((micro_usd_per_mtok) => [
+      expect.stringContaining(
+        `${MONEY_ROUTE}: tariff.cached_input_usd_per_mtok micro_usd_per_mtok ${micro_usd_per_mtok} is not null for a fact with no value`,
+      ),
+    ]),
+  );
+});
