@@ -1,5 +1,5 @@
 {
-  "commit": "bd98340a6d2615d1fdbda16007633c6ba98abaf3",
+  "commit": "1ccf111792c51bca3af0c54ae37deccff9b1286e",
   "entries": [
     {
       "mode": "100644",
@@ -381,16 +381,16 @@
     },
     {
       "mode": "100644",
-      "object": "b1293d7622769cbddb27292f7cf43dc82d062330",
+      "object": "cca3a4e88f6f6d0c9c4530529b136ede120bde39",
       "path": "charter/.dispatch/mg-atlas-repin-20261221-2.json",
-      "sha256": "6f294980b60557ca748549292f8ec2c21904bb9c7cdb330f3a702af11f6fdeba",
+      "sha256": "c1c9dd5921bc6169e1e02d638c488fdcd177e48997bbdf03c5a528d8624efb6b",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "6e6bc0d61099575fc1f71714e7c013295da533e6",
+      "object": "0e1e11fd4f08588cc12cfea62ec2b46968dd73c0",
       "path": "charter/.dispatch/mg-atlas-repin-20261221-2.sha256",
-      "sha256": "272ebb86a17d3c421249e905a1d49d330829c90064a6b4bc9ddb6408e2c6791d",
+      "sha256": "dd0ffe2f2b6a720c620104be2c1f867eaeefea4318ac6ede0f53d4ad13e28787",
       "type": "blob"
     },
     {
@@ -801,9 +801,9 @@
     },
     {
       "mode": "100644",
-      "object": "ce7cb2bb13a8733f32a54b037e09b65def6411d1",
+      "object": "ad8ab80237979339270e713b26f1cef814230d93",
       "path": "charter/DONE/mg-atlas-repin-20261221-2.md",
-      "sha256": "d01accb20c7b49840bbe817bddc0bda4c42a34ee12cde10daba8cdd088cb8d40",
+      "sha256": "96c8adfec1429e042aed68f6baa53060aeebc62a4f73c01019792ae6086a2304",
       "type": "blob"
     },
     {
@@ -1508,9 +1508,9 @@
     },
     {
       "mode": "100644",
-      "object": "a031aaa326be5cee607a568cf96e229b0c64be67",
+      "object": "30ef5de4a30f0d41f69288f7b4c7536e1d07bae3",
       "path": "customer-tests/model-atlas/registry-join.test.ts",
-      "sha256": "03266941d75ddf468d1bd7457601632d85efc20b203419c5dcde4ba1dc625431",
+      "sha256": "5a75d3bbc61b21cf7cb033bbcd258a59466d3af52a7ca48f8673fa1c94a9ef1e",
       "type": "blob"
     },
     {
@@ -5386,11 +5386,11 @@
     }
   ],
   "entry_count": 769,
-  "head": "bd98340a6d2615d1fdbda16007633c6ba98abaf3",
+  "head": "1ccf111792c51bca3af0c54ae37deccff9b1286e",
   "kind": "git-commit-tree",
-  "manifest_sha256": "c8d0c742bdb48e454d78a9e50e9bebba651691a0aa36c0fce586731b8bc3f6ac",
+  "manifest_sha256": "3e0fd7d31ce5b7fe4d5ee651a91808c12f07c71dd8ab542f7a8f51168c42ce3e",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-atlas-repin-20261221-2",
-  "tree": "8d0da11a6a653d41fdfe259c489c1814368615bd"
+  "tree": "770a8902874e8680f79685b63d79f66db44eb5cc"
 }
