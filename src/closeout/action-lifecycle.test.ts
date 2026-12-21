@@ -998,4 +998,110 @@ describe("public action evidence lifecycle", () => {
     expect(existsSync(lock)).toBe(false);
     expect(bundleFiles.map((path) => readFileSync(path))).toEqual(bundleBytesBefore);
   }, 25_000);
+
+  it("evidence keep: a populated directory another writer puts at the evidence directory just before the begin publishes leaves the bundle untouched, survives byte for byte, and the lock is released", async () => {
+    const { evidence, repo } = fixture("evidence-replaced-before-publish");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T14:00:00.000Z"),
+    });
+    const home = realpathSync(prepared.bundleDirectory);
+    const parent = join(home, "action-evidence");
+    const actionRoot = join(parent, "pay-planning");
+    const lock = join(home, ".mister-clean-action.lock.json");
+    const movedAside = join(evidence, "moved-aside");
+    const replacement = join(evidence, "replacement");
+    const keptBytes = Buffer.from([0, 255, 4, 19]);
+    const replacementBefore = populatedDirectory(replacement, keptBytes);
+    const bundleFiles = ["closure-bundle.json", "closeout-report.json", "action-manifest.json"].map((name) => join(home, name));
+    const bundleBytesBefore = bundleFiles.map((path) => readFileSync(path));
+    let publishAttempts = 0;
+    evidencePath.path = actionRoot;
+    evidencePath.beforeRename = () => {
+      publishAttempts += 1;
+      evidencePath.beforeRename = undefined;
+      renameSync(actionRoot, movedAside);
+      renameSync(replacement, actionRoot);
+    };
+
+    await expect(beginAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      debtKey: debtKey(prepared.bundleDirectory),
+      kind: "local_edit",
+      target: "planning/done/TASK.md",
+      purpose: "replace the evidence directory before the begin publishes",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T14:05:00.000Z"),
+    })).rejects.toMatchObject({ syscall: "rename", code: expect.stringMatching(/^(EEXIST|ENOTEMPTY)$/u) });
+
+    expect(publishAttempts).toBe(1);
+    expect(existsSync(actionRoot)).toBe(true);
+    const replacementAfter = lstatSync(actionRoot);
+    expect(replacementAfter.isDirectory()).toBe(true);
+    expect(replacementAfter.dev).toBe(replacementBefore.dev);
+    expect(replacementAfter.ino).toBe(replacementBefore.ino);
+    expect(replacementAfter.mode).toBe(replacementBefore.mode);
+    expect(tree(actionRoot)).toEqual(["link", "nested/prior"]);
+    expect(lstatSync(join(actionRoot, "link")).isSymbolicLink()).toBe(true);
+    expect(readlinkSync(join(actionRoot, "link"))).toBe("nested/prior");
+    expect(readFileSync(join(actionRoot, "link"))).toEqual(keptBytes);
+    expect(readFileSync(join(actionRoot, "nested", "prior"))).toEqual(keptBytes);
+    expect(existsSync(replacement)).toBe(false);
+    expect(bundleFiles.map((path) => readFileSync(path))).toEqual(bundleBytesBefore);
+    expect(readdirSync(parent).sort()).toEqual(["pay-planning"]);
+    expect(existsSync(lock)).toBe(false);
+  }, 25_000);
+
+  it("evidence keep: a transactional write that fails after the begin published its evidence leaves no evidence directory, no staging directory, an unchanged bundle and no lock", async () => {
+    const { evidence, repo } = fixture("evidence-transaction-failure");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T14:10:00.000Z"),
+    });
+    const home = realpathSync(prepared.bundleDirectory);
+    const parent = join(home, "action-evidence");
+    const actionRoot = join(parent, "pay-planning");
+    const lock = join(home, ".mister-clean-action.lock.json");
+    const reportPath = join(home, "closeout-report.json");
+    const bundleFiles = ["closure-bundle.json", "closeout-report.json", "action-manifest.json"].map((name) => join(home, name));
+    const bundleBytesBefore = bundleFiles.map((path) => readFileSync(path));
+    let reportRenames = 0;
+    let publishedAtFailure: { readonly parent: string[]; readonly evidence: string[] } | undefined;
+    evidencePath.path = reportPath;
+    evidencePath.beforeRename = () => {
+      reportRenames += 1;
+      if (reportRenames > 1) return;
+      publishedAtFailure = { parent: readdirSync(parent).sort(), evidence: readdirSync(actionRoot).sort() };
+      throw new Error("late failure of the transactional write");
+    };
+
+    await expect(beginAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      debtKey: debtKey(prepared.bundleDirectory),
+      kind: "local_edit",
+      target: "planning/done/TASK.md",
+      purpose: "fail in the transactional write after the evidence is published",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T14:15:00.000Z"),
+    })).rejects.toThrow("late failure of the transactional write");
+
+    expect(publishedAtFailure).toEqual({
+      parent: ["pay-planning"],
+      evidence: ["coordination", "hygiene", "lifecycle.json", "pre-snapshot"],
+    });
+    expect(existsSync(actionRoot)).toBe(false);
+    expect(readdirSync(parent)).toEqual([]);
+    expect(bundleFiles.map((path) => readFileSync(path))).toEqual(bundleBytesBefore);
+    expect(existsSync(lock)).toBe(false);
+  }, 25_000);
 });
