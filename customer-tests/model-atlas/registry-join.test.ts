@@ -175,10 +175,23 @@ describe("model-atlas customer test pin", () => {
     expect(pinRecordProblems(readme)).toEqual([]);
   });
 
+  const staleFixture = spec.fixture.replace(spec.artifact.version, staleVersion);
+  const staleCommand = `${runScript} ${staleFixture}`;
+
   it("pin record: an old Run one: command is reported although the prose after it names the new fixture", () => {
-    const oldCommand = `${runScript} ${spec.fixture.replace(spec.artifact.version, staleVersion)}`;
-    const variant = editedReadme([lineStartingWith(runOneStart), `Run one: \`${oldCommand}\`. Compare against \`${spec.fixture}\` afterward.`]);
-    expect(pinRecordProblems(variant)).toEqual([`the Run one: command: expected ${expectedCommand}, found ${oldCommand}`]);
+    const variant = editedReadme([lineStartingWith(runOneStart), `Run one: \`${staleCommand}\`. Compare against \`${spec.fixture}\` afterward.`]);
+    expect(pinRecordProblems(variant)).toEqual([`the Run one: command: expected ${expectedCommand}, found ${staleCommand}`]);
+  });
+
+  it("pin record: an old Run one: command is reported although the prose after it holds the whole new command", () => {
+    const variant = editedReadme([lineStartingWith(runOneStart), `Run one: \`${staleCommand} <sha256>\`. Compare against \`${expectedCommand}\` afterward.`]);
+    expect(pinRecordProblems(variant)).toEqual([`the Run one: command: expected ${expectedCommand}, found ${staleCommand} <sha256>`]);
+  });
+
+  it("pin record: a Run one: command with an argument before the fixture is reported, because the command is compared exactly", () => {
+    const foundCommand = `${runScript} ${staleFixture}.bak ${spec.fixture} <sha256>`;
+    const variant = editedReadme([`${runScript} ${spec.fixture} <sha256>`, foundCommand]);
+    expect(pinRecordProblems(variant)).toEqual([`the Run one: command: expected ${expectedCommand}, found ${foundCommand}`]);
   });
 
   it("pin record: an extra delimiter that empties the Artifact cell is reported", () => {
@@ -198,6 +211,12 @@ describe("model-atlas customer test pin", () => {
       [`| ${expectedCell} |`, `| ${staleCell} | ${expectedCell} |`],
     );
     expect(pinRecordProblems(variant)).toEqual([`the table's artifact cell: expected ${expectedCell}, found ${staleCell}`]);
+  });
+
+  it("pin record: an Artifact cell with more text than the pin is reported, because the cell is compared exactly", () => {
+    const foundCell = `${expectedCell} (superseded)`;
+    const variant = editedReadme([`| ${expectedCell} |`, `| ${foundCell} |`]);
+    expect(pinRecordProblems(variant)).toEqual([`the table's artifact cell: expected ${expectedCell}, found ${foundCell}`]);
   });
 
   it("pin record: a pin history entry after a soft wrap is still the last entry", () => {
