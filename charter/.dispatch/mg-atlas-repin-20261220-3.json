@@ -1,7 +1,7 @@
 {
-  "base_commit": "ce1878fd5cf740d89e105e579220ceee50ca5585",
-  "brief_sha256": "5f7729fcdd5e1121295aff37a7bf98e2414963e0a4f46a749a21df717fcc5212",
-  "done_sha256": "8f57cfed402adadc0777c014f60caa73fad3c37e558bdee1464763d69ee76f02",
+  "base_commit": "0adddab02bb81c3de219c0a35fad096d92873280",
+  "brief_sha256": "0416a09e6ea38e07edc4f6238f12f436eea8fe3f9b398455c357e1ac30d97b6a",
+  "done_sha256": "ec9f2b59ccf1a80777be54c95eaa4111e95a17381f4ed82c5b1b777cd850e5d0",
   "owner": "PM-MISTER-CLEAN",
   "schema_version": "charter.dispatch/1",
   "slice": "mg-atlas-repin-20261220-3"
