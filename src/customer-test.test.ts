@@ -294,7 +294,7 @@ describe("customer-test run planning", () => {
   it("applies each patch to the pinned bytes and plans no current run when upstream has none", () => {
     const planned = plan({ currentBytes: null });
     expect(planned.current).toBeNull();
-    expect(planned.mutants).toHaveLength(2);
+    expect(planned.mutants).toHaveLength(mutantEntries(realManifest()).length);
     for (const entry of planned.mutants) expect(Buffer.from(entry.run!.bytes)).not.toEqual(Buffer.from(pinned));
   });
 
