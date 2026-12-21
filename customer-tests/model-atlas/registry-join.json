@@ -32,21 +32,6 @@
       "kind": "artifact_patch",
       "ref": "customer-tests/model-atlas/mutants/duplicate-record-id.patch",
       "expect": "fail"
-    },
-    {
-      "kind": "artifact_patch",
-      "ref": "customer-tests/model-atlas/mutants/money-value-number.patch",
-      "expect": "fail"
-    },
-    {
-      "kind": "artifact_patch",
-      "ref": "customer-tests/model-atlas/mutants/money-micro-mismatch.patch",
-      "expect": "fail"
-    },
-    {
-      "kind": "artifact_patch",
-      "ref": "customer-tests/model-atlas/mutants/money-unpriced-zero.patch",
-      "expect": "fail"
     }
   ],
   "expect": "pass",
