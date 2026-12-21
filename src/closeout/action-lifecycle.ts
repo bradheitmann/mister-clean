@@ -69,8 +69,8 @@ import {
   replaceJson,
   requireValidBundle,
   resolveContained,
-  stageEvidenceDirectory,
   stageEvidenceTree,
+  stagedEvidencePath,
   text,
   transactionalWrite,
   writeEvidenceRecord,
@@ -1009,7 +1009,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       "semantic_boundary",
       "semantic_trust_policy",
     );
-    const preHome = stageEvidenceDirectory(staging, `${evidencePrefix}/pre-snapshot`);
+    const preHome = stagedEvidencePath(staging, `${evidencePrefix}/pre-snapshot`);
     let pre: Snapshot;
     try {
       pre = await prepareSnapshot(
