@@ -26,6 +26,8 @@ import { join, resolve } from "node:path";
 
 const EXPECTED_SCHEMA = "model-atlas.export/2";
 const RECORD_ID = /^[a-z0-9][a-z0-9.-]*$/u;
+const TARIFF_FACTS = ["input_usd_per_mtok", "cached_input_usd_per_mtok", "output_usd_per_mtok"] as const;
+const MONEY_VALUE = /^(0|[1-9][0-9]*)(\.[0-9]{1,6})?$/u;
 
 type Json = null | boolean | number | string | Json[] | { readonly [key: string]: Json };
 
@@ -52,6 +54,54 @@ function factProblem(fact: Json | undefined, isValue: (value: Json) => boolean):
 
 function isLevelList(value: Json): boolean {
   return Array.isArray(value) && value.length > 0 && value.every((level) => typeof level === "string" && level.length > 0);
+}
+
+function microUsgd(value: string): bigint {
+  const [whole, fraction = ""] = value.split(".");
+  return BigInt(`${whole}${fraction.padEnd(6, "0")}`);
+}
+
+function seen(value: Json | undefined): string {
+  return value === undefined ? "absent" : JSON.stringify(value);
+}
+
+function isMicroUsgd(value: Json | undefined): value is number | null {
+  return value === null || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0);
+}
+
+function tariffProblems(id: string, record: { readonly [key: string]: Json }): string[] {
+  const { tariff, is_free: isFree } = record;
+  if (!isObject(tariff)) return [];
+  const free = isObject(isFree) && isFree.value === true;
+  const problems: string[] = [];
+  for (const fact of TARIFF_FACTS) {
+    if (!(fact in tariff)) continue;
+    const named = `tariff.${fact}`;
+    const money = tariff[fact];
+    if (!isObject(money) || !("micro_usd_per_mtok" in money)) {
+      problems.push(`${id}: ${named} has no micro_usd_per_mtok (value ${seen(isObject(money) ? money.value : undefined)})`);
+      continue;
+    }
+    const micro = money.micro_usd_per_mtok;
+    if (!isMicroUsgd(micro)) {
+      problems.push(`${id}: ${named} micro_usd_per_mtok ${seen(micro)} is not null or a non-negative safe integer`);
+      continue;
+    }
+    if ("value" in money) {
+      const { value } = money;
+      if (typeof value !== "string" || !MONEY_VALUE.test(value)) {
+        problems.push(`${id}: ${named} value ${seen(value)} is not a decimal string matching ${MONEY_VALUE.source}`);
+      } else if (micro === null || BigInt(micro) !== microUsgd(value)) {
+        problems.push(`${id}: ${named} micro_usd_per_mtok ${seen(micro)} differs from value ${JSON.stringify(value)} times 1000000 (${microUsgd(value)})`);
+      }
+    } else if (micro !== null) {
+      problems.push(`${id}: ${named} micro_usd_per_mtok ${seen(micro)} is not null for a fact with no value`);
+    }
+    if (micro === 0 && !free) {
+      problems.push(`${id}: ${named} micro_usd_per_mtok 0 on a route that is not free (is_free.value ${seen(isObject(isFree) ? isFree.value : undefined)})`);
+    }
+  }
+  return problems;
 }
 
 /** The ref form field-evaluation records use, and its inverse. */
@@ -124,6 +174,7 @@ export function checkExport(bytes: Uint8Array, expectedSha256: string | undefine
       const problem = factProblem(record.reasoning_levels, isLevelList);
       if (problem) failures.push(`${id}: reasoning_levels ${problem}`);
     }
+    if (kind === "route") failures.push(...tariffProblems(id, record));
   }
   if (cards === 0) failures.push("export contains no card records");
   return failures;

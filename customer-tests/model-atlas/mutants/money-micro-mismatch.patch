@@ -1,0 +1,11 @@
+--- a/export.json
++++ b/export.json
+@@ -14262,7 +14262,7 @@
+         "input_usd_per_mtok": {
+           "kind": "documented",
+           "last_verified": "2026-11-17",
+-          "micro_usd_per_mtok": 1400000,
++          "micro_usd_per_mtok": 1400001,
+           "note": "Z.ai's row 'GLM-5.3 $1.4 $0.26 Limited-time Free $4.4' under 'Model | Input | Cached Input | Cached Input Storage | Output', prices per 1M tokens. models.dev states cost.input 1.4",
+           "source": "src.zai-pricing",
+           "value": "1.4"
