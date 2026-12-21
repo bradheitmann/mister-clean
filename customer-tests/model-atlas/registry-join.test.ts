@@ -150,3 +150,23 @@ it("money: a malformed decimal string fails, naming the record, the fact and the
     ]),
   );
 });
+
+it("money: a micro_usd_per_mtok that is not null or a non-negative safe integer fails, naming the record, the fact and the value seen", () => {
+  const notMicro = [
+    [1.5, "0.15"],
+    [-1, "0.15"],
+    [2 ** 53, "0.15"],
+    ["150000", "0.15"],
+    [true, "0.000001"],
+  ] as const;
+  const refusals = notMicro.map(([micro_usd_per_mtok, value]) =>
+    failuresOn(exportWithRoute({ input_usd_per_mtok: { value, micro_usd_per_mtok } }, { value: false })),
+  );
+  expect(refusals).toEqual(
+    notMicro.map(([micro_usd_per_mtok]) => [
+      expect.stringContaining(
+        `${MONEY_ROUTE}: tariff.input_usd_per_mtok micro_usd_per_mtok ${JSON.stringify(micro_usd_per_mtok)} is not null or a non-negative safe integer`,
+      ),
+    ]),
+  );
+});
