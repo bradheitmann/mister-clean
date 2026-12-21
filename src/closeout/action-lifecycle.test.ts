@@ -722,7 +722,6 @@ describe("public action evidence lifecycle", () => {
     expect(existsSync(lock)).toBe(false);
     let clockCalls = 0;
     competingActor.actionRoot = actionRoot;
-    competingActor.acted = false;
 
     const refusal = await beginAction({
       bundleDirectory: prepared.bundleDirectory,
