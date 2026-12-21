@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -591,5 +591,85 @@ describe("public action evidence lifecycle", () => {
       verifyLive: true,
       runtimeAttestation: SOURCE_RUNTIME,
     })).resolves.toEqual({ errors: [], ok: true });
+  }, 25_000);
+
+  it("evidence keep: a refused begin leaves a pre-existing evidence directory byte for byte and releases its lock", async () => {
+    const { evidence, repo } = fixture("evidence-kept");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:00:00.000Z"),
+    });
+    const key = debtKey(prepared.bundleDirectory);
+    const lock = join(prepared.bundleDirectory, ".mister-clean-action.lock.json");
+    const actionRoot = join(realpathSync(prepared.bundleDirectory), "action-evidence", "pay-planning");
+    const keptFile = join(actionRoot, "prior-evidence.txt");
+    const keptNestedFile = join(actionRoot, "hygiene", "before.json");
+    mkdirSync(join(actionRoot, "hygiene"), { recursive: true });
+    writeFileSync(keptFile, "prior evidence bytes\n\x00\xff kept\n");
+    writeFileSync(keptNestedFile, "{\"kept\":true}\n");
+    const keptBytes = readFileSync(keptFile);
+    const keptNestedBytes = readFileSync(keptNestedFile);
+    const entriesBefore = readdirSync(actionRoot).sort();
+    expect(entriesBefore).toEqual(["hygiene", "prior-evidence.txt"]);
+    expect(existsSync(lock)).toBe(false);
+
+    await expect(beginAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      debtKey: key,
+      kind: "local_edit",
+      target: "planning/done/TASK.md",
+      purpose: "refuse to overwrite a pre-existing evidence directory",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:05:00.000Z"),
+    })).rejects.toThrow(`action evidence directory already exists: ${actionRoot}`);
+
+    expect(existsSync(actionRoot)).toBe(true);
+    expect(readFileSync(keptFile)).toEqual(keptBytes);
+    expect(readFileSync(keptNestedFile)).toEqual(keptNestedBytes);
+    expect(readdirSync(actionRoot).sort()).toEqual(entriesBefore);
+    expect(existsSync(lock)).toBe(false);
+  }, 25_000);
+
+  it("evidence keep: a begin that fails after creating its evidence directory removes it and releases its lock", async () => {
+    const { evidence, repo } = fixture("evidence-own-failure");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:10:00.000Z"),
+    });
+    const key = debtKey(prepared.bundleDirectory);
+    const lock = join(prepared.bundleDirectory, ".mister-clean-action.lock.json");
+    const actionRoot = join(realpathSync(prepared.bundleDirectory), "action-evidence", "pay-planning");
+    expect(existsSync(actionRoot)).toBe(false);
+    expect(existsSync(lock)).toBe(false);
+    let clockCalls = 0;
+    const now = (): Date => {
+      clockCalls += 1;
+      if (clockCalls > 1) throw new Error("clock failed after the evidence directory was created");
+      return new Date("2026-08-26T13:15:00.000Z");
+    };
+
+    await expect(beginAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      debtKey: key,
+      kind: "local_edit",
+      target: "planning/done/TASK.md",
+      purpose: "fail after creating the evidence directory",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now,
+    })).rejects.toThrow("clock failed after the evidence directory was created");
+
+    expect(clockCalls).toBe(2);
+    expect(existsSync(actionRoot)).toBe(false);
+    expect(existsSync(lock)).toBe(false);
   }, 25_000);
 });
