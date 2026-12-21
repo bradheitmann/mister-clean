@@ -33459,7 +33459,7 @@ function validateDecisionEvidenceFile(jsonl, sidecar, options = {}) {
 // src/drift-canary.ts
 var CANARY_POLICY_SCHEMA_ID = "mister-clean.canary-policy/1";
 var CANARY_EVENT_SCHEMA_ID = "mister-clean.canary-event/1";
-var ATLAS_EXPORT_SCHEMA_ID = "model-atlas.export/1";
+var ATLAS_EXPORT_SCHEMA_IDS = ["model-atlas.export/1", "model-atlas.export/2"];
 var GENESIS_PREV_SHA256 = "0".repeat(64);
 var CANARY_OUTCOMES = ["pass", "drift", "stale", "inconclusive"];
 var CANARY_STATES = ["qualified", "quarantined"];
@@ -33641,8 +33641,13 @@ function readCanaryAtlas(bytes2) {
   } catch {
     return failure({ line: null, path: "$", code: "C3_atlas_schema", detail: "the atlas export is not valid JSON" });
   }
-  if (!isRecord2(parsed) || parsed.schema !== ATLAS_EXPORT_SCHEMA_ID) {
-    return failure({ line: null, path: "$.schema", code: "C3_atlas_schema", detail: `expected ${ATLAS_EXPORT_SCHEMA_ID}` });
+  if (!isRecord2(parsed) || !ATLAS_EXPORT_SCHEMA_IDS.includes(parsed.schema)) {
+    return failure({
+      line: null,
+      path: "$.schema",
+      code: "C3_atlas_schema",
+      detail: `expected one of ${ATLAS_EXPORT_SCHEMA_IDS.join(" or ")}, got ${JSON.stringify(isRecord2(parsed) ? parsed.schema : parsed)}`
+    });
   }
   const exportVersion = parsed.export_version;
   if (typeof exportVersion !== "string" || exportVersion.length === 0) {

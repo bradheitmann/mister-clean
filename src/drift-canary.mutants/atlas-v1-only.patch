@@ -1,0 +1,13 @@
+diff --git a/src/drift-canary.ts b/src/drift-canary.ts
+index 188732e..7733d87 100644
+--- a/src/drift-canary.ts
++++ b/src/drift-canary.ts
+@@ -19,7 +19,7 @@ import { formatTimestamp, timestampMillis } from "./timestamp.js";
+ 
+ export const CANARY_POLICY_SCHEMA_ID = "mister-clean.canary-policy/1";
+ export const CANARY_EVENT_SCHEMA_ID = "mister-clean.canary-event/1";
+-export const ATLAS_EXPORT_SCHEMA_IDS = ["model-atlas.export/1", "model-atlas.export/2"] as const;
++export const ATLAS_EXPORT_SCHEMA_IDS = ["model-atlas.export/1"] as const;
+ export const GENESIS_PREV_SHA256 = "0".repeat(64);
+ 
+ export const CANARY_OUTCOMES = ["pass", "drift", "stale", "inconclusive"] as const;

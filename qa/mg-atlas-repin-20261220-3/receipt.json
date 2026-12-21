@@ -1,0 +1,159 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-atlas-repin-20261220-3",
+  "verifies": "mg-atlas-repin-20261220-3",
+  "candidate_commit": "5688f4786bb24c9df59a1818f11a03c632a772d0",
+  "dispatch": {
+    "base_commit": "0adddab02bb81c3de219c0a35fad096d92873280",
+    "brief_sha256": "0416a09e6ea38e07edc4f6238f12f436eea8fe3f9b398455c357e1ac30d97b6a"
+  },
+  "frozen": {
+    "head": "5688f4786bb24c9df59a1818f11a03c632a772d0",
+    "manifest_sha256": "e79c3484ba47695d2d30d4d375dfde8d169f0330a9d534bca548dcdaf51f9bb0"
+  },
+  "models": {
+    "author": "zai-coding-plan/glm-5.4",
+    "verifier": "gpt-6.3-astra"
+  },
+  "checks": [
+    {
+      "id": "C01",
+      "description": "proof1.log — Publisher ec5be5e bytes, digest and all five fields matched. A one-byte change altered the digest and cmp failed at byte one. Evidence file sha256 919ccda5160cc8a6ba2c77bd0d1a2486eb25bf91253df734dd0c1f9c9f8bd04f.",
+      "classification": "executed"
+    },
+    {
+      "id": "C02",
+      "description": "proof2.log — Pin passed. Historical /1 refused with both names. Reverting the single schema line rejected /2 and restoration passed. Evidence file sha256 daa642845345f6d639440611736a0653e8d7219aabfc30d257d9e646611695c6.",
+      "classification": "executed"
+    },
+    {
+      "id": "C03",
+      "description": "proof3.log — Both named artifact patches applied to separate pristine controls and each failed only its own semantic check. Evidence file sha256 99da23d59ddaa5e61249b06b569f0a03420c2056e797be2320389b9e514b61a4.",
+      "classification": "executed"
+    },
+    {
+      "id": "C04",
+      "description": "proof4.log — Four passed and one selected. Title grep returned 1. Two pin tests failed on the old digest and one schema test failed on /1. Restored four passed. Evidence file sha256 490631564fa2e4bc64168cd9e8a0fff062ba116609f53f8244a77245a4a6b3fd.",
+      "classification": "executed"
+    },
+    {
+      "id": "C05",
+      "description": "proof5.log — 59 passed, two selected. The /1-only mutant failed both selected tests for schema refusal and restoration passed. Evidence file sha256 b81fde2281b66f67017591315e3d9c1aad9de0a74061f81c87df25c7f3924821.",
+      "classification": "executed"
+    },
+    {
+      "id": "C06",
+      "description": "proof6.log — Ablation, frozen head, original receipt, dispatch and distinct seat evidence checked. D6 qualifies the model tally. Evidence file sha256 4e443af9938a540e33063b3d92cee898fb435428c8d2d1d47e824a9c4db18445.",
+      "classification": "executed"
+    },
+    {
+      "id": "C07",
+      "description": "proof7-default.log — Local ci:check passed all eight commands at the default mask on 5688f47 after my restrictive mask caused one fixture failure. Node passed 1,693 with five skips, Bun passed 216 and control plane passed 70. The repository digest matched DEV run 2. Evidence file sha256 5470207c8ed1bc670f83582d5ccb10e9e7b010dac8cf865eb36805e11c900729.",
+      "classification": "executed"
+    },
+    {
+      "id": "C08",
+      "description": "proof8.log — Hosted run 50743001686 verify on c863263 succeeded 597 seconds before dispatch. The non-required charter job failed its source probe. Evidence file sha256 f88bd67c0ab79728ac75ddf153763acb0a14fea1cd8d34fda19955e36ad3d982.",
+      "classification": "executed"
+    },
+    {
+      "id": "C09",
+      "description": "proof7.log — 16 allowed paths, audit passed 63 files, one targeted inspection passed and all 92 runner tests passed. Evidence file sha256 fa51e6c33395a1665d7789df159043323959c00af77a196ba79ed214508f815c.",
+      "classification": "executed"
+    },
+    {
+      "id": "C10",
+      "description": "scope.log — Amended per-file diffs, seven-file subtraction, all 762 entries and SHA-256 values, owner-pattern counts and strict source-only Charter check. Evidence file sha256 ca81e619af219f49b1bbfcf40c7b770ef08fa6b4ff1fc5bcc92252c8848f2173.",
+      "classification": "executed"
+    },
+    {
+      "id": "C11",
+      "description": "generated.log — The isolated rebuild reproduced all four generated outputs. Bundle and manifest hashes remained unchanged. Evidence file sha256 9ee31e794d484ea46da5c3942da9321913d18bed9ff48d3572a76e1f67e1e648.",
+      "classification": "executed"
+    },
+    {
+      "id": "C12",
+      "description": "count-review.log — All 32 agy rows supported by their own commands. Matched 59 exits, 41 Vitest totals, three package counts and six manifest queries. Evidence file sha256 3b85a235e196d6df5abacf95808b68f098bcd35d870ec81abbd6b73fa702fca6.",
+      "classification": "executed"
+    },
+    {
+      "id": "C13",
+      "description": "ablation-map.tsv — Each ablation linked to the original edit and execution step or steps. All 31 edit-tool targets occurred once in the candidate. Evidence file sha256 b1afefe630b0eb5d9a234370b5b8136b951b83951427156920e8af5ddaae7278.",
+      "classification": "executed"
+    },
+    {
+      "id": "C14",
+      "description": "metadata.log — The named database matched its seat hash. Field 1.19 contains gemini-4-neon in all 89 records, including index 88. Evidence file sha256 88fbd19a5eca54bad969985d2448181fa99aa2608560d86ece9f1095fce4e401.",
+      "classification": "executed"
+    },
+    {
+      "id": "C15",
+      "description": "schema.log — Compared both readers on 26 cases plus three additional non-object canary probes. Reproduced D5 on document and schema values. Evidence file sha256 134b575a80072653f6e928c74ab4e4f3f82311413b3adc905343e97af4f991f3.",
+      "classification": "executed"
+    },
+    {
+      "id": "C16",
+      "description": "schemas.tsv — Supported decoded schema strings accepted. Unsupported values refused without a ledger. Four numeric diagnostics misstate the input. Evidence file sha256 853fc03c6f9dfa846f933c85c728d68f821cadd56bcc6d64b42b0c8fb5448f49.",
+      "classification": "executed"
+    },
+    {
+      "id": "C17",
+      "description": "parity-check.tsv — Check output, exits and event bytes matched on the four prior exports and an active /1 control. Base refused /2 as expected. Evidence file sha256 d886813aeb6da6208420824bbb65029afd7ec2511c678e7d504cfb2366905c20.",
+      "classification": "executed"
+    },
+    {
+      "id": "C18",
+      "description": "parity-status.tsv — All 14 same-input status comparisons matched stdout, stderr and exit codes. No ledger was modified by status. Evidence file sha256 1ea9f3277265e163080369e1b2d26fec5c5baa8fa69770d74c0279073916b07d.",
+      "classification": "executed"
+    },
+    {
+      "id": "C19",
+      "description": "runner.log — 16 actual runner trials on 5688f47. Pin and neutral controls passed each time, both mutants failed correctly and the six former money cases passed without validation. Evidence file sha256 473f1576c3ac6266d8aac67165983b10fe4c7048ce1f738901f0f29290b1b5cd.",
+      "classification": "executed"
+    },
+    {
+      "id": "C20",
+      "description": "review.md — Attempt 2 verdict, S3 and S5, prior findings, reproduction, limitations and evidence guide. Evidence file sha256 647e97e52943f9de41f247548aa854792f72273c0e169f1fcc1eff671bbbcc94.",
+      "classification": "executed"
+    },
+    {
+      "id": "C21",
+      "description": "evidence.sha256 — Checksums of private evidence and replay inputs. The receipt, final validation and closeout record are separate to avoid recursive hashes. Evidence file sha256 b53c3326ae39962413562b2627bb30f14004d273caa5792a1423dd27d28254c8.",
+      "classification": "executed"
+    }
+  ],
+  "defects": [],
+  "new_defects": [
+    {
+      "id": "QA-AR-D5",
+      "file": "src/drift-canary.ts",
+      "line": 379,
+      "severity": "low",
+      "what_is_wrong": "The new refusal detail reports 1e999 as null and 9007199254740993 as 9007199254740992, both at $.schema and for a non-object document. JSON.stringify after numeric parsing loses the supplied value. The registry at customer-tests/model-atlas/registry-join.ts:94 and the full runner also give the wrong value. All affected inputs are refused. See schema.log, schemas.tsv and runner.log. The ablator independently identified the unprotected non-object detail at this same expression in row 17, gap 4."
+    },
+    {
+      "id": "QA-AR-D6",
+      "file": "seat-evidence-ablator-r2.json",
+      "line": 12,
+      "severity": "low",
+      "what_is_wrong": "The seat summary counts 88 of 89 records and says index 88 has only the catalog. In the database matching its SHA-256, generation metadata field 1.19 contains exactly gemini-4-neon in all 89 records. In index 88 its tag starts at byte offset 908439. This reporting error does not undermine family separation. See metadata.log and field.rs."
+    }
+  ],
+  "proofs_reopened": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8"
+  ],
+  "verdict": "rejected",
+  "notes": {
+    "process": "Adversarial QA attempt 2 of 2 under Amendment 2. DONE base a005e24. Dispatch base 0adddab. Freeze record c863263. Evidence paths are relative to the receipt.",
+    "identity": "DEV opencode glm-5.4 high, ABLATOR agy gemini-4-neon high, QA Codex gpt-6.3-astra xhigh. See proof6.log, metadata.log and review.md.",
+    "limits": "QA-AR-D1 and D2 resolved here by removal. Money validation remains deferred. QA-AR-D3 and D4 resolved. Source-development CLIs. No protected acceptance or release claim. Local ci:check passed all eight commands at the default mask on 5688f47 after my restrictive mask caused one fixture failure. Node passed 1,693 with five skips, Bun passed 216 and control plane passed 70. The repository digest matched DEV run 2.",
+    "verdict_basis": "No critical or high finding. QA-AR-D5 and independent ablator test gap 4 concern the same new canary refusal detail, including the same non-object branch. S3 requires a cut. S1 permits no further repair. This second rejection goes to the owner under S5. QA-AR-D6 corrects a private evidence undercount."
+  }
+}

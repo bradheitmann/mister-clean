@@ -53,3 +53,9 @@ describe("model-atlas customer test pin", () => {
     expect(result.stdout).toContain("UNPINNED");
   });
 });
+
+it("schema: export/1 is refused naming the schema seen and model-atlas.export/2", () => {
+  const result = run([join(here, "fixtures", "model-atlas.export-2026.12.16-2.json")]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('schema is "model-atlas.export/1", expected model-atlas.export/2');
+});
