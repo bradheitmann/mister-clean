@@ -32626,9 +32626,53 @@ function treeDigest(root) {
   const entries2 = collectTree(root).sort((left, right) => left.path < right.path ? -1 : left.path > right.path ? 1 : 0);
   return sha256Bytes(canonicalJson(entries2.map((entry) => [entry.path, entry.type, entry.mode, entry.content])));
 }
-function cloneConsumer(consumer, consumerCommit, clone2) {
+function fileContainsBytes(path, needle) {
+  const buffer = Buffer2.allocUnsafe(DIGEST_CHUNK_BYTES + needle.length - 1);
+  const descriptor = openSync6(path, "r");
+  let carried = 0;
+  try {
+    for (let read = readSync3(descriptor, buffer, carried, DIGEST_CHUNK_BYTES, null); read > 0; read = readSync3(descriptor, buffer, carried, DIGEST_CHUNK_BYTES, null)) {
+      const total = carried + read;
+      if (buffer.subarray(0, total).includes(needle)) return true;
+      carried = Math.min(needle.length - 1, total);
+      buffer.copy(buffer, 0, total - carried, total);
+    }
+    return false;
+  } finally {
+    closeSync6(descriptor);
+  }
+}
+function neutralizeClone(consumer, clone2, consumerAsPassed) {
+  gitText(clone2, ["reflog", "expire", "--expire=now", "--all"]);
+  try {
+    const needles = [
+      .../* @__PURE__ */ new Set([consumerAsPassed, consumerAsPassed.replace(/(?!^)\/+$/u, ""), resolve26(consumer), realpathSync10(consumer)])
+    ].map((path) => Buffer2.from(path));
+    const pending = [join18(clone2, ".git")];
+    let scanned = 0;
+    for (let directory = pending.pop(); directory !== void 0; directory = pending.pop()) {
+      for (const entry of readdirSync9(directory, { withFileTypes: true })) {
+        const path = join18(directory, entry.name);
+        if (entry.isDirectory()) {
+          pending.push(path);
+        } else if (entry.isFile()) {
+          scanned += 1;
+          if (needles.some((needle) => fileContainsBytes(path, needle))) {
+            throw new CustomerTestInputError(`clone neutralisation failed: ${path} names the real consumer`);
+          }
+        }
+      }
+    }
+    if (scanned === 0) throw new CustomerTestInputError(`clone neutralisation failed: no regular files under ${join18(clone2, ".git")}`);
+  } catch (error) {
+    if (error instanceof CustomerTestInputError) throw error;
+    throw new CustomerTestInputError(`clone neutralisation failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+function cloneConsumer(consumer, consumerCommit, clone2, consumerAsPassed = consumer) {
   gitText(dirname16(clone2), ["clone", "--quiet", "--no-hardlinks", "--branch", CLONE_BRANCH, "--", consumer, clone2]);
   gitText(clone2, ["remote", "remove", CLONE_ORIGIN_REMOTE]);
+  neutralizeClone(consumer, clone2, consumerAsPassed);
   return gitText(clone2, ["rev-parse", "--verify", "HEAD^{commit}"]).trim() === consumerCommit;
 }
 function cloneWorkingDirectory(clone2, cwd) {
@@ -32710,7 +32754,7 @@ async function runOneTest(manifest2, world) {
       let outcome = { exit: null, timedOut: false, stderrTail: "", spawnError: null };
       let cloned = false;
       try {
-        cloned = cloneConsumer(world.consumer, world.consumerCommit, clone2);
+        cloned = cloneConsumer(world.consumer, world.consumerCommit, clone2, world.consumerAsPassed);
         if (cloned) {
           outcome = await runProcess({
             file: run.argv[0] ?? "",
@@ -32780,6 +32824,9 @@ function insideDirectory(root, path) {
   }
 }
 async function runCustomerTests(options) {
+  if (!isAbsolute22(options.consumer)) {
+    throw new CustomerTestInputError(`--consumer ${JSON.stringify(options.consumer)} must be an absolute path`);
+  }
   const consumer = resolve26(options.consumer);
   const upstream = resolve26(options.upstream);
   const manifests = [];
@@ -32805,6 +32852,7 @@ async function runCustomerTests(options) {
   else if (consumerStatus(consumer).length > 0) runRefusal = "consumer_dirty";
   const world = {
     consumer,
+    consumerAsPassed: options.consumer,
     upstream,
     consumerCommit,
     upstreamCommit,

@@ -1,0 +1,14 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -877,9 +877,7 @@ function fileContainsBytes(path: string, needle: Uint8Array): boolean {
+ function neutralizeClone(consumer: string, clone: string, consumerAsPassed: string): void {
+   gitText(clone, ["reflog", "expire", "--expire=now", "--all"]);
+   try {
+-    const needles = [
+-      ...new Set([consumerAsPassed, consumerAsPassed.replace(/(?!^)\/+$/u, ""), resolve(consumer), realpathSync(consumer)]),
+-    ].map((path) => Buffer.from(path));
++    const needles = [...new Set([resolve(consumer), realpathSync(consumer)])].map((path) => Buffer.from(path));
+     const pending = [join(clone, ".git")];
+     let scanned = 0;
+     for (let directory = pending.pop(); directory !== undefined; directory = pending.pop()) {

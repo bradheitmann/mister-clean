@@ -776,6 +776,7 @@ export interface RunCustomerTestsOptions {
 
 interface RunWorld {
   readonly consumer: string;
+  readonly consumerAsPassed: string;
   readonly upstream: string;
   readonly consumerCommit: string;
   readonly upstreamCommit: string;
@@ -856,9 +857,55 @@ export function treeDigest(root: string): string {
   return sha256Bytes(canonicalJson(entries.map((entry) => [entry.path, entry.type, entry.mode, entry.content])));
 }
 
-function cloneConsumer(consumer: string, consumerCommit: string, clone: string): boolean {
+function fileContainsBytes(path: string, needle: Uint8Array): boolean {
+  const buffer = Buffer.allocUnsafe(DIGEST_CHUNK_BYTES + needle.length - 1);
+  const descriptor = openSync(path, "r");
+  let carried = 0;
+  try {
+    for (let read = readSync(descriptor, buffer, carried, DIGEST_CHUNK_BYTES, null); read > 0; read = readSync(descriptor, buffer, carried, DIGEST_CHUNK_BYTES, null)) {
+      const total = carried + read;
+      if (buffer.subarray(0, total).includes(needle)) return true;
+      carried = Math.min(needle.length - 1, total);
+      buffer.copy(buffer, 0, total - carried, total);
+    }
+    return false;
+  } finally {
+    closeSync(descriptor);
+  }
+}
+
+function neutralizeClone(consumer: string, clone: string, consumerAsPassed: string): void {
+  gitText(clone, ["reflog", "expire", "--expire=now", "--all"]);
+  try {
+    const needles = [
+      ...new Set([consumerAsPassed, consumerAsPassed.replace(/(?!^)\/+$/u, ""), resolve(consumer), realpathSync(consumer)]),
+    ].map((path) => Buffer.from(path));
+    const pending = [join(clone, ".git")];
+    let scanned = 0;
+    for (let directory = pending.pop(); directory !== undefined; directory = pending.pop()) {
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        const path = join(directory, entry.name);
+        if (entry.isDirectory()) {
+          pending.push(path);
+        } else if (entry.isFile()) {
+          scanned += 1;
+          if (needles.some((needle) => fileContainsBytes(path, needle))) {
+            throw new CustomerTestInputError(`clone neutralisation failed: ${path} names the real consumer`);
+          }
+        }
+      }
+    }
+    if (scanned === 0) throw new CustomerTestInputError(`clone neutralisation failed: no regular files under ${join(clone, ".git")}`);
+  } catch (error) {
+    if (error instanceof CustomerTestInputError) throw error;
+    throw new CustomerTestInputError(`clone neutralisation failed: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+export function cloneConsumer(consumer: string, consumerCommit: string, clone: string, consumerAsPassed = consumer): boolean {
   gitText(dirname(clone), ["clone", "--quiet", "--no-hardlinks", "--branch", CLONE_BRANCH, "--", consumer, clone]);
   gitText(clone, ["remote", "remove", CLONE_ORIGIN_REMOTE]);
+  neutralizeClone(consumer, clone, consumerAsPassed);
   return gitText(clone, ["rev-parse", "--verify", "HEAD^{commit}"]).trim() === consumerCommit;
 }
 
@@ -949,7 +996,7 @@ async function runOneTest(manifest: CustomerTestManifest, world: RunWorld): Prom
       let outcome: ProcessOutcome = { exit: null, timedOut: false, stderrTail: "", spawnError: null };
       let cloned = false;
       try {
-        cloned = cloneConsumer(world.consumer, world.consumerCommit, clone);
+        cloned = cloneConsumer(world.consumer, world.consumerCommit, clone, world.consumerAsPassed);
         if (cloned) {
           outcome = await runProcess({
             file: run.argv[0] ?? "",
@@ -1025,6 +1072,9 @@ function insideDirectory(root: string, path: string): boolean {
 }
 
 export async function runCustomerTests(options: RunCustomerTestsOptions): Promise<CustomerTestReport> {
+  if (!isAbsolute(options.consumer)) {
+    throw new CustomerTestInputError(`--consumer ${JSON.stringify(options.consumer)} must be an absolute path`);
+  }
   const consumer = resolve(options.consumer);
   const upstream = resolve(options.upstream);
   const manifests: CustomerTestManifest[] = [];
@@ -1052,6 +1102,7 @@ export async function runCustomerTests(options: RunCustomerTestsOptions): Promis
 
   const world: RunWorld = {
     consumer,
+    consumerAsPassed: options.consumer,
     upstream,
     consumerCommit,
     upstreamCommit,

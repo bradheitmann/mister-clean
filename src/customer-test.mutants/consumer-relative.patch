@@ -1,0 +1,13 @@
+diff --git a/src/customer-test.ts b/src/customer-test.ts
+--- a/src/customer-test.ts
++++ b/src/customer-test.ts
+@@ -1072,9 +1072,6 @@ function insideDirectory(root: string, path: string): boolean {
+ }
+ 
+ export async function runCustomerTests(options: RunCustomerTestsOptions): Promise<CustomerTestReport> {
+-  if (!isAbsolute(options.consumer)) {
+-    throw new CustomerTestInputError(`--consumer ${JSON.stringify(options.consumer)} must be an absolute path`);
+-  }
+   const consumer = resolve(options.consumer);
+   const upstream = resolve(options.upstream);
+   const manifests: CustomerTestManifest[] = [];

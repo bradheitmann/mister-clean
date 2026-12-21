@@ -1,0 +1,7 @@
+{
+  "base_commit": "1bca7b5cd6791bb813d631b4b7d42018f2dd2d27",
+  "brief_sha256": null,
+  "done_sha256": "42d3269cf84c45e0823a5e11ae0eb88216370e0bf31697c0c617cf14210cec25",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-customer-test-clone-neutral"
+}

@@ -1,0 +1,103 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-customer-test-clone-neutral",
+  "verifies": "mg-customer-test-clone-neutral",
+  "candidate_commit": "bc03d4a0e5ee9462892b23297decc900d146575e",
+  "dispatch": {
+    "base_commit": "1bca7b5cd6791bb813d631b4b7d42018f2dd2d27",
+    "brief_sha256": null
+  },
+  "frozen": {
+    "head": "bc03d4a0e5ee9462892b23297decc900d146575e",
+    "manifest_sha256": "2b5d21a6980961414ec4a0fd07d3774db454cfb6b35b6e40c96512005961b34a"
+  },
+  "models": {
+    "author": "factory/kimi-k3.1-pro",
+    "verifier": "gpt-6.3-astra"
+  },
+  "checks": [
+    {
+      "id": "C01",
+      "description": "QA/evidence-proof-1.txt — Four neutral clone and five spelling tests passed. Reflog removal failed three tests, missing raw/stripped forms failed (a)-(c), and absent relative guard failed (d). The 54f98e3 source failed (a)-(d) and restoration passed. Evidence file sha256 18436556040ccf7a3854fa3fe885529f44a946a0dd3d9b54aad481d232f1f935.",
+      "classification": "executed"
+    },
+    {
+      "id": "C02",
+      "description": "QA/evidence-proof-2.txt — Four passed. Ignoring neutralisation failure made the typed error and no-child test fail. Independent reflog and unreadable-file cases started no child. Evidence file sha256 69465f12179a6849eb9ab30e99073d3b04e6b7b0476f004c8897707db19c754b.",
+      "classification": "executed"
+    },
+    {
+      "id": "C03",
+      "description": "QA/evidence-proof-3.txt — 92 runner and 12 selected CLI tests passed. All 16 older patches applied, exited 1 on named failures and restored to empty porcelain. The four new patches are covered by C01 and C02. Evidence file sha256 e301e81edf6af186e923ccf1e28b068860f330ae9c0b50a16bfcc3a569aa2172.",
+      "classification": "executed"
+    },
+    {
+      "id": "C04",
+      "description": "QA/evidence-proof-4.txt — Typecheck, CLI sync, package manifest, one inspection and 421 regression tests passed. The initial parity comparison inherited a parent repository from my temporary root. Default TMPDIR corrected that setup. All 15 paths permitted and the old mutant payload matches. Evidence file sha256 f59bd09a6c38043d7f050b6dcfedf7a5ce9a19adb222f5e4508df0fa563e1a26.",
+      "classification": "executed"
+    },
+    {
+      "id": "C05",
+      "description": "QA/evidence-proof-5.txt — All seven repair record fields present. Reopened T2, T7, T3c, T4 and Q2. The S1 patch ID matches. D6 and D7 prevent endorsement of the rejection count and three-patch comparison. Evidence file sha256 2b03466cc504c5b7d82bf58b491ea05da8121bc3e0e65e5114ffc151922de10a.",
+      "classification": "executed"
+    },
+    {
+      "id": "C06",
+      "description": "QA/evidence-proof-6.txt — Run 50674883482 matches f887f20. Required verify succeeded and logged 92 customer-test tests. Non-required Charter failed, overall conclusion failure. Evidence file sha256 7a0f21b0dc119c09c3c84d27b247231701f734506ba1d0981735331fc03771e4.",
+      "classification": "executed"
+    },
+    {
+      "id": "C07",
+      "description": "QA/attack.txt — 45 independent case groups, unmodified A24-A28 replay and supplementary direct timing. D4 resolved. D5 fails the required relative-path diagnostic, with zero clones and children. No high or critical finding. Evidence file sha256 c117e9cf69c62f0fa190c13adfe615e7686c469a0ad416cd535c983563d411e3.",
+      "classification": "executed"
+    },
+    {
+      "id": "C08",
+      "description": "QA/review.md — Reviewed both DEV decisions, ablation findings, prior defects, Git boundaries, base controls, inventory and acceptance. D1-D4 resolved. Three low findings remain. Evidence file sha256 9357af6712cc7b08e8b17838b2460be6ecb96c0efbe33ecc6e2e99f4d0dc6600.",
+      "classification": "executed"
+    }
+  ],
+  "defects": [],
+  "new_defects": [
+    {
+      "id": "QA-CN-D5",
+      "file": "src/cli.ts",
+      "line": 480,
+      "severity": "low",
+      "what_is_wrong": "With --focus and a missing focus directory, discovery runs before runCustomerTests checks relative --consumer. I08-I12 and I39 returned ENOENT instead of naming the supplied value and the absolute-path requirement. Exit 2, no clone or child. Amendment 2 requires the diagnostic, even though proof 4 freezes this CLI file."
+    },
+    {
+      "id": "QA-CN-D6",
+      "file": "ablator-r2/RECEIPT.md",
+      "line": 33,
+      "severity": "low",
+      "what_is_wrong": "The census labels one rejection as the total since the last accepted commit. QA receipts for 8b1fad2 and 4cfe572 both record rejection, with no acceptance between them. Only one drove this particular repair. The label and tally describe different periods."
+    },
+    {
+      "id": "QA-CN-D7",
+      "file": "ablator-r2/RECEIPT.md",
+      "line": 25,
+      "severity": "low",
+      "what_is_wrong": "The byte-identity claim for all three older clone patches against d3dcd38 is false. Only clone-remote existed at that base. The added clone-reflog and clone-neutral-silent operations changed even against 54f98e3 when consumerAsPassed was threaded through. Their required tests still fail on mutation."
+    }
+  ],
+  "proofs_reopened": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6"
+  ],
+  "verdict": "rejected",
+  "notes": {
+    "QA-CN-D1": "Resolved. Amendment 1 covers the changed context. Identical clone-remote deletion hashes, old context inapplicable, new patch applies and fails its named test. C03/C04.",
+    "QA-CN-D2": "Resolved. The corrected original receipt identifies F2 as combined. The two archived patches prove the scope difference between F2 and order-only t2b. C05.",
+    "QA-CN-D3": "Resolved. The corrected original and repair receipts have zero local checkout or owner pattern hits. C05.",
+    "QA-CN-D4": "Resolved. A24 refuses the exact relative argument and A25-A27 name the offending file. Zero starts throughout. A28 passes with four matching digests. The earlier source failed spelling tests (a)-(d) and all passed on restoration. C01/C07.",
+    "process": "Interim Build 2, attempt 3 of 3. Two independent local clones. Diff base d3dcd38 differs from dispatch base 1bca7b5. f887f20 changes only the freeze record. All 755 listed entries checked. No product remedy or publication.",
+    "identity": "Original author as instructed. Repair 2 DEV was Antigravity gemini-4-neon high. ABLATOR opencode glm-5.4 max. Codex verifier model and xhigh effort read from this session turn_context. Seat evidence supports the other assignments.",
+    "limits": "Four specified spellings and raw regular-file bytes. No guarantee for other aliases, decoded history or the prior runner limitations. The standalone artifact exercise reached the expected unattested-checkout refusal only.",
+    "verdict_basis": "All named functional tests and mutant controls held. The broader Amendment 2 message requirement and the accuracy of two statements in the required proof 5 record did not. No high or critical finding. The owner waiver permits no fourth attempt or in-place repair."
+  }
+}
