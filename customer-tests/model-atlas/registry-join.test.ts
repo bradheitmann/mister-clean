@@ -8,7 +8,11 @@ import { pinnedSha256For } from "./registry-join.js";
 
 const here = import.meta.dirname;
 const repositoryRoot = resolve(here, "..", "..");
-const spec = JSON.parse(readFileSync(join(here, "registry-join.json"), "utf8")) as { fixture: string; artifact: { sha256: string } };
+const spec = JSON.parse(readFileSync(join(here, "registry-join.json"), "utf8")) as {
+  fixture: string;
+  updated: string;
+  artifact: { name: string; version: string; sha256: string };
+};
 const fixture = resolve(repositoryRoot, spec.fixture);
 const script = join(here, "registry-join.ts");
 const scratch: string[] = [];
@@ -51,6 +55,23 @@ describe("model-atlas customer test pin", () => {
     const result = run([copy]);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("UNPINNED");
+  });
+
+  it("pin record: the README names the manifest's pin, run command and date", () => {
+    const lines = readFileSync(resolve(here, "..", "README.md"), "utf8").split("\n");
+    const line = (prefix: string) => lines.find((candidate) => candidate.startsWith(prefix))?.slice(prefix.length) ?? "<none>";
+    const cell = line("| `model-atlas/registry-join` |").split("|").map((part) => part.trim()).filter((part) => part.length > 0).at(-1) ?? "<none>";
+    const fixtureArgument = line("Run one: ").replaceAll("`", "").split(/\s+/u).find((token) => token.endsWith(".json")) ?? "<none>";
+    const lastEntry = line("Pin history: ").split(" → ").at(-1)?.split(/[,;)]/u)[0]?.trim() || "<none>";
+    const expectedCell = `\`${spec.artifact.name}\` ${spec.artifact.version}`;
+    const expectedEntry = `${spec.artifact.version} (${spec.updated}`;
+    const checks: ReadonlyArray<readonly [string, string, string, boolean]> = [
+      ["the table's artifact cell", expectedCell, cell, cell === expectedCell],
+      ["the Run one: command's fixture path", spec.fixture, fixtureArgument, fixtureArgument === spec.fixture],
+      ["the last pin history entry", expectedEntry, lastEntry, lastEntry === expectedEntry],
+    ];
+    const problems = checks.filter(([, , , holds]) => !holds).map(([what, expected, found]) => `${what}: expected ${expected}, found ${found}`);
+    expect(problems).toEqual([]);
   });
 });
 
