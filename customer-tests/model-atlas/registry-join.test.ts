@@ -36,7 +36,8 @@ afterEach(() => {
 
 type Lines = readonly string[];
 type Found = string | undefined;
-type PinTable = { header: string[]; rows: string[][] };
+type RowLine = { line: number; text: string };
+type PinTable = { header: string[]; rows: string[][]; rowLines: ReadonlyArray<RowLine> };
 
 function cells(row: string): string[] {
   return row.trim().replace(/^\|/u, "").replace(/\|$/u, "").split("|").map((cell) => cell.trim());
@@ -46,37 +47,57 @@ function isDelimiterCell(cell: string): boolean {
   return /^:?-+:?$/u.test(cell);
 }
 
-function tableIn(block: ReadonlyArray<string[]>): PinTable | undefined {
+function tableIn(block: ReadonlyArray<RowLine>): PinTable | undefined {
   const header = block[0];
   const delimiter = block[1];
-  if (header === undefined || delimiter === undefined || !header.includes(artifactHeader)) return undefined;
-  if (delimiter.length !== header.length || !delimiter.every(isDelimiterCell)) return undefined;
-  return { header, rows: block.slice(2) };
+  if (header === undefined || delimiter === undefined) return undefined;
+  const headerCells = cells(header.text);
+  const delimiterCells = cells(delimiter.text);
+  if (!headerCells.includes(artifactHeader) || delimiterCells.length !== headerCells.length || !delimiterCells.every(isDelimiterCell)) return undefined;
+  return { header: headerCells, rows: block.slice(2).map((row) => cells(row.text)), rowLines: block };
 }
 
-function artifactTable(lines: Lines): PinTable | undefined {
-  let block: string[][] = [];
-  for (const line of [...lines, ""]) {
-    if (line.startsWith("|")) {
-      block.push(cells(line));
-      continue;
-    }
+function artifactTables(lines: Lines): PinTable[] {
+  const tables: PinTable[] = [];
+  let block: RowLine[] = [];
+  const flush = () => {
     const table = tableIn(block);
-    if (table !== undefined) return table;
+    if (table !== undefined) tables.push(table);
     block = [];
-  }
-  return undefined;
+  };
+  lines.forEach((text, index) => {
+    if (text.startsWith("|")) {
+      block.push({ line: index + 1, text });
+      return;
+    }
+    flush();
+  });
+  flush();
+  return tables;
 }
 
-function paragraphStartingWith(lines: Lines, start: string): string | undefined {
-  const first = lines.findIndex((line) => line.startsWith(start));
-  if (first === -1) return undefined;
+function paragraphAt(lines: Lines, start: number): string {
   const paragraph: string[] = [];
-  for (const line of lines.slice(first)) {
+  for (const line of lines.slice(start)) {
     if (line.trim() === "") break;
     paragraph.push(line.trim());
   }
   return paragraph.join(" ");
+}
+
+function linesStartingWith(lines: Lines, start: string): number[] {
+  return lines.flatMap((line, index) => (line.startsWith(start) ? [index] : []));
+}
+
+function htmlCommentLines(lines: Lines): number[] {
+  return lines.flatMap((line, index) => (line.includes("<!--") ? [index + 1] : []));
+}
+
+function fenceLines(lines: Lines): { line: number; fence: string }[] {
+  return lines.flatMap((line, index) => {
+    const fence = line.match(/^ {0,3}(`{3,}|~{3,})/u)?.[0].trim();
+    return fence === undefined ? [] : [{ line: index + 1, fence }];
+  });
 }
 
 function firstCodeSpan(text: string): Found {
@@ -96,29 +117,66 @@ function asFound(found: Found): string {
   return found.length === 0 ? "<empty>" : found;
 }
 
-function pinRecordProblems(readme: string): string[] {
-  const lines = readme.split("\n");
-  const table = artifactTable(lines);
-  const row = table?.rows.find((candidate) => candidate[0] === rowName);
-  const artifactCell = table === undefined || row === undefined ? undefined : row[table.header.indexOf(artifactHeader)];
-  const runOne = paragraphStartingWith(lines, runOneStart);
-  const command = runOne === undefined ? undefined : firstCodeSpan(runOne.slice(runOneStart.length));
-  const history = paragraphStartingWith(lines, historyStart);
-  const lastEntry = history === undefined ? undefined : history.slice(historyStart.length).split(" → ").at(-1);
+function countProblem(what: string, count: number): string[] {
+  return count === 1 ? [] : [`${what}: expected 1, found ${count}`];
+}
+
+function tableProblems(table: PinTable): string[] {
+  const escapedPipes = table.rowLines.filter((row) => row.text.includes("\\|"));
+  if (escapedPipes.length > 0) {
+    return escapedPipes.map((row) => `the table's row on line ${row.line}: expected no \\|, found \\|`);
+  }
+  const row = table.rows.find((candidate) => candidate[0] === rowName);
+  const artifactCell = row === undefined ? undefined : row[table.header.indexOf(artifactHeader)];
   const problems: string[] = [];
-  if (table !== undefined && row !== undefined && row.length !== table.header.length) {
+  if (row !== undefined && row.length !== table.header.length) {
     problems.push(`the ${rowName} row: expected ${table.header.length} cells, as many as the header row, found ${row.length}`);
   }
   if (artifactCell !== expectedCell) {
     problems.push(`the table's artifact cell: expected ${expectedCell}, found ${asFound(artifactCell)}`);
   }
-  if (command !== expectedCommand) {
-    problems.push(`the Run one: command: expected ${expectedCommand}, found ${asFound(command)}`);
-  }
-  if (lastEntry === undefined || !lastEntry.startsWith(expectedEntry)) {
-    problems.push(`the last pin history entry: expected ${expectedEntry}, found ${asFound(lastEntry?.slice(0, expectedEntry.length))}`);
-  }
   return problems;
+}
+
+function runOneProblems(paragraph: string): string[] {
+  const command = firstCodeSpan(paragraph.slice(runOneStart.length));
+  return command === expectedCommand ? [] : [`the Run one: command: expected ${expectedCommand}, found ${asFound(command)}`];
+}
+
+function historyProblems(paragraph: string): string[] {
+  const arrows = paragraph.split("→").length - 1;
+  const separators = paragraph.split(" → ").length - 1;
+  if (arrows !== separators) {
+    return [`the pin history paragraph's separators: expected ${arrows}, one per →, found ${separators}`];
+  }
+  const lastEntry = paragraph.slice(historyStart.length).split(" → ").at(-1);
+  if (lastEntry === undefined || !lastEntry.startsWith(expectedEntry)) {
+    return [`the last pin history entry: expected ${expectedEntry}, found ${asFound(lastEntry?.slice(0, expectedEntry.length))}`];
+  }
+  return [];
+}
+
+function pinRecordProblems(readme: string): string[] {
+  const lines = readme.split("\n");
+  const unreadable = [
+    ...htmlCommentLines(lines).map((line) => `the README's HTML comment on line ${line}: expected none, found <!--`),
+    ...fenceLines(lines).map(({ line, fence }) => `the README's fenced code block on line ${line}: expected none, found ${fence}`),
+  ];
+  if (unreadable.length > 0) return unreadable;
+  const tables = artifactTables(lines);
+  const runOneLines = linesStartingWith(lines, runOneStart);
+  const historyLines = linesStartingWith(lines, historyStart);
+  const table = tables.length === 1 ? tables[0] : undefined;
+  const runOneLine = runOneLines.length === 1 ? runOneLines[0] : undefined;
+  const historyLine = historyLines.length === 1 ? historyLines[0] : undefined;
+  return [
+    ...countProblem(`the tables with an ${artifactHeader} header cell`, tables.length),
+    ...countProblem("the Run one paragraphs", runOneLines.length),
+    ...countProblem("the Pin history paragraphs", historyLines.length),
+    ...(table === undefined ? [] : tableProblems(table)),
+    ...(runOneLine === undefined ? [] : runOneProblems(paragraphAt(lines, runOneLine))),
+    ...(historyLine === undefined ? [] : historyProblems(paragraphAt(lines, historyLine))),
+  ];
 }
 
 describe("model-atlas customer test pin", () => {
@@ -177,6 +235,7 @@ describe("model-atlas customer test pin", () => {
 
   const staleFixture = spec.fixture.replace(spec.artifact.version, staleVersion);
   const staleCommand = `${runScript} ${staleFixture}`;
+  const staleCell = `\`${spec.artifact.name}\` ${staleVersion}`;
 
   it("pin record: an old Run one: command is reported although the prose after it names the new fixture", () => {
     const variant = editedReadme([lineStartingWith(runOneStart), `Run one: \`${staleCommand}\`. Compare against \`${spec.fixture}\` afterward.`]);
@@ -203,7 +262,6 @@ describe("model-atlas customer test pin", () => {
   });
 
   it("pin record: a further column carrying the new version leaves the stale Artifact cell reported", () => {
-    const staleCell = `\`${spec.artifact.name}\` ${staleVersion}`;
     const headerLine = lineStartingWith("| Test |");
     const delimiterLine = lineStartingWith("|---|");
     const variant = editedReadme(
@@ -237,18 +295,18 @@ describe("model-atlas customer test pin", () => {
 
   it("pin record: rows without a delimiter row are not a table", () => {
     const variant = editedReadme([`${lineStartingWith("|---|")}\n`, ""]);
-    expect(pinRecordProblems(variant)).toEqual([`the table's artifact cell: expected ${expectedCell}, found <none>`]);
+    expect(pinRecordProblems(variant)).toEqual([`the tables with an ${artifactHeader} header cell: expected 1, found 0`]);
   });
 
   it("pin record: a header and a delimiter row of different cell counts are not a table", () => {
     const delimiterLine = lineStartingWith("|---|");
     const variant = editedReadme([`${delimiterLine}\n`, `${delimiterLine.replace(/---\|$/u, "")}\n`]);
-    expect(pinRecordProblems(variant)).toEqual([`the table's artifact cell: expected ${expectedCell}, found <none>`]);
+    expect(pinRecordProblems(variant)).toEqual([`the tables with an ${artifactHeader} header cell: expected 1, found 0`]);
   });
 
   it("pin record: an ordinary row under the header is not a delimiter row", () => {
     const variant = editedReadme([`${lineStartingWith("|---|")}\n`, "| one | two | three | four |\n"]);
-    expect(pinRecordProblems(variant)).toEqual([`the table's artifact cell: expected ${expectedCell}, found <none>`]);
+    expect(pinRecordProblems(variant)).toEqual([`the tables with an ${artifactHeader} header cell: expected 1, found 0`]);
   });
 
   it("pin record: the table is the one whose header has an Artifact cell, not the first table", () => {
@@ -262,6 +320,53 @@ describe("model-atlas customer test pin", () => {
     const delimiter = `${lineStartingWith("|---|")}\n`;
     const variant = editedReadme([delimiter, `${delimiter}${decoyRow}`]);
     expect(pinRecordProblems(variant)).toEqual([]);
+  });
+
+  it("pin record: an HTML comment anywhere in the README is reported, and nothing else is read", () => {
+    const runOneLine = lineStartingWith(runOneStart);
+    const variant = editedReadme([runOneLine, `<!--\n${runOneStart}\`${staleCommand}\`\n-->\n${runOneLine}`]);
+    const runOneLineNumber = readme.split("\n").indexOf(runOneLine) + 1;
+    expect(pinRecordProblems(variant)).toEqual([`the README's HTML comment on line ${runOneLineNumber}: expected none, found <!--`]);
+  });
+
+  it("pin record: a fenced code block anywhere in the README is reported, and nothing else is read", () => {
+    const runOneLine = lineStartingWith(runOneStart);
+    const variant = editedReadme([runOneLine, ["   ```", runOneLine, "~~~"].join("\n")]);
+    const runOneLineNumber = readme.split("\n").indexOf(runOneLine) + 1;
+    expect(pinRecordProblems(variant)).toEqual([
+      `the README's fenced code block on line ${runOneLineNumber}: expected none, found \`\`\``,
+      `the README's fenced code block on line ${runOneLineNumber + 2}: expected none, found ~~~`,
+    ]);
+  });
+
+  it("pin record: a second table with an Artifact header cell is reported by count", () => {
+    const decoy = `| Test | ${artifactHeader} |\n|---|---|\n| ${rowName} | ${staleCell} |\n\n`;
+    const variant = editedReadme(["| Test |", `${decoy}| Test |`]);
+    expect(pinRecordProblems(variant)).toEqual([`the tables with an ${artifactHeader} header cell: expected 1, found 2`]);
+  });
+
+  it("pin record: a second Run one paragraph is reported by count", () => {
+    const runOneLine = lineStartingWith(runOneStart);
+    const variant = editedReadme([runOneLine, `${runOneStart}\`${staleCommand}\`.\n\n${runOneLine}`]);
+    expect(pinRecordProblems(variant)).toEqual(["the Run one paragraphs: expected 1, found 2"]);
+  });
+
+  it("pin record: a second Pin history paragraph is reported by count", () => {
+    const historyLine = lineStartingWith(historyStart);
+    const variant = editedReadme([historyLine, `${historyStart}2026.12.21-3 (2026-12-21).\n\n${historyLine}`]);
+    expect(pinRecordProblems(variant)).toEqual(["the Pin history paragraphs: expected 1, found 2"]);
+  });
+
+  it("pin record: an arrow in the pin history that is not a spaced separator is reported", () => {
+    const arrows = readme.split("→").length - 1;
+    const variant = editedReadme(["skipped). The publisher", "skipped)→ 2026.12.21-3 (2026-12-21). The publisher"]);
+    expect(pinRecordProblems(variant)).toEqual([`the pin history paragraph's separators: expected ${arrows + 1}, one per →, found ${arrows}`]);
+  });
+
+  it("pin record: an escaped pipe in a row of the artifact table is reported, and the table is not read", () => {
+    const rowLineNumber = readme.split("\n").indexOf(lineStartingWith(`| ${rowName} |`)) + 1;
+    const variant = editedReadme(["`<id>@<export_version>`", "`<id>\\|<export_version>`"]);
+    expect(pinRecordProblems(variant)).toEqual([`the table's row on line ${rowLineNumber}: expected no \\|, found \\|`]);
   });
 });
 
