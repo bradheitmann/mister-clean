@@ -65,12 +65,12 @@ describe("model-atlas customer test pin", () => {
     const lastEntry = line("Pin history: ").split(" → ").at(-1)?.split(/[,;)]/u)[0]?.trim() || "<none>";
     const expectedCell = `\`${spec.artifact.name}\` ${spec.artifact.version}`;
     const expectedEntry = `${spec.artifact.version} (${spec.updated}`;
-    const checks: ReadonlyArray<readonly [string, string, string, boolean]> = [
-      ["the table's artifact cell", expectedCell, cell, cell === expectedCell],
-      ["the Run one: command's fixture path", spec.fixture, fixtureArgument, fixtureArgument === spec.fixture],
-      ["the last pin history entry", expectedEntry, lastEntry, lastEntry === expectedEntry],
+    const checks: ReadonlyArray<readonly [string, string, string]> = [
+      ["the table's artifact cell", expectedCell, cell],
+      ["the Run one: command's fixture path", spec.fixture, fixtureArgument],
+      ["the last pin history entry", expectedEntry, lastEntry],
     ];
-    const problems = checks.filter(([, , , holds]) => !holds).map(([what, expected, found]) => `${what}: expected ${expected}, found ${found}`);
+    const problems = checks.filter(([, expected, found]) => found !== expected).map(([what, expected, found]) => `${what}: expected ${expected}, found ${found}`);
     expect(problems).toEqual([]);
   });
 });
