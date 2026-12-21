@@ -456,7 +456,7 @@ export function createMisterCleanServer(options: MisterCleanServerOptions = {}):
             .min(1)
             .max(500)
             .describe("Local repository path or unambiguous repository name."),
-          mode: z.enum(["CLOSE", "CLEAN", "CONFORM", "GUARD", "AUDIT"]).default("CLOSE"),
+          mode: z.enum(["CLOSE", "CLEAN", "CONFORM", "GUARD", "AUDIT"]).default("AUDIT"),
         })
         .strict(),
     },
@@ -486,7 +486,7 @@ export function createMisterCleanServer(options: MisterCleanServerOptions = {}):
       argsSchema: z
         .object({
           repository: z.string().min(1).max(500).describe("Local repository path or unambiguous repository name."),
-          mode: z.enum(["CLOSE", "CLEAN", "CONFORM", "GUARD", "AUDIT"]).default("CLOSE"),
+          mode: z.enum(["CLOSE", "CLEAN", "CONFORM", "GUARD", "AUDIT"]).default("AUDIT"),
         })
         .strict(),
     },
