@@ -3,6 +3,7 @@ import {
   closeSync,
   copyFileSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -11,6 +12,7 @@ import {
   rmSync,
   statSync,
   writeFileSync,
+  type Stats,
 } from "node:fs";
 import { hostname } from "node:os";
 import { dirname, isAbsolute, join, posix as pathPosix, relative, resolve, sep } from "node:path";
@@ -955,7 +957,15 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
   };
   writeExclusive(lockPath(context), lock);
   const actionRoot = join(context.base, "action-evidence", options.id);
-  let createdActionRoot = false;
+  const isCreatedActionRoot = (created: Stats): boolean => {
+    try {
+      const current = lstatSync(actionRoot);
+      return current.isDirectory() && current.dev === created.dev && current.ino === created.ino;
+    } catch {
+      return false;
+    }
+  };
+  let createdActionRoot: Stats | undefined;
   try {
     mkdirSync(dirname(actionRoot), { recursive: true, mode: 0o700 });
     try {
@@ -965,7 +975,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       if (code !== "EEXIST") throw error;
       throw new Error(`action evidence directory already exists: ${actionRoot}`);
     }
-    createdActionRoot = true;
+    createdActionRoot = lstatSync(actionRoot);
     const branch = currentBranch(context.repository);
     const beforeHygiene = captureActionHygiene(context.repository, { now });
     if (beforeHygiene.processes.status !== "complete") {
@@ -1162,8 +1172,13 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       state: "open",
     };
   } catch (error) {
-    rmSync(lockPath(context), { force: true });
-    if (createdActionRoot) rmSync(actionRoot, { force: true, recursive: true });
+    try {
+      if (createdActionRoot !== undefined && isCreatedActionRoot(createdActionRoot)) {
+        rmSync(actionRoot, { force: true, recursive: true });
+      }
+    } finally {
+      rmSync(lockPath(context), { force: true });
+    }
     throw error;
   }
 }
