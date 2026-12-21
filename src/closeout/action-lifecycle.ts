@@ -955,9 +955,11 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
   };
   writeExclusive(lockPath(context), lock);
   const actionRoot = join(context.base, "action-evidence", options.id);
+  let createdActionRoot = false;
   try {
     if (existsSync(actionRoot)) throw new Error(`action evidence directory already exists: ${actionRoot}`);
     mkdirSync(actionRoot, { recursive: true, mode: 0o700 });
+    createdActionRoot = true;
     const branch = currentBranch(context.repository);
     const beforeHygiene = captureActionHygiene(context.repository, { now });
     if (beforeHygiene.processes.status !== "complete") {
@@ -1155,7 +1157,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     };
   } catch (error) {
     rmSync(lockPath(context), { force: true });
-    rmSync(actionRoot, { force: true, recursive: true });
+    if (createdActionRoot) rmSync(actionRoot, { force: true, recursive: true });
     throw error;
   }
 }
