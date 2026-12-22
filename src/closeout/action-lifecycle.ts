@@ -1211,10 +1211,6 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     const lifecycle = port.run("S27", () => {
       const bundlePath = `${pre.prefix}/closure-bundle.json`;
       const regressionPath = `${pre.prefix}/regression-delta.json`;
-      const priorBoundary = loadNativeControl(
-        context.base,
-        object(context.bundle.successor_readiness, "$.successor_readiness").native_gate_control,
-      );
       const record: LifecycleRecord = {
         record_type: "mister-clean.action-lifecycle",
         schema_version: "1.0",
@@ -1249,7 +1245,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
           primary_branch: branch,
           before_ref: beforeHygieneRef,
         },
-        prior_boundary_native_gate_control: clone(priorBoundary.control),
+        prior_boundary_native_gate_control: clone(priorControl.control),
       };
       evidence.write((writer as ActionEvidenceWriter).absolutePath(lifecyclePath(context, options.id)), jsonBytes(record));
       return record;
