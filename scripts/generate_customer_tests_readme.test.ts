@@ -55,10 +55,8 @@ function manifestFor(fixture: CustomerTestsReadmeFixture): CustomerTestManifest 
   };
 }
 
-function withArtifact(
-  manifest: CustomerTestManifest,
-  change: Partial<CustomerTestManifest["artifact"]>,
-): CustomerTestManifest {
+function withArtifact(change: Partial<CustomerTestManifest["artifact"]>): CustomerTestManifest {
+  const manifest = manifestFor(baseFixture);
   return { ...manifest, artifact: { ...manifest.artifact, ...change } };
 }
 
@@ -133,17 +131,17 @@ describe("derived readme", () => {
   });
 
   it("derived readme: artifact.version must equal the pinned fixture export_version", () => {
-    const manifest = withArtifact(manifestFor(baseFixture), { version: olderFixture.exportVersion });
+    const manifest = withArtifact({ version: olderFixture.exportVersion });
     expectProblem(problemsFor(manifest, [baseFixture]), CUSTOMER_TESTS_MANIFEST_PATH, olderFixture.exportVersion, baseFixture.exportVersion);
   });
 
   it("derived readme: artifact.name must equal the pinned fixture schema", () => {
-    const manifest = withArtifact(manifestFor(baseFixture), { name: "wrong.schema/1" });
+    const manifest = withArtifact({ name: "wrong.schema/1" });
     expectProblem(problemsFor(manifest, [baseFixture]), CUSTOMER_TESTS_MANIFEST_PATH, "wrong.schema/1", baseFixture.schema);
   });
 
   it("derived readme: artifact.fetch must name the pinned fixture export", () => {
-    const manifest = withArtifact(manifestFor(baseFixture), { fetch: `exports/${basename(olderFixture.path)}` });
+    const manifest = withArtifact({ fetch: `exports/${basename(olderFixture.path)}` });
     expectProblem(problemsFor(manifest, [baseFixture]), CUSTOMER_TESTS_MANIFEST_PATH, basename(olderFixture.path), basename(baseFixture.path));
   });
 
@@ -179,9 +177,8 @@ describe("derived readme", () => {
   });
 
   it("derived readme: independent manifest disagreements are reported together", () => {
-    const original = manifestFor(baseFixture);
     const manifest = {
-      ...withArtifact(original, { version: "wrong-version", name: "wrong-name", fetch: "wrong-fetch" }),
+      ...withArtifact({ version: "wrong-version", name: "wrong-name", fetch: "wrong-fetch" }),
       updated: "wrong-date",
     };
     const problems = problemsFor(manifest, [baseFixture]);
