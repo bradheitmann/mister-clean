@@ -368,6 +368,6 @@ describe("Mister Clean MCP server", () => {
 
   it.each(PROMPT_MODES)("prompt default: mister_clean_orchestration_goal given %s explicitly names that mode", async (mode) => {
     const text = await promptText("mister_clean_orchestration_goal", { repository: "example-repository", mode });
-    expect(text, `mister_clean_orchestration_goal given ${mode}`).toContain(`in \`${mode}\` mode`);
+    expect(text).toContain(`in \`${mode}\` mode`);
   });
 });
