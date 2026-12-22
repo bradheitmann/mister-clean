@@ -7,6 +7,8 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { beginAction, finishAction } from "./action-lifecycle.js";
+import { captureRepositoryObject } from "./repository-object.js";
+import { discoverNativeGates } from "./native-gates.js";
 import {
   createEvidenceWritePort,
   type ActionBeginPort,
@@ -15,7 +17,7 @@ import {
   writeExclusive,
 } from "./action-lifecycle-runtime.js";
 import { nodeProcessPort } from "./action-hygiene.js";
-import { writeOutput } from "./native-gate-runner.js";
+import { runNativeGates, writeOutput } from "./native-gate-runner.js";
 import { validateBundleFile } from "./bundle.js";
 import { prepareCloseout } from "./prepare.js";
 import { createSemanticPlanV2 } from "./semantic-v2.js";
@@ -1067,6 +1069,15 @@ describe("public action evidence lifecycle", () => {
     roots.push(root);
     const output = await writeOutput(root, "native-gate", "stdout", Buffer.from("output\n"), true);
     expect(statSync(join(root, output.path)).mode & 0o777).toBe(0o600);
+  });
+
+  it("evidence commit: plain native gate execution creates mode 0700 evidence directory", async () => {
+    const { evidence, repo } = fixture("native-directory-mode");
+    writeFileSync(join(repo, "package.json"), `${JSON.stringify({ name: "action-native-directory", private: true, packageManager: "pnpm@11.0.3", scripts: { test: "node --version" } }, null, 2)}\n`);
+    commit(repo, "add native directory fixture");
+    const evidenceDirectory = join(evidence, "native-gate-output");
+    await runNativeGates(repo, discoverNativeGates(repo, captureRepositoryObject(repo)), evidenceDirectory);
+    expect(statSync(evidenceDirectory).mode & 0o777).toBe(0o700);
   });
 
   it("evidence commit: finish refuses an earlier release planned action before writing", async () => {

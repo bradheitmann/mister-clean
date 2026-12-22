@@ -46,10 +46,14 @@ export interface EvidenceFileOptions {
   readonly flag: "wx";
 }
 
+export interface EvidenceDirectoryOptions {
+  readonly mode: 0o700;
+}
+
 export interface EvidenceWritePort {
   readonly stagingDirectory: string | undefined;
   createStaging(actionRoot: string): string;
-  mkdir(path: string): void;
+  mkdir(path: string, options?: EvidenceDirectoryOptions): void;
   open(path: string, options?: EvidenceFileOptions): EvidenceOpenFile;
   write(path: string, bytes: string | Uint8Array, options?: EvidenceFileOptions): string;
   replace(path: string, bytes: string | Uint8Array): void;
@@ -102,9 +106,9 @@ class FileEvidenceWritePort implements EvidenceWritePort {
     return staging;
   }
 
-  mkdir(path: string): void {
+  mkdir(path: string, options?: EvidenceDirectoryOptions): void {
     if (!this.journaled) {
-      mkdirSync(path, { recursive: true });
+      mkdirSync(path, { recursive: true, mode: options?.mode ?? 0o777 });
       return;
     }
     const missing: string[] = [];

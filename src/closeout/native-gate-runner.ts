@@ -813,7 +813,7 @@ export async function runNativeGates(
         : { source: "default", timeout_ms: timeoutMs };
     };
 
-    evidence.mkdir(evidenceDirectory);
+    evidence.mkdir(evidenceDirectory, { mode: 0o700 });
     const evidenceRoot = evidence.realpath(resolve(evidenceDirectory));
     const relation = relative(root, evidenceRoot);
     if (relation === "" || (relation !== ".." && !relation.startsWith(`..${sep}`) && !isAbsolute(relation))) {
