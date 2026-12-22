@@ -1,11 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { beginAction, finishAction } from "./action-lifecycle.js";
+import {
+  createEvidenceWritePort,
+  type ActionBeginPort,
+  type BeginActionStep,
+  type EvidenceWritePort,
+} from "./action-lifecycle-runtime.js";
 import { nodeProcessPort } from "./action-hygiene.js";
 import { validateBundleFile } from "./bundle.js";
 import { prepareCloseout } from "./prepare.js";
@@ -108,6 +115,145 @@ function writeEmptySemanticV2(repository: string, directory: string): {
     keys: [],
   })}\n`);
   return { packagePath, policyPath };
+}
+
+const BEGIN_STEPS = [
+  "S01", "S02", "S03", "S04", "S05", "S06", "S07", "S08", "S09", "S10",
+  "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18", "S19", "S20",
+  "S21", "S22", "S23", "S24", "S25", "S26", "S27", "S28", "S29", "S30",
+] as const satisfies readonly BeginActionStep[];
+const CANONICAL_OUTPUTS = ["closeout-report.json", "action-manifest.json", "closure-bundle.json"] as const;
+const SNAPSHOT_WRITES = [
+  "criteria-source.json",
+  "planning-audit.json",
+  "github-actions-audit.json",
+  "language-policy-audit.json",
+  "semantic-audit.json",
+  "native-gate-discovery.json",
+  "native-gate-coverage.json",
+  "native-gate-validation.json",
+  "process-census.json",
+  "local-target-policy.json",
+  "regression-delta.json",
+  "debris-census.json",
+  "independent-review.json",
+  "action-manifest.json",
+  "closeout-report.json",
+  "closure-bundle.json",
+] as const;
+const SNAPSHOT_READS = [
+  "closure-bundle.json",
+  "closeout-report.json",
+  "action-manifest.json",
+  "regression-delta.json",
+  "native-gate-discovery.json",
+  "native-gate-coverage.json",
+] as const;
+
+interface SharedBoundary {
+  readonly repo: string;
+  readonly evidence: string;
+  readonly bundleDirectory: string;
+  readonly debtKey: string;
+}
+
+let sharedBoundaryPromise: Promise<SharedBoundary> | undefined;
+let sharedRoot: string | undefined;
+let caseSequence = 0;
+
+afterAll(() => {
+  if (sharedRoot) rmSync(sharedRoot, { force: true, recursive: true });
+});
+
+function sharedBoundary(): Promise<SharedBoundary> {
+  sharedBoundaryPromise ??= (async () => {
+    const { evidence, repo } = fixture("evidence-commit-shared");
+    sharedRoot = dirname(evidence);
+    roots.splice(roots.indexOf(sharedRoot), 1);
+    writeFileSync(join(repo, "package.json"), `${JSON.stringify({ name: "action-commit-fixture", private: true, scripts: { test: "node --version" } }, null, 2)}\n`);
+    commit(repo, "add a native test gate");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "shared-boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-27T00:00:00.000Z"),
+    });
+    return {
+      repo,
+      evidence,
+      bundleDirectory: prepared.bundleDirectory,
+      debtKey: debtKey(prepared.bundleDirectory),
+    };
+  })();
+  return sharedBoundaryPromise;
+}
+
+async function copiedBoundary(): Promise<SharedBoundary> {
+  const shared = await sharedBoundary();
+  caseSequence += 1;
+  const directory = join(shared.evidence, `case-${caseSequence}`);
+  const bundleDirectory = join(directory, "bundle");
+  cpSync(shared.bundleDirectory, bundleDirectory, { recursive: true });
+  return { ...shared, bundleDirectory };
+}
+
+function canonicalBytes(bundleDirectory: string): Map<string, Buffer> {
+  return new Map(CANONICAL_OUTPUTS.map((name) => [name, readFileSync(join(bundleDirectory, name))]));
+}
+
+function expectCanonicalUnchanged(bundleDirectory: string, before: Map<string, Buffer>): void {
+  for (const name of CANONICAL_OUTPUTS) {
+    expect(readFileSync(join(bundleDirectory, name))).toEqual(before.get(name));
+  }
+}
+
+function beginResidue(bundleDirectory: string, id: string): string[] {
+  const home = join(bundleDirectory, "action-evidence");
+  if (!existsSync(home)) return [];
+  return readdirSync(home).filter((name) => name === id || name.startsWith(`.${id}.staging-`)).sort();
+}
+
+function expectFailedBeginClean(bundleDirectory: string, id: string, before: Map<string, Buffer>): void {
+  expectCanonicalUnchanged(bundleDirectory, before);
+  expect(beginResidue(bundleDirectory, id)).toEqual([]);
+  expect(existsSync(join(bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+}
+
+function actionPort(evidence: EvidenceWritePort, before: (step: BeginActionStep) => void = () => {}): ActionBeginPort {
+  return {
+    evidence,
+    run<T>(step: BeginActionStep, operation: () => T): T {
+      before(step);
+      return operation();
+    },
+    async runAsync<T>(step: BeginActionStep, operation: () => Promise<T>): Promise<T> {
+      before(step);
+      return await operation();
+    },
+  };
+}
+
+function beginInput(boundary: SharedBoundary, port: ActionBeginPort, id = "pay-planning"): Parameters<typeof beginAction>[0] {
+  return {
+    bundleDirectory: boundary.bundleDirectory,
+    id,
+    debtKey: boundary.debtKey,
+    kind: "local_edit",
+    target: "planning/done/TASK.md",
+    purpose: "reconcile the lifecycle projection",
+    runtimeAttestation: SOURCE_RUNTIME,
+    now: () => new Date("2026-08-27T00:05:00.000Z"),
+    port,
+  };
+}
+
+function plantPublicOccupant(bundleDirectory: string, id: string, bytes: string): string {
+  const root = join(bundleDirectory, "action-evidence", id);
+  mkdirSync(root, { recursive: true });
+  writeFileSync(join(root, "foreign.txt"), bytes);
+  return join(root, "foreign.txt");
 }
 
 beforeEach(() => {
@@ -592,4 +738,326 @@ describe("public action evidence lifecycle", () => {
       runtimeAttestation: SOURCE_RUNTIME,
     })).resolves.toEqual({ errors: [], ok: true });
   }, 25_000);
+
+  for (const step of BEGIN_STEPS) {
+    it(`evidence commit: failure at ${step} leaves the evidence home unchanged`, async () => {
+      const boundary = await copiedBoundary();
+      const before = canonicalBytes(boundary.bundleDirectory);
+      const evidence = createEvidenceWritePort();
+      const port = actionPort(evidence, (current) => {
+        if (current === step) throw new Error(`injected ${step}`);
+      });
+      await expect(beginAction(beginInput(boundary, port))).rejects.toThrow(`injected ${step}`);
+      expectFailedBeginClean(boundary.bundleDirectory, "pay-planning", before);
+    }, 120_000);
+  }
+
+  for (const name of SNAPSHOT_WRITES) {
+    it(`evidence commit: failure at dynamic snapshot write ${name} leaves the evidence home unchanged`, async () => {
+      const boundary = await copiedBoundary();
+      const before = canonicalBytes(boundary.bundleDirectory);
+      const evidence = createEvidenceWritePort();
+      const open = evidence.open.bind(evidence);
+      evidence.open = (path) => {
+        if (path.endsWith(`/mister-clean/pre/${name}`)) throw new Error(`injected snapshot write ${name}`);
+        return open(path);
+      };
+      await expect(beginAction(beginInput(boundary, actionPort(evidence)))).rejects.toThrow(`injected snapshot write ${name}`);
+      expectFailedBeginClean(boundary.bundleDirectory, "pay-planning", before);
+    }, 120_000);
+  }
+
+  for (const stream of ["stdout", "stderr"] as const) {
+    it(`evidence commit: failure at dynamic native ${stream} write leaves the evidence home unchanged`, async () => {
+      const boundary = await copiedBoundary();
+      const before = canonicalBytes(boundary.bundleDirectory);
+      const evidence = createEvidenceWritePort();
+      const open = evidence.open.bind(evidence);
+      evidence.open = (path) => {
+        if (path.includes("/native-gate-output/") && path.endsWith(`.${stream}.bin`)) {
+          throw new Error(`injected native ${stream} write`);
+        }
+        return open(path);
+      };
+      await expect(beginAction(beginInput(boundary, actionPort(evidence)))).rejects.toThrow(`injected native ${stream} write`);
+      expectFailedBeginClean(boundary.bundleDirectory, "pay-planning", before);
+    }, 120_000);
+  }
+
+  for (const name of SNAPSHOT_READS) {
+    it(`evidence commit: failure at dynamic snapshot read ${name} leaves the evidence home unchanged`, async () => {
+      const boundary = await copiedBoundary();
+      const before = canonicalBytes(boundary.bundleDirectory);
+      const evidence = createEvidenceWritePort();
+      const readText = evidence.readText.bind(evidence);
+      evidence.readText = (path) => {
+        if (path.endsWith(`/mister-clean/pre/${name}`)) throw new Error(`injected snapshot read ${name}`);
+        return readText(path);
+      };
+      await expect(beginAction(beginInput(boundary, actionPort(evidence)))).rejects.toThrow(`injected snapshot read ${name}`);
+      expectFailedBeginClean(boundary.bundleDirectory, "pay-planning", before);
+    }, 120_000);
+  }
+
+  it("evidence commit: QA-SD-D1 preserves a replacement public occupant", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let foreign = "";
+    const port = actionPort(evidence, (step) => {
+      if (step === "S30") foreign = plantPublicOccupant(boundary.bundleDirectory, "pay-planning", "replacement-d1\n");
+    });
+    await expect(beginAction(beginInput(boundary, port))).rejects.toThrow();
+    expect(readFileSync(foreign, "utf8")).toBe("replacement-d1\n");
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(beginResidue(boundary.bundleDirectory, "pay-planning")).toEqual(["pay-planning"]);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: QA-SD-D2 preserves a replacement after the last observation", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    const publish = evidence.publish.bind(evidence);
+    let foreign = "";
+    evidence.publish = (actionRoot) => {
+      foreign = plantPublicOccupant(boundary.bundleDirectory, "pay-planning", "replacement-d2\n");
+      publish(actionRoot);
+    };
+    await expect(beginAction(beginInput(boundary, actionPort(evidence)))).rejects.toThrow();
+    expect(readFileSync(foreign, "utf8")).toBe("replacement-d2\n");
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(beginResidue(boundary.bundleDirectory, "pay-planning")).toEqual(["pay-planning"]);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: QA-SD-D3 preserves a replacement before the first observation", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let foreign = "";
+    const port = actionPort(evidence, (step) => {
+      if (step === "S11") foreign = plantPublicOccupant(boundary.bundleDirectory, "pay-planning", "replacement-d3\n");
+    });
+    await expect(beginAction(beginInput(boundary, port))).rejects.toThrow();
+    expect(readFileSync(foreign, "utf8")).toBe("replacement-d3\n");
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(beginResidue(boundary.bundleDirectory, "pay-planning")).toEqual(["pay-planning"]);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: QA-SD-D5 never unpublishes an in-place edit", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    await beginAction(beginInput(boundary, actionPort(evidence)));
+    const lifecycle = join(boundary.bundleDirectory, "action-evidence", "pay-planning", "lifecycle.json");
+    writeFileSync(lifecycle, "foreign in-place edit\n");
+    expect(readFileSync(lifecycle, "utf8")).toBe("foreign in-place edit\n");
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(true);
+  }, 120_000);
+
+  it("evidence commit: QA-SD-D6 leaves a public replacement at its path", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let foreign = "";
+    const port = actionPort(evidence, (step) => {
+      if (step === "S29") foreign = plantPublicOccupant(boundary.bundleDirectory, "pay-planning", "replacement-d6\n");
+    });
+    await expect(beginAction(beginInput(boundary, port))).rejects.toThrow();
+    expect(readFileSync(foreign, "utf8")).toBe("replacement-d6\n");
+    expect(beginResidue(boundary.bundleDirectory, "pay-planning")).toEqual(["pay-planning"]);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: QA-SD-D7 preserves a planted staging file", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let planted = "";
+    const port = actionPort(evidence, (step) => {
+      if (step === "S30") {
+        planted = join(evidence.stagingDirectory ?? "", "unrecorded.bin");
+        writeFileSync(planted, "planted\n");
+        throw new Error("injected publication refusal");
+      }
+    });
+    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    expect(result).toBeInstanceOf(AggregateError);
+    expect(String(result)).toContain(evidence.stagingDirectory);
+    expect(readFileSync(planted, "utf8")).toBe("planted\n");
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, "action-evidence", "pay-planning"))).toBe(false);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: partial exclusive write removes only its journal entry", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    const open = evidence.open.bind(evidence);
+    let partial = "";
+    let planted = "";
+    evidence.open = (path) => {
+      const handle = open(path);
+      if (!path.endsWith("/mister-clean/pre/criteria-source.json")) return handle;
+      partial = path;
+      planted = join(dirname(path), "unrecorded.bin");
+      writeFileSync(planted, "planted\n");
+      return {
+        write(bytes) {
+          handle.write(bytes.slice(0, 1));
+          throw new Error("injected partial write");
+        },
+        close: () => handle.close(),
+      };
+    };
+    const result = await beginAction(beginInput(boundary, actionPort(evidence))).then(() => undefined, (error: unknown) => error);
+    expect(result).toBeInstanceOf(AggregateError);
+    expect(existsSync(partial)).toBe(false);
+    expect(readFileSync(planted, "utf8")).toBe("planted\n");
+    expect(String(result)).toContain(evidence.stagingDirectory);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: cleanup failure releases the lock and names staging", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    evidence.unlink = () => {
+      throw new Error("injected unlink failure");
+    };
+    const port = actionPort(evidence, (step) => {
+      if (step === "S30") throw new Error("injected publication refusal");
+    });
+    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    expect(result).toBeInstanceOf(AggregateError);
+    expect(String(result)).toContain(evidence.stagingDirectory);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: existing public destination is never replaced", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const foreign = plantPublicOccupant(boundary.bundleDirectory, "pay-planning", "existing occupant\n");
+    await expect(beginAction(beginInput(boundary, actionPort(createEvidenceWritePort())))).rejects.toThrow();
+    expect(readFileSync(foreign, "utf8")).toBe("existing occupant\n");
+    expect(beginResidue(boundary.bundleDirectory, "pay-planning")).toEqual(["pay-planning"]);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: publication has no later fallible step", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    const publish = evidence.publish.bind(evidence);
+    let published = false;
+    evidence.publish = (actionRoot) => {
+      publish(actionRoot);
+      published = true;
+    };
+    evidence.cleanup = () => {
+      throw new Error("cleanup after publication");
+    };
+    evidence.releaseLock = () => {
+      throw new Error("unlock after publication");
+    };
+    const port = actionPort(evidence, () => {
+      if (published) throw new Error("fallible step after publication");
+    });
+    await beginAction(beginInput(boundary, port));
+    expect(published).toBe(true);
+    expect(lstatSync(join(boundary.bundleDirectory, "action-evidence", "pay-planning")).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(true);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+  }, 120_000);
+
+  it("evidence commit: successful begin and finish resolve every evidence reference", async () => {
+    const { evidence, repo } = fixture("evidence-commit-success");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:00:00.000Z"),
+    });
+    const key = debtKey(prepared.bundleDirectory);
+    const canonicalPaths = ["closeout-report.json", "action-manifest.json", "closure-bundle.json"];
+    const before = new Map(canonicalPaths.map((name) => [name, readFileSync(join(prepared.bundleDirectory, name))]));
+
+    await beginAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      debtKey: key,
+      kind: "local_edit",
+      target: "planning/done/TASK.md",
+      purpose: "reconcile the lifecycle projection",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:05:00.000Z"),
+    });
+
+    for (const name of canonicalPaths) {
+      expect(readFileSync(join(prepared.bundleDirectory, name))).toEqual(before.get(name));
+    }
+    const actionRoot = join(prepared.bundleDirectory, "action-evidence", "pay-planning");
+    expect(lstatSync(actionRoot).isSymbolicLink()).toBe(true);
+    const link = readlinkSync(actionRoot);
+    expect(isAbsolute(link)).toBe(false);
+    const backing = resolve(dirname(actionRoot), link);
+    expect(relative(prepared.bundleDirectory, backing).startsWith("..")).toBe(false);
+    expect(json(join(prepared.bundleDirectory, "action-manifest.json")).actions).toEqual([]);
+
+    writeFileSync(join(repo, "planning", "done", "TASK.md"), [
+      "---",
+      "artifact_type: task",
+      "task_id: TASK",
+      "status: done",
+      "top_level: true",
+      "---",
+      "Status: done",
+      "",
+    ].join("\n"));
+    commit(repo, "pay planning debt");
+    await finishAction({
+      bundleDirectory: prepared.bundleDirectory,
+      id: "pay-planning",
+      status: "closed",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-26T13:10:00.000Z"),
+    });
+
+    const checked: string[] = [];
+    const visit = (value: unknown): void => {
+      if (Array.isArray(value)) {
+        for (const child of value) visit(child);
+        return;
+      }
+      if (!value || typeof value !== "object") return;
+      const record = value as Record<string, unknown>;
+      if (typeof record.path === "string" && record.path.startsWith("action-evidence/")
+        && typeof record.sha256 === "string" && /^[0-9a-f]{64}$/u.test(record.sha256)) {
+        const bytes = readFileSync(join(prepared.bundleDirectory, record.path));
+        expect(createHash("sha256").update(bytes).digest("hex")).toBe(record.sha256);
+        checked.push(record.path);
+      }
+      for (const child of Object.values(record)) visit(child);
+    };
+    for (const name of [...canonicalPaths, "regression-delta.json", "action-evidence/pay-planning/lifecycle.json"]) {
+      visit(json(join(prepared.bundleDirectory, name)));
+    }
+    expect(checked.length).toBeGreaterThan(0);
+    expect(existsSync(join(prepared.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+    await expect(validateBundleFile(prepared.bundlePath, {
+      repoPath: repo,
+      verifyLive: true,
+      runtimeAttestation: SOURCE_RUNTIME,
+    })).resolves.toEqual({ errors: [], ok: true });
+  }, 35_000);
 });
