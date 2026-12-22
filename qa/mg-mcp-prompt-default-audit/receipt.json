@@ -1,0 +1,297 @@
+{
+  "schema_version": "charter.receipt/1",
+  "slice": "mg-mcp-prompt-default-audit",
+  "verifies": "mg-mcp-prompt-default-audit",
+  "candidate_commit": "07e838d72e667a16529d6833060ab4f89f1f5cd6",
+  "dispatch": {
+    "base_commit": "e84b9e42398ad9e54aa870806195ede5207f17ab",
+    "brief_sha256": "36e087788d9fd3cc62f3576929ac92f6f928be1f804762a2562f6fb459f4434e"
+  },
+  "frozen": {
+    "head": "07e838d72e667a16529d6833060ab4f89f1f5cd6",
+    "manifest_sha256": "3f2db6137dd70da72ba9ada7a70293189a39e196f59832eed450fb21863cf1d2"
+  },
+  "models": {
+    "author": "zai-coding-plan/glm-5.4",
+    "verifier": "gpt-6.3-astra",
+    "authors": [
+      {
+        "model": "zai-coding-plan/glm-5.4",
+        "seat": "DEV OpenCode"
+      },
+      {
+        "model": "factory/kimi-k3.1-pro",
+        "seat": "DEV Factory Droid continuation and repair"
+      },
+      {
+        "model": "anthropic/claude-opus-5.5",
+        "seat": "PM records by trailer"
+      }
+    ],
+    "verifiers": [
+      {
+        "model": "gpt-6.3-astra",
+        "seat": "Codex QA2",
+        "evidence": {
+          "first_turn_utc": "2026-12-22T04:35:22Z",
+          "harness": "codex",
+          "last_turn_utc": "2026-12-22T04:35:22Z",
+          "models": [
+            {
+              "effort": "xhigh",
+              "id": "gpt-6.3-astra",
+              "provider": null,
+              "turns": 1
+            }
+          ],
+          "schema": "charter.seat-evidence/1",
+          "session_file": "rollout-2026-12-21T21-34-56-01a29c07-f200-7310-992c-8feb850980cd.jsonl",
+          "session_sha256": "552bd11512310ca40ea73ae0b4e85c7129bd51a73e29bf0610fb591f2ff39602",
+          "turns": 1
+        }
+      }
+    ],
+    "ablator": "gemini-4-neon"
+  },
+  "checks": [
+    {
+      "id": "C01",
+      "description": "proof1.log — Frozen focused tests, original tests on base, committed CLOSE mutant and restoration. Evidence file sha256 098769169f63cf01813d935a486f7c143d0fcde4072769beb917ad67b0f244d2.",
+      "classification": "executed"
+    },
+    {
+      "id": "C02",
+      "description": "proof2.log — Complete server suite, stdio behavior and recovery, forced AUDIT mutant and restoration. Evidence file sha256 f158397516beea408328617583e48a1b12f0f81acd99868cae8e6ef6af97eeef.",
+      "classification": "executed"
+    },
+    {
+      "id": "C03",
+      "description": "proof3.log — Native seat logs, blind ablation edits, statuses, counts and cumulative commit reconstruction. Evidence file sha256 f2a511699ceb5a6f7a78db080d32375c64d88a45c1c7fa31075c57858df19f7b.",
+      "classification": "executed"
+    },
+    {
+      "id": "C04",
+      "description": "proof4.log — Setup, candidate paths, clean CI, public audit, public inspection and fresh build. Evidence file sha256 3801558a3795dd820682cb7cc57609a8a119ddba8e819b5d0446bdef88e1037d.",
+      "classification": "executed"
+    },
+    {
+      "id": "C05",
+      "description": "proof5.log — Hosted run, timeline, Git tree, dispatch, verifier identity and pinned source validation. Evidence file sha256 6822d84d6e48f755032641b00dda45ad63388c2e07d549f10b245eb7a1249d32.",
+      "classification": "executed"
+    },
+    {
+      "id": "C06",
+      "description": "review.md — Independent findings, client behavior, proof comparisons and remaining obligations. Evidence file sha256 8b6cbad440f4d8e143dac4491d6d3526c6871e61f7eec85345b6c9b09d8ea452.",
+      "classification": "executed"
+    },
+    {
+      "id": "C07",
+      "description": "style.json — Per-principle assessment of the frozen diff. Evidence file sha256 ddd018db7cae4440bc901d9f3c53ab1395646a6770b4b9e538df9b899296e40c.",
+      "classification": "executed"
+    },
+    {
+      "id": "C08",
+      "description": "style-verify.log — Pinned style verification against the exact candidate. Evidence file sha256 063a913c6148c609fe50234a57825d045b6e23aeea82741ea34e45485c745e75.",
+      "classification": "executed"
+    },
+    {
+      "id": "C09",
+      "description": "trials.log — Additional compile, message-shape, explicit-mode and inlining controls. Evidence file sha256 3142d3d988520faa6c3c5232146133528d2d0ea820a68e6f1c12e6c1c9901d65.",
+      "classification": "executed"
+    },
+    {
+      "id": "C10",
+      "description": "scope.log — Whole-file substitution, history, allowed paths and privacy check counts. Evidence file sha256 d76efdb1e87acb993da11bccaf5ebf264e528945b0cfba734675562f37848cfd.",
+      "classification": "executed"
+    },
+    {
+      "id": "C11",
+      "description": "seat.json — Verifier identity observed by pinned Charter during this turn. Evidence file sha256 17da8cb5df35f0370177b8cbc2f0f0a9be0816d7b4cdce704465aa380f6f4949.",
+      "classification": "executed"
+    },
+    {
+      "id": "C12",
+      "description": "reopen.json — Pinned Charter attestations of all five proof digests. Evidence file sha256 64a177b1c5c545700565460cdae5a815282db6c52caa2689ca178d17f6b372dd.",
+      "classification": "executed"
+    },
+    {
+      "id": "C13",
+      "description": "freeze.json — Exact freeze record extracted from 12aa0bb. Evidence file sha256 1e1bbc73d486d2581fd08cff167b4ab8f91f4fdcd1eddd96b83945d210231e20.",
+      "classification": "executed"
+    },
+    {
+      "id": "C14",
+      "description": "ls-tree.tsv — Git modes, types, objects and paths compared with the recorded entries. Evidence file sha256 9edda868edb588fbb8cdebdb20d803ddbad9ddf0e7c249e1358fc26cacd33ed2.",
+      "classification": "executed"
+    },
+    {
+      "id": "C15",
+      "description": "steps.rs — Generation and tool-call decoder reused from the earlier QA evidence. Evidence file sha256 be4a4d9f197812e5b582171c262390ccf7e04fb4f8ebb40229ecff29b92953e9.",
+      "classification": "executed"
+    },
+    {
+      "id": "C16",
+      "description": "calls.jsonl — Redacted tool arguments decoded from agy conversation 1b4a9131. Evidence file sha256 e3f24f477cedd331c388807bf03b8ae722c2b0ff7c7f97b7be553e9e95505fa3.",
+      "classification": "executed"
+    },
+    {
+      "id": "C17",
+      "description": "compare.rs — Independent reconciliation of 37 receipt rows and three cumulative commits. Evidence file sha256 8a12651ca0652c4acac7df56e7ecc4baa364863100d38703c031227a7e46e8e5.",
+      "classification": "executed"
+    },
+    {
+      "id": "C18",
+      "description": "stdio.rs — Bounded Rust stdio client reused from the earlier QA evidence. Evidence file sha256 44e8cd127fb42f0f3e43c41e6d18b4e5c6e44de269fee24df352f34957b42dc7.",
+      "classification": "executed"
+    },
+    {
+      "id": "C19",
+      "description": "arguments.rs — Additional invalid-key, two-error and stream continuation requests. Evidence file sha256 c463a6edf74523a4f8d8600fd77d470ad15480a08068cb7936fc15804994e696.",
+      "classification": "executed"
+    },
+    {
+      "id": "C20",
+      "description": "base.jsonl — Original MCP exchanges on b568c5a. Evidence file sha256 1666a380a55516d080b28a85c9fa2592ada6caf4443576a89334dcf904843ca7.",
+      "classification": "executed"
+    },
+    {
+      "id": "C21",
+      "description": "frozen.jsonl — Frozen MCP exchanges on 07e838d. Evidence file sha256 6f72d9591e2d786cbcd738ffed4c0ed2892f1e351a94b7253c7e49769fab78c5.",
+      "classification": "executed"
+    },
+    {
+      "id": "C22",
+      "description": "arguments.jsonl — Invalid and follow-up requests on one session. Evidence file sha256 ddb21ea960896851e618b5f537cd77e8481e4fb896fcdc506674a27dbdb3b964.",
+      "classification": "executed"
+    },
+    {
+      "id": "C23",
+      "description": "inline.rs — Inlines all seven prompt reads while preserving full response checks. Evidence file sha256 68ea736f696926a4f3307a402f9acc13232017a9d493551b1adf644e1d68dc52.",
+      "classification": "executed"
+    },
+    {
+      "id": "C24",
+      "description": "rubric.log — Complete pinned Charter style rubric used for the assessment. Evidence file sha256 53f6d9f6bc0accbd035f1af85d3b39138fbe2a6ee380145572e4c8d48cf999db.",
+      "classification": "executed"
+    },
+    {
+      "id": "C25",
+      "description": "mask.log — Base and candidate staged fixture under the private and ordinary creation masks. Evidence file sha256 4313825214fe1d1e54e71ce1b1f17efd52362fdeadf4ffcf4f68cd7b0b8e3b29.",
+      "classification": "executed"
+    },
+    {
+      "id": "C26",
+      "description": "base-tests.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 20c65e13c2b5584fad85cfc662998cd65b41e21a39441ce8e2ef1b44a326c50e.",
+      "classification": "executed"
+    },
+    {
+      "id": "C27",
+      "description": "clean.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 c140618b032abb3c3752122364edf68ae1a0630c0a6c1695ed7e6777747de043.",
+      "classification": "executed"
+    },
+    {
+      "id": "C28",
+      "description": "empty.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 aedd01ec9c341be955374854ba8c4f789533aa07f0909341c00530cee539692e.",
+      "classification": "executed"
+    },
+    {
+      "id": "C29",
+      "description": "explicit.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 00a5ce78514095b26def289045b22e3bc1d072c23922d278cdd967e019a025ff.",
+      "classification": "executed"
+    },
+    {
+      "id": "C30",
+      "description": "field.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 8acafedfb8c0b00883e69ba76e08bbbeb8896ecf0b29b43b69ff422360dc7daf.",
+      "classification": "executed"
+    },
+    {
+      "id": "C31",
+      "description": "goal.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 d5472e65fb7a4075db7172fd5c72c0e5dc2536b4f19aa3a084b4ade077a71789.",
+      "classification": "executed"
+    },
+    {
+      "id": "C32",
+      "description": "inlined.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 71f58c20fcf6ea4cd7289fab1131088206b8174bda4d9717cdf1c28055485dc6.",
+      "classification": "executed"
+    },
+    {
+      "id": "C33",
+      "description": "mixed.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 2183338a941fff7b4a2e13ab791e20fd5e066ab5e0ee8ec55419c51be569d171.",
+      "classification": "executed"
+    },
+    {
+      "id": "C34",
+      "description": "resource.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 59b7f03471984c3e3b0e731d976d00523d19acfd7762c47f26b32109b356fd65.",
+      "classification": "executed"
+    },
+    {
+      "id": "C35",
+      "description": "second.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 549d1f627233dbf7bea57a8eb9a84200fb4b368c04712e5b5a068691d4d96dc9.",
+      "classification": "executed"
+    },
+    {
+      "id": "C36",
+      "description": "tuple.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 7fdbf572eecdf00575a797674fa96899ed3cc1b3dea3a62f39a6b6e1d8eb07f5.",
+      "classification": "executed"
+    },
+    {
+      "id": "C37",
+      "description": "typed-name.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 048b69541fe86098d13acd54d4897eab5a146376b2b860e67227d074254f1220.",
+      "classification": "executed"
+    },
+    {
+      "id": "C38",
+      "description": "typo.patch — Reversible trial input used only in the independent scratch clone. Evidence file sha256 e2be54f463b585d18497a3c171d959b3a42df2ca67c22f6cc32e77464f198291.",
+      "classification": "executed"
+    }
+  ],
+  "defects": [],
+  "new_defects": [
+    {
+      "id": "QA-PD-D4",
+      "severity": "low",
+      "file": "89dfafb commit body",
+      "line": 3,
+      "title": "The repair attributes both prompt introductions to the closeout commit",
+      "what_is_wrong": "89dfafb places both prompts at d21dc085. That commit introduced only mister_clean_closeout. The goal was added in 159688bf. The first skill defined bare invocation as a full closeout. Calling CLOSE mutating describes the old behavior but misses that rationale. Cite both commits and that policy in the next authorized record. See trials.log and scope.log."
+    },
+    {
+      "id": "QA-PD-D5",
+      "severity": "low",
+      "file": "ablator/RECEIPT.md",
+      "line": 22,
+      "title": "The baseline used a direct edit for the second mutant",
+      "what_is_wrong": "The convention at line 22 says git apply. Step 38 used edit_file and step 40 ran the baseline focused and full suites on that edit. Subsequent row trials used git apply. Also narrow the blanket shell claim at line 15 since step 22 ran the final scope diff outside the nice wrapper. Both exit statuses and outcomes are independently confirmed. See calls.jsonl steps 22, 38 and 40 and proof3.log."
+    },
+    {
+      "id": "QA-PD-D6",
+      "severity": "low",
+      "file": "ablator/RECEIPT.md",
+      "line": 97,
+      "title": "A15 weakened one compile-time check",
+      "what_is_wrong": "The statement that no check was weakened overlooks the change from a two-name string union to string. A misspelled name now compiles and fails on the MCP call. Restoring the union rejects the same typo during type checking. The real calls, assertions and DONE contract are intact. See typo.patch, typed-name.patch and trials.log."
+    },
+    {
+      "id": "QA-PD-D7",
+      "severity": "low",
+      "file": "src/server.test.ts",
+      "line": 346,
+      "title": "The one-message diagnostic uses a plural noun",
+      "what_is_wrong": "The resource.patch trial produced “returned 1 messages with content types [resource]” in trials.log:1547. The assertion correctly rejects this reply and identifies its shape. Use a count label or singular wording in a future diagnostic change."
+    }
+  ],
+  "proofs_reopened": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5"
+  ],
+  "verdict": "accepted",
+  "notes": {
+    "process": "Attempt 2 of 2. Product base b568c5a. Hosted verify 50971588686 passed on 12aa0bb9d0849c604f09c153d84ae468d83f6b17, 121 seconds before the recorded QA dispatch. S6 holds. The non-required Charter probe failed.",
+    "identity": "The native OpenCode, Factory Droid, agy and Codex logs back the separate seats. See proof3.log and seat.json. The three ablation edits are exact ancestors through the candidate. Gemini 4 Neon was the independent ablator responsible for a4fc625, 408bf05 and 07e838d under the ablator round-delta write scope. The draft duplicated that role in the worker list and was refused. No override used.",
+    "limits": "MCP mode selection only. The unchanged goal still describes mutating work. CLI prepare and action-evidence changes are separate. A private 077 file-creation mask caused an initial staged-fixture failure on both base and candidate. The normal 022 run passed the entire capsule.",
+    "verdict_basis": "All five required proofs reopened. Both mutants failed for their specified reasons and reversal restored green. Pinned style passed at 0.8913 with no gate failure. Four low findings and nine reported test gaps are obligations. No medium or higher confirmed defect, S3 collision or S5 referral. Independent QA verdict only."
+  }
+}

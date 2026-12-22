@@ -1,0 +1,15 @@
+{
+  "accepted_unix_s": 1797917061,
+  "accepted_utc": "2026-12-22T05:24:21Z",
+  "base_commit": "e84b9e42398ad9e54aa870806195ede5207f17ab",
+  "brief_sha256": "36e087788d9fd3cc62f3576929ac92f6f928be1f804762a2562f6fb459f4434e",
+  "done_sha256": "d1002908ff7fb5b463c3b6a6c30307672abeb1a4291296052106e6eeab5e97a1",
+  "owner": "PM-MISTER-CLEAN",
+  "receipt": "qa/mg-mcp-prompt-default-audit/receipt.json",
+  "receipt_sha256": "ff2fb5d5c02d9cf1a2ecf18721f58e40b9021330a4afd96f2743c32feeb47abb",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-mcp-prompt-default-audit",
+  "state": "accepted",
+  "style_rubric_sha256": "6324c7fda2dce6961332c1637c31636123535cf48a7f2c80519bc1ac8cc07b98",
+  "style_sha256": "ddd018db7cae4440bc901d9f3c53ab1395646a6770b4b9e538df9b899296e40c"
+}
