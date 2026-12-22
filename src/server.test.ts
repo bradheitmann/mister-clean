@@ -13,8 +13,6 @@ import { createMisterCleanServer, PROMPT_MODES } from "./server.js";
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
-type PromptName = "mister_clean_closeout" | "mister_clean_orchestration_goal";
-
 describe("Mister Clean MCP server", () => {
   let client: Client;
   let server: ReturnType<typeof createMisterCleanServer>;
@@ -340,7 +338,7 @@ describe("Mister Clean MCP server", () => {
     expect(text).not.toContain("{mode}");
   });
 
-  async function promptText(name: PromptName, args: Record<string, string>): Promise<string> {
+  async function promptText(name: string, args: Record<string, string>): Promise<string> {
     const prompt = await client.getPrompt({ name, arguments: args });
     const contentTypes = prompt.messages.map((message) => message.content.type);
     expect(
