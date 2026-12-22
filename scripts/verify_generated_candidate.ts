@@ -29,6 +29,7 @@ const GENERATED_OUTPUTS = Object.freeze([
   "assets/codebase-state-dashboard/model-scorecard-interactions.js",
   "assets/codebase-state-dashboard/model-scorecard.html",
   "bin/mister-clean.js",
+  "customer-tests/README.md",
   "MANIFEST.sha256",
 ]);
 

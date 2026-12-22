@@ -236,7 +236,7 @@ const rootPath = dirname(dirname(fileURLToPath(import.meta.url)));
 
 if (import.meta.main) {
   const args = process.argv.slice(2);
-  const unknown = args.filter((argument) => argument !== "--check");
+  const unknown = args.filter((argument: string) => argument !== "--check");
   if (unknown.length > 0) {
     console.error(`unknown argument(s): ${unknown.join(" ")}; the only option is --check`);
     process.exitCode = 2;

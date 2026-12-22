@@ -29,7 +29,7 @@ b32333bbd5e144d2e2c736df9ce0cd977f73ed50d53c57bcee7051e9ad8c7ce6  ./assets/codeb
 2b280962cfe5fdaf4513877c3d65184c8f71ddadb75f000f8b52b7a40bf57ada  ./assets/codebase-state-dashboard/tsconfig.scorecard.json
 c26b4ed9fdf5d6b8bbefad292e8f1ca403742179423653fd00e22d8c14766b34  ./assets/eval-row.schema.json
 ad4137f8e86b7ff051d650ee37a6c33757154a5698c798526ce0fa47b9d91e46  ./assets/regression-delta.json
-41e8eab3a701919734646b73ca8175eb411a1c44ac669a5513dbe6ab9b6e5e7b  ./bin/mister-clean.js
+700a8e4026b9c9ba975e7c9783f4b139387872c0cf5508da058ef65262ece641  ./bin/mister-clean.js
 a512a7f3940e1d875ebe4485a8e676e557c6279305b9d55c3529c6ddcd5752cf  ./dist/control-plane.d.ts
 02fdc24e1adafbe21680df652d6715cf318afc3da6a7de729ff60afa8449dd1b  ./dist/control-plane.js
 20afd4527ea2b6486b48ff858e84a93c847f7fbfb5ea3022e79585657272c2f8  ./dist/control-plane/assets/CormorantGaramond-Medium-B9HO_40Y.ttf
@@ -56,7 +56,7 @@ e8e97602b346a6684009cb9764e366a10efeba6d898523ae4f206237fd6df33d  ./evals/blind-
 56bed76717fced81c8ae3da5eabb5bfc95f821905ffc212d113a590938b0b4a1  ./evals/model-hygiene-trial.md
 e77aa854e06035c0a51b8e95779e8121689e493b3536564e8fa2ad9f79927834  ./evals/rotation-campaign.md
 34fcc94c1a7a86f9746a7bb93e1380768f13485260b78af76d0c86eabb656214  ./examples/example-report.md
-78b5488468c798dbdb6b9203148b968db14ba4d87c6fbd2bd36bc3b4af322ce0  ./package.json
+ea462094825a3ca7bed78e5412dd9ca3fe8d697dc5fa5ccf38bcf047be88452c  ./package.json
 42cc071449e75dbe46fac9938ef67d3a44b08c02d452441b7ab6f46f4b0d4bd4  ./references/authorization-and-modes.md
 84ff460cfeac5ab4f2becaf31520bbeb2403b4ab0c876cab20cca166e9671ad1  ./references/behavioral-evals.md
 1479d0d0ca5b3f947f255dca3527203a6a9f8224551bed7d79f745fe4488b69c  ./references/capability-adoption.md
