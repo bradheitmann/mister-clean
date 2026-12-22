@@ -1485,7 +1485,7 @@ export async function finishAction(options: ActionFinishOptions): Promise<Action
   }
 
   const actionResult = writeActionResult(context, lifecycle, afterObject, options.status, observedAt, hygieneEvidence);
-  const finalAction = { ...clone(action), ...clone(assigned.actionFields) };
+  const finalAction = clone(action);
   finalAction.status = options.status === "closed" ? "executed" : "failed";
   finalAction.after_object = afterObject.sha256;
   finalAction.action_hygiene = hygieneEvidence;
