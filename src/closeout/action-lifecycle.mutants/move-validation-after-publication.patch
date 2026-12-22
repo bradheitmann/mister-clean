@@ -1,0 +1,20 @@
+diff --git a/src/closeout/action-lifecycle.ts b/src/closeout/action-lifecycle.ts
+index fa3273e..9c5fe58 100644
+--- a/src/closeout/action-lifecycle.ts
++++ b/src/closeout/action-lifecycle.ts
+@@ -1265,6 +1265,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+       manifest.execution_state = "authorized";
+       return { report, manifest, bundle: rehashBundle(context.bundle, report, manifest, context.base) };
+     });
++    port.run("S30", () => evidence.publish(actionRoot));
+     port.run("S29", () => {
+       const candidateDigest = digestBytes(jsonBytes(candidate.bundle));
+       if (!HEX64.test(candidateDigest)) throw new Error("candidate bundle did not produce a SHA-256 digest");
+@@ -1280,7 +1281,6 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+         }
+       }
+     });
+-    port.run("S30", () => evidence.publish(actionRoot));
+     published = true;
+     result = {
+       actionId: options.id,

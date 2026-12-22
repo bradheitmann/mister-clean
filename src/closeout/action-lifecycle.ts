@@ -50,6 +50,7 @@ import {
   array,
   canonical,
   clone,
+  createActionBeginPort,
   digestBytes,
   digestRef,
   equal,
@@ -63,14 +64,16 @@ import {
   readActionHygieneSnapshot,
   readJson,
   rehashBundle,
-  replaceJson,
   requireValidBundle,
   resolveContained,
   text,
   transactionalWrite,
   writeEvidenceRecord,
   writeExclusive,
+  plainEvidenceWritePort,
+  type ActionBeginPort,
   type BundleContext,
+  type EvidenceWritePort,
   type JsonObject,
 } from "./action-lifecycle-runtime.js";
 import { gitExecFileSync } from "./git-hardening.js";
@@ -106,6 +109,7 @@ export interface ActionBeginOptions {
   readonly purpose: string;
   readonly runtimeAttestation: FileRuntimeAttestationBinding;
   readonly now?: () => Date;
+  readonly port?: ActionBeginPort;
 }
 
 export interface ActionFinishOptions {
@@ -196,6 +200,22 @@ function normalizedActionTarget(target: string): { readonly role: "writer" | "in
   return { role: "writer", paths: [normalized] };
 }
 
+interface ActionCoordinationRecord {
+  readonly path: string;
+  readonly record: JsonObject;
+}
+
+interface ActionCoordinationProjection {
+  readonly actionFields: JsonObject;
+  readonly coordination: JsonObject;
+  readonly records: readonly [ActionCoordinationRecord, ActionCoordinationRecord];
+}
+
+interface ActionEvidenceWriter {
+  readonly evidence: EvidenceWritePort;
+  absolutePath(logicalPath: string): string;
+}
+
 function actionCoordination(
   context: BundleContext,
   actionId: string,
@@ -205,7 +225,7 @@ function actionCoordination(
   branch: string,
   openedAt: string,
   owner: string,
-): { readonly actionFields: JsonObject; readonly coordination: JsonObject } {
+): ActionCoordinationProjection {
   if (context.manifest.schema_version !== "1.2") {
     throw new Error("action lifecycle requires action-manifest schema 1.2 versioned coordination records");
   }
@@ -235,7 +255,7 @@ function actionCoordination(
     state: debt.state,
   }));
   const domainPath = `action-evidence/${actionId}/coordination/domain-observation.json`;
-  const domainEvidence = writeEvidenceRecord(context, domainPath, {
+  const domainRecord = {
     record_type: "mister-clean.coordination-domain-observation",
     schema_version: "1.0",
     key: domainKey,
@@ -244,9 +264,10 @@ function actionCoordination(
     debt_key: debt.debt_key,
     repository_object: before,
     observed_at: openedAt,
-  });
+  };
+  const domainEvidence = { path: domainPath, sha256: digestBytes(jsonBytes(domainRecord)) };
   const bootstrapPath = `action-evidence/${actionId}/coordination/lane-bootstrap.json`;
-  const bootstrapEvidence = writeEvidenceRecord(context, bootstrapPath, {
+  const bootstrapRecord = {
     record_type: "mister-clean.lane-bootstrap",
     schema_version: "1.0",
     lane_id: laneId,
@@ -257,7 +278,8 @@ function actionCoordination(
     head: before.head_commit,
     repository_object: before,
     observed_at: openedAt,
-  });
+  };
+  const bootstrapEvidence = { path: bootstrapPath, sha256: digestBytes(jsonBytes(bootstrapRecord)) };
   const claim = {
     key: domainKey,
     access: "write",
@@ -326,6 +348,10 @@ function actionCoordination(
       recorded_at: openedAt,
     },
     coordination,
+    records: [
+      { path: domainPath, record: domainRecord },
+      { path: bootstrapPath, record: bootstrapRecord },
+    ],
   };
 }
 
@@ -396,54 +422,67 @@ async function prepareSnapshot(
     readonly semanticTrustPolicy?: string;
     readonly executeSemantic?: boolean;
   },
+  port?: ActionBeginPort,
+  logicalDirectory?: string,
 ): Promise<Snapshot> {
-  const exactRequestSource = requestSource(context);
-  const prepared = await prepareCloseout({
-    repo: context.repository,
-    evidenceHome,
-    runId,
-    requestRef: text(context.bundle.request_ref, "$.request_ref"),
-    ...(exactRequestSource === undefined ? {} : { requestSource: exactRequestSource }),
-    ...(frozenInputs?.publicSafety === undefined ? {} : { publicSafetyDenylistPath: frozenInputs.publicSafety }),
-    ...(frozenInputs?.semantic === undefined ? {} : { semanticManifestPath: frozenInputs.semantic }),
-    ...(frozenInputs?.semanticEvidencePackage === undefined ? {} : {
-      semanticEvidencePackagePath: frozenInputs.semanticEvidencePackage,
-    }),
-    ...(frozenInputs?.semanticTrustPolicy === undefined ? {} : {
-      semanticTrustPolicyPath: frozenInputs.semanticTrustPolicy,
-    }),
-    executeSemanticProbes: frozenInputs?.executeSemantic ?? semanticExecutionEnabled(context),
-    criteria: criteriaIds(context),
-    mode: "CLOSE",
-    runtimeAttestation,
-    now,
-  });
-  const directory = realpathSync(prepared.bundleDirectory);
-  const prefix = portablePath(context.base, directory);
-  const bundle = readJson(prepared.bundlePath);
-  const report = readJson(join(directory, "closeout-report.json"));
-  const manifest = readJson(join(directory, "action-manifest.json"));
-  const regression = readJson(join(directory, "regression-delta.json"));
-  const detectorCoverage = object(regression.detector_coverage, "snapshot.regression.detector_coverage") as unknown as DetectorCoverage;
-  const nativeControl = object(object(bundle.successor_readiness, "snapshot.successor_readiness").native_gate_control, "snapshot.native_gate_control");
-  const discoveryRef = object(nativeControl.discovery_ref, "snapshot.native_gate_control.discovery_ref");
-  const coverageRef = object(nativeControl.coverage_ref, "snapshot.native_gate_control.coverage_ref");
-  const nativeDiscovery = readJson(resolveContained(directory, discoveryRef.path, "snapshot.discovery_ref.path")) as unknown as NativeGateDiscovery;
-  const nativeCoverage = readJson(resolveContained(directory, coverageRef.path, "snapshot.coverage_ref.path")) as unknown as NativeGateCoverage;
-  const repositoryObject = object(regression.closing_repository_object, "snapshot.closing_repository_object") as unknown as RepositoryObject;
-  return {
-    directory,
-    prefix,
-    bundle,
-    report,
-    manifest,
-    regression,
-    repositoryObject,
-    detectorCoverage,
-    nativeControl,
-    nativeDiscovery,
-    nativeCoverage,
+  const evidence = port?.evidence ?? plainEvidenceWritePort;
+  const prepare = () => {
+    const exactRequestSource = requestSource(context);
+    return prepareCloseout({
+      repo: context.repository,
+      evidenceHome,
+      runId,
+      requestRef: text(context.bundle.request_ref, "$.request_ref"),
+      ...(exactRequestSource === undefined ? {} : { requestSource: exactRequestSource }),
+      ...(frozenInputs?.publicSafety === undefined ? {} : { publicSafetyDenylistPath: frozenInputs.publicSafety }),
+      ...(frozenInputs?.semantic === undefined ? {} : { semanticManifestPath: frozenInputs.semantic }),
+      ...(frozenInputs?.semanticEvidencePackage === undefined ? {} : {
+        semanticEvidencePackagePath: frozenInputs.semanticEvidencePackage,
+      }),
+      ...(frozenInputs?.semanticTrustPolicy === undefined ? {} : {
+        semanticTrustPolicyPath: frozenInputs.semanticTrustPolicy,
+      }),
+      executeSemanticProbes: frozenInputs?.executeSemantic ?? semanticExecutionEnabled(context),
+      criteria: criteriaIds(context),
+      mode: "CLOSE",
+      runtimeAttestation,
+      now,
+      evidence,
+    });
   };
+  const prepared = port ? await port.runAsync("S17", prepare) : await prepare();
+  const readSnapshot = (): Snapshot => {
+    const readSnapshotJson = (path: string): JsonObject => object(JSON.parse(evidence.readText(path)), path);
+    const directory = realpathSync(prepared.bundleDirectory);
+    const preparedSuffix = relative(resolve(evidenceHome), directory);
+    const logical = logicalDirectory === undefined ? directory : resolve(logicalDirectory, preparedSuffix);
+    const prefix = portablePath(context.base, logical);
+    const bundle = readSnapshotJson(prepared.bundlePath);
+    const report = readSnapshotJson(join(directory, "closeout-report.json"));
+    const manifest = readSnapshotJson(join(directory, "action-manifest.json"));
+    const regression = readSnapshotJson(join(directory, "regression-delta.json"));
+    const detectorCoverage = object(regression.detector_coverage, "snapshot.regression.detector_coverage") as unknown as DetectorCoverage;
+    const nativeControl = object(object(bundle.successor_readiness, "snapshot.successor_readiness").native_gate_control, "snapshot.native_gate_control");
+    const discoveryRef = object(nativeControl.discovery_ref, "snapshot.native_gate_control.discovery_ref");
+    const coverageRef = object(nativeControl.coverage_ref, "snapshot.native_gate_control.coverage_ref");
+    const nativeDiscovery = readSnapshotJson(resolveContained(directory, discoveryRef.path, "snapshot.discovery_ref.path")) as unknown as NativeGateDiscovery;
+    const nativeCoverage = readSnapshotJson(resolveContained(directory, coverageRef.path, "snapshot.coverage_ref.path")) as unknown as NativeGateCoverage;
+    const repositoryObject = object(regression.closing_repository_object, "snapshot.closing_repository_object") as unknown as RepositoryObject;
+    return {
+      directory,
+      prefix,
+      bundle,
+      report,
+      manifest,
+      regression,
+      repositoryObject,
+      detectorCoverage,
+      nativeControl,
+      nativeDiscovery,
+      nativeCoverage,
+    };
+  };
+  return port ? port.run("S18", readSnapshot) : readSnapshot();
 }
 
 function rebaseDigestRefs<T>(value: T, prefix: string): T {
@@ -906,165 +945,210 @@ function lifecycleSnapshot(context: BundleContext, lifecycle: LifecycleRecord): 
   };
 }
 
-export async function beginAction(options: ActionBeginOptions): Promise<ActionLifecycleResult> {
-  if (!ACTION_ID.test(options.id)) throw new Error("--id must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}");
-  if (!HEX64.test(options.debtKey)) throw new Error("--debt-key must be a lowercase SHA-256 root-debt key");
-  const kind = text(options.kind, "--kind");
-  if (SPECIALIZED_ACTION_PROTOCOLS[kind]) {
-    throw new Error(
-      `--kind ${JSON.stringify(kind)} requires ${SPECIALIZED_ACTION_PROTOCOLS[kind]}; `
-      + "the generic public lifecycle refuses to fabricate that specialized protocol",
-    );
+function stagedActionPath(actionRoot: string, staging: string, logicalPath: string): string {
+  const relation = relative(actionRoot, logicalPath);
+  if (relation === ".." || relation.startsWith(`..${sep}`) || isAbsolute(relation)) {
+    throw new Error(`staged action evidence path escapes its action root: ${logicalPath}`);
   }
-  if (!ACTION_LIFECYCLE_KINDS.has(kind)) {
-    throw new Error(
-      `--kind ${JSON.stringify(kind)} is not supported by the public repository-mutation lifecycle; `
-      + `supported kinds: ${[...ACTION_LIFECYCLE_KINDS].sort().join(", ")}`,
-    );
-  }
-  text(options.target, "--target");
-  text(options.purpose, "--purpose");
-  const context = loadContext(options.bundleDirectory);
-  if (context.report.mode !== "CLOSE" || context.manifest.mode !== "CLOSE") {
-    throw new Error("the public action lifecycle currently supports CLOSE bundles; GUARD uses its exact-tree commit barrier");
-  }
-  await requireValidBundle(context, options.runtimeAttestation, true);
-  if (existsSync(lockPath(context))) throw new Error("another Mister Clean action already owns this evidence home");
-  const actions = array(context.manifest.actions, "$.manifest.actions").map((raw, index) => object(raw, `$.manifest.actions[${index}]`));
-  if (actions.some((row) => row.id === options.id)) throw new Error(`action id already exists: ${options.id}`);
-  if (actions.some((row) => row.status === "planned")) throw new Error("an action is already planned; finish it before beginning another");
-  if (actions.some((row) => row.status === "failed")) throw new Error("an interrupted action is terminal and must remain the final action in this bundle");
-  const debt = debtRows(context.report).find((row) => row.debt_key === options.debtKey);
-  if (!debt) throw new Error(`--debt-key is not present in the bundle: ${options.debtKey}`);
-  if (!UNRESOLVED_DEBT_STATES.has(String(debt.state))) throw new Error(`root debt ${options.debtKey} is already terminal (${String(debt.state)})`);
+  return resolveContained(staging, relation.split(sep).join("/"), "staged action evidence path");
+}
 
-  const now = options.now ?? (() => new Date());
-  const openedAt = now().toISOString();
-  const before = captureRepositoryObject(context.repository);
-  const regressionClosing = object(context.regression.closing_repository_object, "$.regression.closing_repository_object");
-  if (!equal(before, regressionClosing)) throw new Error("current full repository object does not equal the prior validated action boundary");
-  const lock = {
-    record_type: "mister-clean.action-lock",
-    schema_version: "1.0",
-    action_id: options.id,
-    debt_key: options.debtKey,
-    owner: { pid: process.pid, host: hostname(), identity: `mister-clean:${String(context.bundle.run_id)}` },
-    bundle_sha256: sha256File(context.bundlePath),
-    repository_object: before,
-    acquired_at: openedAt,
-  };
-  writeExclusive(lockPath(context), lock);
-  const actionRoot = join(context.base, "action-evidence", options.id);
+export async function beginAction(options: ActionBeginOptions): Promise<ActionLifecycleResult> {
+  const port = options.port ?? createActionBeginPort();
+  const evidence = port.evidence;
+  let lockFile: string | undefined;
+  let lockAcquired = false;
+  let published = false;
+  let staging: string | undefined;
+  let writer: ActionEvidenceWriter | undefined;
+  let result: ActionLifecycleResult | undefined;
+  let beginFailure: unknown;
+  let cleanupFailure: unknown;
   try {
-    if (existsSync(actionRoot)) throw new Error(`action evidence directory already exists: ${actionRoot}`);
-    mkdirSync(actionRoot, { recursive: true, mode: 0o700 });
-    const branch = currentBranch(context.repository);
-    const beforeHygiene = captureActionHygiene(context.repository, { now });
-    if (beforeHygiene.processes.status !== "complete") {
-      throw new Error(
-        `action begin requires a complete physical process census; observed ${beforeHygiene.processes.status}: `
-        + beforeHygiene.processes.errors.join("; "),
-      );
-    }
-    if (!equal(beforeHygiene.git.repository_object, before)
-      || beforeHygiene.git.head.target !== `refs/heads/${branch}`) {
-      throw new Error("repository object or named branch changed while capturing the action hygiene boundary");
-    }
-    const beforeHygieneRef = writeEvidenceRecord(
-      context,
-      `action-evidence/${options.id}/hygiene/before.json`,
-      beforeHygiene as unknown as JsonObject,
-    );
-    const frozenPublicSafety = originalInputPath(context, "public_safety", "public_safety_denylist");
-    const frozenSemantic = originalInputPath(context, "semantic_boundary", "semantic_probe_manifest");
-    const frozenSemanticEvidencePackage = originalInputPath(
-      context,
-      "semantic_boundary",
-      "semantic_evidence_package",
-    );
-    const frozenSemanticTrustPolicy = originalInputPath(
-      context,
-      "semantic_boundary",
-      "semantic_trust_policy",
-    );
+    const kind = port.run("S01", () => {
+      if (!ACTION_ID.test(options.id)) throw new Error("--id must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}");
+      if (!HEX64.test(options.debtKey)) throw new Error("--debt-key must be a lowercase SHA-256 root-debt key");
+      const value = text(options.kind, "--kind");
+      if (SPECIALIZED_ACTION_PROTOCOLS[value]) {
+        throw new Error(
+          `--kind ${JSON.stringify(value)} requires ${SPECIALIZED_ACTION_PROTOCOLS[value]}; `
+          + "the generic public lifecycle refuses to fabricate that specialized protocol",
+        );
+      }
+      if (!ACTION_LIFECYCLE_KINDS.has(value)) {
+        throw new Error(
+          `--kind ${JSON.stringify(value)} is not supported by the public repository-mutation lifecycle; `
+          + `supported kinds: ${[...ACTION_LIFECYCLE_KINDS].sort().join(", ")}`,
+        );
+      }
+      text(options.target, "--target");
+      text(options.purpose, "--purpose");
+      return value;
+    });
+    const context = port.run("S02", () => loadContext(options.bundleDirectory));
+    lockFile = lockPath(context);
+    const actionRoot = join(context.base, "action-evidence", options.id);
+    port.run("S03", () => {
+      if (context.report.mode !== "CLOSE" || context.manifest.mode !== "CLOSE") {
+        throw new Error("the public action lifecycle currently supports CLOSE bundles; GUARD uses its exact-tree commit barrier");
+      }
+    });
+    await port.runAsync("S04", () => requireValidBundle(context, options.runtimeAttestation, true));
+    port.run("S05", () => {
+      if (existsSync(lockFile as string)) throw new Error("another Mister Clean action already owns this evidence home");
+    });
+    port.run("S06", () => {
+      const actions = array(context.manifest.actions, "$.manifest.actions").map((raw, index) => object(raw, `$.manifest.actions[${index}]`));
+      if (actions.some((row) => row.id === options.id)) throw new Error(`action id already exists: ${options.id}`);
+      if (actions.some((row) => row.status === "planned")) throw new Error("an action is already planned; finish it before beginning another");
+      if (actions.some((row) => row.status === "failed")) throw new Error("an interrupted action is terminal and must remain the final action in this bundle");
+    });
+    const debt = port.run("S07", () => {
+      const row = debtRows(context.report).find((candidate) => candidate.debt_key === options.debtKey);
+      if (!row) throw new Error(`--debt-key is not present in the bundle: ${options.debtKey}`);
+      if (!UNRESOLVED_DEBT_STATES.has(String(row.state))) throw new Error(`root debt ${options.debtKey} is already terminal (${String(row.state)})`);
+      return row;
+    });
+    const { now, openedAt, before } = port.run("S08", () => {
+      const clock = options.now ?? (() => new Date());
+      const opened = clock().toISOString();
+      const repositoryObject = captureRepositoryObject(context.repository);
+      const regressionClosing = object(context.regression.closing_repository_object, "$.regression.closing_repository_object");
+      if (!equal(repositoryObject, regressionClosing)) throw new Error("current full repository object does not equal the prior validated action boundary");
+      return { now: clock, openedAt: opened, before: repositoryObject };
+    });
+    const lock = port.run("S09", () => ({
+      record_type: "mister-clean.action-lock",
+      schema_version: "1.0",
+      action_id: options.id,
+      debt_key: options.debtKey,
+      owner: { pid: process.pid, host: hostname(), identity: `mister-clean:${String(context.bundle.run_id)}` },
+      bundle_sha256: sha256File(context.bundlePath),
+      repository_object: before,
+      acquired_at: openedAt,
+    }));
+    port.run("S10", () => {
+      evidence.recordLock(writeExclusive(lockFile as string, lock));
+      lockAcquired = true;
+    });
+    staging = port.run("S11", () => evidence.createStaging(actionRoot));
+    const stagingDirectory = staging;
+    writer = {
+      evidence,
+      absolutePath: (logicalPath) => stagedActionPath(actionRoot, stagingDirectory, resolve(context.base, logicalPath)),
+    };
+    const branch = port.run("S12", () => currentBranch(context.repository));
+    const beforeHygiene = port.run("S13", () => {
+      const snapshot = captureActionHygiene(context.repository, { now });
+      if (snapshot.processes.status !== "complete") {
+        throw new Error(
+          `action begin requires a complete physical process census; observed ${snapshot.processes.status}: `
+          + snapshot.processes.errors.join("; "),
+        );
+      }
+      return snapshot;
+    });
+    port.run("S14", () => {
+      if (!equal(beforeHygiene.git.repository_object, before)
+        || beforeHygiene.git.head.target !== `refs/heads/${branch}`) {
+        throw new Error("repository object or named branch changed while capturing the action hygiene boundary");
+      }
+    });
+    const beforeHygieneRef = port.run("S15", () => {
+      const path = `action-evidence/${options.id}/hygiene/before.json`;
+      return {
+        path,
+        sha256: evidence.write((writer as ActionEvidenceWriter).absolutePath(path), jsonBytes(beforeHygiene)),
+      };
+    });
+    const frozenInputs = port.run("S16", () => ({
+      publicSafety: originalInputPath(context, "public_safety", "public_safety_denylist"),
+      semantic: originalInputPath(context, "semantic_boundary", "semantic_probe_manifest"),
+      semanticEvidencePackage: originalInputPath(context, "semantic_boundary", "semantic_evidence_package"),
+      semanticTrustPolicy: originalInputPath(context, "semantic_boundary", "semantic_trust_policy"),
+      executeSemantic: semanticExecutionEnabled(context),
+    }));
     const pre = await prepareSnapshot(
       context,
-      join(actionRoot, "pre-snapshot"),
+      join(staging as string, "pre-snapshot"),
       "pre",
       options.runtimeAttestation,
       now,
       {
-        ...(frozenPublicSafety === undefined ? {} : { publicSafety: frozenPublicSafety }),
-        ...(frozenSemantic === undefined ? {} : { semantic: frozenSemantic }),
-        ...(frozenSemanticEvidencePackage === undefined ? {} : {
-          semanticEvidencePackage: frozenSemanticEvidencePackage,
+        ...(frozenInputs.publicSafety === undefined ? {} : { publicSafety: frozenInputs.publicSafety }),
+        ...(frozenInputs.semantic === undefined ? {} : { semantic: frozenInputs.semantic }),
+        ...(frozenInputs.semanticEvidencePackage === undefined ? {} : {
+          semanticEvidencePackage: frozenInputs.semanticEvidencePackage,
         }),
-        ...(frozenSemanticTrustPolicy === undefined ? {} : {
-          semanticTrustPolicy: frozenSemanticTrustPolicy,
+        ...(frozenInputs.semanticTrustPolicy === undefined ? {} : {
+          semanticTrustPolicy: frozenInputs.semanticTrustPolicy,
         }),
-        executeSemantic: semanticExecutionEnabled(context),
+        executeSemantic: frozenInputs.executeSemantic,
       },
+      port,
+      join(actionRoot, "pre-snapshot"),
     );
-    if (!equal(pre.repositoryObject, before)) throw new Error("repository changed while capturing the action pre-state");
-    const baselineCoverage = object(context.regression.detector_coverage, "$.regression.detector_coverage");
-    if (!equal(pre.detectorCoverage.run_policy, baselineCoverage.run_policy)) {
-      throw new Error("pre-state detector applicability differs from the bundle's frozen registered policy");
-    }
-    if (pre.detectorCoverage.runtime_identity_sha256 !== baselineCoverage.runtime_identity_sha256) {
-      throw new Error("pre-state detector runtime differs from the bundle's validated runtime identity");
-    }
-    if (pre.detectorCoverage.registry_version !== baselineCoverage.registry_version
-      || pre.detectorCoverage.registry_sha256 !== baselineCoverage.registry_sha256) {
-      // A bundle minted under another registry (1.5 / registry 5) cannot take
-      // action boundaries from this runtime's registry; close it and re-prepare.
-      throw new Error("pre-state detector registry differs from the bundle's frozen registry; re-prepare under the current registry");
-    }
-    const priorControl = loadNativeControl(context.base, object(context.bundle.successor_readiness, "$.successor_readiness").native_gate_control);
-    const priorClosingObservationIds = array(
-      object(
-        object(context.regression.accounting, "$.regression.accounting").observation_ledger,
-        "$.regression.accounting.observation_ledger",
-      ).closing_observation_ids,
-      "$.regression.accounting.observation_ledger.closing_observation_ids",
-    ) as string[];
-    const freshPreObservationIds = [...new Set([
-      ...detectorObservationIds(pre.detectorCoverage),
-      ...nativeObservationIds(pre.nativeDiscovery, pre.nativeCoverage),
-    ])].sort();
-    if (pre.nativeDiscovery.catalog_sha256 !== priorControl.discovery.catalog_sha256
-      || !equal(pre.nativeDiscovery.required_gate_ids, priorControl.discovery.required_gate_ids)
-      || controlCatalogErrors(priorControl, { control: pre.nativeControl, discovery: pre.nativeDiscovery, coverage: pre.nativeCoverage }).length > 0
-      || !equal(nativeObservationIds(priorControl.discovery, priorControl.coverage), nativeObservationIds(pre.nativeDiscovery, pre.nativeCoverage))) {
-      throw new Error("pre-state native-gate catalog or failure observations drifted from the prior validated boundary");
-    }
-    if (!equal(freshPreObservationIds, priorClosingObservationIds)) {
-      throw new Error(
-        "fresh pre-state observations do not equal the prior causal-accounting boundary; "
-        + "action begin refuses detector drift that would require unproved baseline-replay or external-change attribution",
-      );
-    }
-    const preInputs = {
-      ...(originalInputPath(context, "public_safety", "public_safety_denylist") === undefined ? {} : {
-        public_safety: portablePath(context.base, originalInputPath(context, "public_safety", "public_safety_denylist") as string),
-      }),
-      ...(originalInputPath(context, "semantic_boundary", "semantic_probe_manifest") === undefined ? {} : {
-        semantic: portablePath(context.base, originalInputPath(context, "semantic_boundary", "semantic_probe_manifest") as string),
-      }),
-      ...(originalInputPath(context, "semantic_boundary", "semantic_evidence_package") === undefined ? {} : {
-        semantic_evidence_package: portablePath(
-          context.base,
-          originalInputPath(context, "semantic_boundary", "semantic_evidence_package") as string,
-        ),
-      }),
-      ...(originalInputPath(context, "semantic_boundary", "semantic_trust_policy") === undefined ? {} : {
-        semantic_trust_policy: portablePath(
-          context.base,
-          originalInputPath(context, "semantic_boundary", "semantic_trust_policy") as string,
-        ),
-      }),
-    };
-    const ownerIdentity = text(object(lock.owner, "action lock owner").identity, "action lock owner identity");
-    const assigned = actionCoordination(
+    const baselineCoverage = port.run("S19", () => {
+      if (!equal(pre.repositoryObject, before)) throw new Error("repository changed while capturing the action pre-state");
+      const coverage = object(context.regression.detector_coverage, "$.regression.detector_coverage");
+      if (!equal(pre.detectorCoverage.run_policy, coverage.run_policy)) {
+        throw new Error("pre-state detector applicability differs from the bundle's frozen registered policy");
+      }
+      if (pre.detectorCoverage.runtime_identity_sha256 !== coverage.runtime_identity_sha256) {
+        throw new Error("pre-state detector runtime differs from the bundle's validated runtime identity");
+      }
+      if (pre.detectorCoverage.registry_version !== coverage.registry_version
+        || pre.detectorCoverage.registry_sha256 !== coverage.registry_sha256) {
+        throw new Error("pre-state detector registry differs from the bundle's frozen registry; re-prepare under the current registry");
+      }
+      return coverage;
+    });
+    const { priorControl, priorClosingObservationIds } = port.run("S20", () => ({
+      priorControl: loadNativeControl(context.base, object(context.bundle.successor_readiness, "$.successor_readiness").native_gate_control),
+      priorClosingObservationIds: array(
+        object(
+          object(context.regression.accounting, "$.regression.accounting").observation_ledger,
+          "$.regression.accounting.observation_ledger",
+        ).closing_observation_ids,
+        "$.regression.accounting.observation_ledger.closing_observation_ids",
+      ) as string[],
+    }));
+    port.run("S21", () => {
+      const freshPreObservationIds = [...new Set([
+        ...detectorObservationIds(pre.detectorCoverage),
+        ...nativeObservationIds(pre.nativeDiscovery, pre.nativeCoverage),
+      ])].sort();
+      if (pre.nativeDiscovery.catalog_sha256 !== priorControl.discovery.catalog_sha256
+        || !equal(pre.nativeDiscovery.required_gate_ids, priorControl.discovery.required_gate_ids)
+        || controlCatalogErrors(priorControl, { control: pre.nativeControl, discovery: pre.nativeDiscovery, coverage: pre.nativeCoverage }).length > 0
+        || !equal(nativeObservationIds(priorControl.discovery, priorControl.coverage), nativeObservationIds(pre.nativeDiscovery, pre.nativeCoverage))) {
+        throw new Error("pre-state native-gate catalog or failure observations drifted from the prior validated boundary");
+      }
+      if (!equal(freshPreObservationIds, priorClosingObservationIds)) {
+        throw new Error(
+          "fresh pre-state observations do not equal the prior causal-accounting boundary; "
+          + "action begin refuses detector drift that would require unproved baseline-replay or external-change attribution",
+        );
+      }
+    });
+    const { preInputs, ownerIdentity } = port.run("S22", () => ({
+      preInputs: {
+        ...(frozenInputs.publicSafety === undefined ? {} : {
+          public_safety: portablePath(context.base, frozenInputs.publicSafety),
+        }),
+        ...(frozenInputs.semantic === undefined ? {} : {
+          semantic: portablePath(context.base, frozenInputs.semantic),
+        }),
+        ...(frozenInputs.semanticEvidencePackage === undefined ? {} : {
+          semantic_evidence_package: portablePath(context.base, frozenInputs.semanticEvidencePackage),
+        }),
+        ...(frozenInputs.semanticTrustPolicy === undefined ? {} : {
+          semantic_trust_policy: portablePath(context.base, frozenInputs.semanticTrustPolicy),
+        }),
+      },
+      ownerIdentity: text(object(lock.owner, "action lock owner").identity, "action lock owner identity"),
+    }));
+    const assigned = port.run("S23", () => actionCoordination(
       context,
       options.id,
       debt,
@@ -1073,8 +1157,16 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       branch,
       openedAt,
       ownerIdentity,
-    );
-    const action: JsonObject = {
+    ));
+    port.run("S24", () => {
+      const [record] = assigned.records;
+      evidence.write((writer as ActionEvidenceWriter).absolutePath(record.path), jsonBytes(record.record));
+    });
+    port.run("S25", () => {
+      const [, record] = assigned.records;
+      evidence.write((writer as ActionEvidenceWriter).absolutePath(record.path), jsonBytes(record.record));
+    });
+    const action: JsonObject = port.run("S26", () => ({
       id: options.id,
       debt_key: options.debtKey,
       kind,
@@ -1101,52 +1193,76 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       ],
       status: "planned",
       ...assigned.actionFields,
-    };
-    const lifecycle: LifecycleRecord = {
-      record_type: "mister-clean.action-lifecycle",
-      schema_version: "1.0",
-      state: "open",
-      action,
-      owner: object(clone(lock.owner), "action lock owner"),
-      opened_at: openedAt,
-      before_repository_object: before,
-      frozen_detector_policy: {
-        registry_version: baselineCoverage.registry_version,
-        registry_sha256: baselineCoverage.registry_sha256,
-        run_policy: clone(baselineCoverage.run_policy),
-        run_policy_sha256: baselineCoverage.run_policy_sha256,
-        runtime_identity_sha256: baselineCoverage.runtime_identity_sha256,
-        required_detector_ids: clone(baselineCoverage.required_detector_ids),
-        inputs: preInputs,
-        execute_semantic: semanticExecutionEnabled(context),
-      },
-      pre_snapshot: {
-        directory: pre.prefix,
-        bundle_ref: digestRef(context.base, `${pre.prefix}/closure-bundle.json`),
-        regression_ref: digestRef(context.base, `${pre.prefix}/regression-delta.json`),
-      },
-      action_hygiene: {
-        contract: ACTION_HYGIENE_CONTRACT,
-        primary_branch: branch,
-        before_ref: beforeHygieneRef,
-      },
-      prior_boundary_native_gate_control: clone(object(
-        object(context.bundle.successor_readiness, "$.successor_readiness").native_gate_control,
-        "$.successor_readiness.native_gate_control",
-      )),
-    };
-    replaceJson(lifecyclePath(context, options.id), lifecycle);
-    const report = clone(context.report);
-    const manifest = clone(context.manifest);
-    report.actions = [...array(report.actions, "$.report.actions"), clone(action)];
-    manifest.actions = [...array(manifest.actions, "$.manifest.actions"), clone(action)];
-    manifest.coordination = assigned.coordination;
-    manifest.execution_state = "authorized";
-    const bundle = rehashBundle(context.bundle, report, manifest, context.base);
-    lock.bundle_sha256 = digestBytes(jsonBytes(bundle));
-    replaceJson(lockPath(context), lock);
-    await transactionalWrite(context, { report, manifest, bundle }, options.runtimeAttestation);
-    return {
+    }));
+    const lifecycle = port.run("S27", () => {
+      const bundlePath = `${pre.prefix}/closure-bundle.json`;
+      const regressionPath = `${pre.prefix}/regression-delta.json`;
+      const record: LifecycleRecord = {
+        record_type: "mister-clean.action-lifecycle",
+        schema_version: "1.0",
+        state: "open",
+        action,
+        owner: object(clone(lock.owner), "action lock owner"),
+        opened_at: openedAt,
+        before_repository_object: before,
+        frozen_detector_policy: {
+          registry_version: baselineCoverage.registry_version,
+          registry_sha256: baselineCoverage.registry_sha256,
+          run_policy: clone(baselineCoverage.run_policy),
+          run_policy_sha256: baselineCoverage.run_policy_sha256,
+          runtime_identity_sha256: baselineCoverage.runtime_identity_sha256,
+          required_detector_ids: clone(baselineCoverage.required_detector_ids),
+          inputs: preInputs,
+          execute_semantic: frozenInputs.executeSemantic,
+        },
+        pre_snapshot: {
+          directory: pre.prefix,
+          bundle_ref: {
+            path: bundlePath,
+            sha256: evidence.digest((writer as ActionEvidenceWriter).absolutePath(bundlePath)),
+          },
+          regression_ref: {
+            path: regressionPath,
+            sha256: evidence.digest((writer as ActionEvidenceWriter).absolutePath(regressionPath)),
+          },
+        },
+        action_hygiene: {
+          contract: ACTION_HYGIENE_CONTRACT,
+          primary_branch: branch,
+          before_ref: beforeHygieneRef,
+        },
+        prior_boundary_native_gate_control: clone(priorControl.control),
+      };
+      evidence.write((writer as ActionEvidenceWriter).absolutePath(lifecyclePath(context, options.id)), jsonBytes(record));
+      return record;
+    });
+    const candidate = port.run("S28", () => {
+      const report = clone(context.report);
+      const manifest = clone(context.manifest);
+      report.actions = [...array(report.actions, "$.report.actions"), clone(action)];
+      manifest.actions = [...array(manifest.actions, "$.manifest.actions"), clone(action)];
+      manifest.coordination = assigned.coordination;
+      manifest.execution_state = "authorized";
+      return { report, manifest, bundle: rehashBundle(context.bundle, report, manifest, context.base) };
+    });
+    port.run("S29", () => {
+      const candidateDigest = digestBytes(jsonBytes(candidate.bundle));
+      if (!HEX64.test(candidateDigest)) throw new Error("candidate bundle did not produce a SHA-256 digest");
+      const logicalLifecycle = lifecyclePath(context, options.id);
+      const lifecycleDigest = evidence.digest((writer as ActionEvidenceWriter).absolutePath(logicalLifecycle));
+      if (lifecycleDigest !== digestBytes(jsonBytes(lifecycle))) {
+        throw new Error("staged lifecycle digest differs from its final in-memory record");
+      }
+      for (const record of assigned.records) {
+        const stagedDigest = evidence.digest((writer as ActionEvidenceWriter).absolutePath(record.path));
+        if (stagedDigest !== digestBytes(jsonBytes(record.record))) {
+          throw new Error(`staged coordination evidence digest differs from its projection: ${record.path}`);
+        }
+      }
+    });
+    port.run("S30", () => evidence.publish(actionRoot));
+    published = true;
+    result = {
       actionId: options.id,
       bundleDirectory: context.base,
       bundlePath: context.bundlePath,
@@ -1154,15 +1270,40 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       state: "open",
     };
   } catch (error) {
-    rmSync(lockPath(context), { force: true });
-    rmSync(actionRoot, { force: true, recursive: true });
-    throw error;
+    beginFailure = error;
+    try {
+      port.run("S31", () => evidence.cleanup());
+    } catch (cleanupError) {
+      cleanupFailure = cleanupError;
+    }
+  } finally {
+    let unlockFailure: unknown;
+    if (!published && lockAcquired && lockFile) {
+      try {
+        port.run("S31", () => evidence.releaseLock(lockFile as string));
+      } catch (unlockError) {
+        unlockFailure = unlockError;
+      }
+    }
+    if (cleanupFailure !== undefined || unlockFailure !== undefined) {
+      const failures = [beginFailure, cleanupFailure, unlockFailure].filter((failure) => failure !== undefined);
+      throw new AggregateError(failures, `action begin failed; evidence staging: ${staging ?? "not created"}`);
+    }
+    if (beginFailure !== undefined) throw beginFailure;
   }
+  return result!;
 }
 
 export async function finishAction(options: ActionFinishOptions): Promise<ActionLifecycleResult> {
   if (!ACTION_ID.test(options.id)) throw new Error("--id must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}");
   const context = loadContext(options.bundleDirectory);
+  const earlierRelease = array(context.manifest.actions, "$.manifest.actions").some((raw, index) => {
+    const action = object(raw, `$.manifest.actions[${index}]`);
+    return action.id === options.id && action.status === "planned";
+  });
+  if (earlierRelease) {
+    throw new Error(`action ${options.id} was begun by an earlier release and must be finished with that release`);
+  }
   const lock = verifyLock(context, options.id);
   if (lock.bundle_sha256 !== sha256File(context.bundlePath)) {
     throw new Error("the locked evidence home changed after action begin; finish refuses an unowned bundle mutation");
@@ -1192,12 +1333,24 @@ export async function finishAction(options: ActionFinishOptions): Promise<Action
     || !equal(lock.repository_object, lifecycle.before_repository_object)) {
     throw new Error(`action ${options.id} lock, lifecycle intent, and repository boundary do not agree`);
   }
-  const manifestAction = array(context.manifest.actions, "$.manifest.actions")
-    .map((raw, index) => object(raw, `$.manifest.actions[${index}]`))
-    .find((row) => row.id === options.id);
-  if (!manifestAction || !equal(manifestAction, action)) throw new Error(`action ${options.id} differs from the locked lifecycle intent`);
   ensureCleanWorkingTree(context.repository);
   const before = lifecycle.before_repository_object;
+  const debt = debtRows(context.report).find((row) => row.debt_key === lock.debt_key);
+  if (!debt) throw new Error(`action ${options.id} targeted debt is absent from the locked report`);
+  const ownerIdentity = text(object(lifecycle.owner, "lifecycle.owner").identity, "lifecycle.owner.identity");
+  const assigned = actionCoordination(
+    context,
+    options.id,
+    debt,
+    text(action.target, "lifecycle.action.target"),
+    before,
+    primaryBranch,
+    text(lifecycle.opened_at, "lifecycle.opened_at"),
+    ownerIdentity,
+  );
+  for (const [field, value] of Object.entries(assigned.actionFields)) {
+    if (!equal(action[field], value)) throw new Error(`action ${options.id} lifecycle projection differs at ${field}`);
+  }
   if (!equal(beforeHygiene.git.repository_object, before)) {
     throw new Error("action hygiene pre-state does not equal the locked repository-object boundary");
   }
@@ -1319,10 +1472,10 @@ export async function finishAction(options: ActionFinishOptions): Promise<Action
   finalAction.after_object = afterObject.sha256;
   finalAction.action_hygiene = hygieneEvidence;
   finalAction.outcome = { state: "verified", evidence: [actionResult] };
-  const actions = array(context.manifest.actions, "$.manifest.actions").map((raw, index) => {
-    const row = object(raw, `$.manifest.actions[${index}]`);
-    return row.id === options.id ? clone(finalAction) : clone(row);
-  });
+  const actions = [
+    ...array(context.manifest.actions, "$.manifest.actions").map((raw, index) => clone(object(raw, `$.manifest.actions[${index}]`))),
+    clone(finalAction),
+  ];
   const regression = clone(context.regression);
   const check: JsonObject = {
     before_object: before.sha256,
@@ -1378,6 +1531,7 @@ export async function finishAction(options: ActionFinishOptions): Promise<Action
   const manifest = clone(context.manifest);
   manifest.repo = { id: object(report.repo, "post.report.repo").id, commit: object(report.repo, "post.report.repo").commit };
   manifest.actions = clone(actions);
+  manifest.coordination = assigned.coordination;
   const terminalStatuses = new Set(["executed", "failed", "blocked", "skipped"]);
   manifest.execution_state = actions.every((row) => terminalStatuses.has(String(object(row, "action").status)))
     ? "executed"

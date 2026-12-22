@@ -1,0 +1,13 @@
+diff --git a/src/closeout/action-lifecycle.ts b/src/closeout/action-lifecycle.ts
+index fa3273e..17c2792 100644
+--- a/src/closeout/action-lifecycle.ts
++++ b/src/closeout/action-lifecycle.ts
+@@ -1296,6 +1296,8 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+     } catch (cleanupError) {
+       cleanupFailure = cleanupError;
+     }
++    const publicRoot = join(options.bundleDirectory, "action-evidence", options.id);
++    if (existsSync(publicRoot)) rmSync(publicRoot, { force: true, recursive: true });
+   } finally {
+     let unlockFailure: unknown;
+     if (!published && lockAcquired && lockFile) {

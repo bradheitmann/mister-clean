@@ -1,0 +1,24 @@
+diff --git a/src/closeout/action-lifecycle.ts b/src/closeout/action-lifecycle.ts
+index fa3273e..5e0b32a 100644
+--- a/src/closeout/action-lifecycle.ts
++++ b/src/closeout/action-lifecycle.ts
+@@ -1281,6 +1281,11 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+       }
+     });
+     port.run("S30", () => evidence.publish(actionRoot));
++    await transactionalWrite(context, {
++      report: candidate.report,
++      manifest: candidate.manifest,
++      bundle: candidate.bundle,
++    }, options.runtimeAttestation);
+     published = true;
+     result = {
+       actionId: options.id,
+@@ -1296,6 +1301,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+     } catch (cleanupError) {
+       cleanupFailure = cleanupError;
+     }
++    rmSync(join(options.bundleDirectory, "action-evidence", options.id, "lifecycle.json"), { force: true });
+   } finally {
+     let unlockFailure: unknown;
+     if (!published && lockAcquired && lockFile) {

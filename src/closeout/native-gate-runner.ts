@@ -2,11 +2,12 @@
 import { randomUUID } from "node:crypto";
 import { spawnSync, type ChildProcess } from "node:child_process";
 import { accessSync, constants, existsSync, lstatSync, mkdirSync, realpathSync, symlinkSync } from "node:fs";
-import { lstat, mkdir, realpath, rm, writeFile } from "node:fs/promises";
+import { rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { captureRepositoryObject, type RepositoryObject } from "./repository-object.js";
+import { plainEvidenceWritePort, type EvidenceWritePort } from "./action-lifecycle-runtime.js";
 import {
   acquireRepositoryVerificationLease,
   repositoryVerificationCoordinationKey,
@@ -79,10 +80,11 @@ export async function writeOutput(
   stream: "stdout" | "stderr",
   bytes: Buffer,
   complete: boolean,
+  evidence: EvidenceWritePort = plainEvidenceWritePort,
 ): Promise<NativeGateOutputRef> {
   const path = evidenceOutputName(gateId, stream);
-  await writeFile(join(evidenceRoot, path), bytes, { flag: "wx", mode: 0o600 });
-  return { path, sha256: sha256(bytes), byte_count: bytes.length, complete };
+  const writtenSha256 = evidence.write(join(evidenceRoot, path), bytes, { flag: "wx", mode: 0o600 });
+  return { path, sha256: writtenSha256, byte_count: bytes.length, complete };
 }
 
 export function executableCandidates(name: string, pathValue: string): readonly string[] {
@@ -437,6 +439,7 @@ export async function blockedExecution(
   state: "blocked" | "skipped" = "blocked",
   diagnostic = "",
   invokedExecutable: string | null = null,
+  evidence: EvidenceWritePort = plainEvidenceWritePort,
 ): Promise<NativeGateExecution> {
   // A subject that changed while the gate was being prepared outranks every
   // other reason: the evidence must say so, or its own start/end states
@@ -448,8 +451,8 @@ export async function blockedExecution(
     ? `subject repository changed while the gate was being prepared; superseded reason: ${reason}\n${diagnostic}`
     : diagnostic;
   const started = now().toISOString();
-  const stdoutRef = await writeOutput(evidenceRoot, gate.id, "stdout", Buffer.alloc(0), true);
-  const stderrRef = await writeOutput(evidenceRoot, gate.id, "stderr", Buffer.from(recordedDiagnostic, "utf8"), true);
+  const stdoutRef = await writeOutput(evidenceRoot, gate.id, "stdout", Buffer.alloc(0), true, evidence);
+  const stderrRef = await writeOutput(evidenceRoot, gate.id, "stderr", Buffer.from(recordedDiagnostic, "utf8"), true, evidence);
   return {
     gate_id: gate.id,
     kind: gate.kind,
@@ -490,10 +493,11 @@ export async function executeGate(
   skip: ReadonlySet<string>,
   now: () => Date,
   lease: HeldExecutionLease,
+  evidence: EvidenceWritePort = plainEvidenceWritePort,
 ): Promise<NativeGateExecution> {
   const execution = await executeGateUnderDeadline(
     repository, gate, discoveryObject, evidenceRoot,
-    { ...options, timeout_ms: budget.timeout_ms }, skip, now, lease,
+    { ...options, timeout_ms: budget.timeout_ms }, skip, now, lease, evidence,
   );
   return { ...execution, budget };
 }
@@ -507,6 +511,7 @@ async function executeGateUnderDeadline(
   skip: ReadonlySet<string>,
   now: () => Date,
   lease: HeldExecutionLease,
+  evidence: EvidenceWritePort,
 ): Promise<NativeGateExecution> {
   const subjectStartState = captureSubjectState(repository);
   const startObject = subjectStartState.repository_object;
@@ -519,6 +524,12 @@ async function executeGateUnderDeadline(
       now,
       subjectStartState,
       captureSubjectState(repository),
+      null,
+      null,
+      "blocked",
+      "",
+      null,
+      evidence,
     );
   }
   if (skip.has(gate.id)) {
@@ -533,6 +544,9 @@ async function executeGateUnderDeadline(
       null,
       null,
       "skipped",
+      "",
+      null,
+      evidence,
     );
   }
 
@@ -547,6 +561,12 @@ async function executeGateUnderDeadline(
       now,
       subjectStartState,
       captureSubjectState(repository),
+      null,
+      null,
+      "blocked",
+      "",
+      null,
+      evidence,
     );
   }
   const executable = resolveExecutable(gate.command.executable, process.env.PATH ?? "");
@@ -559,6 +579,12 @@ async function executeGateUnderDeadline(
       now,
       subjectStartState,
       captureSubjectState(repository),
+      null,
+      null,
+      "blocked",
+      "",
+      null,
+      evidence,
     );
   }
   const { invoked: invokedExecutable, resolved: resolvedExecutable } = executable;
@@ -579,6 +605,7 @@ async function executeGateUnderDeadline(
       "blocked",
       "",
       invokedExecutable,
+      evidence,
     );
   }
 
@@ -600,6 +627,7 @@ async function executeGateUnderDeadline(
       "blocked",
       `${errorMessage(error)}\n`,
       invokedExecutable,
+      evidence,
     );
   }
   const subjectBeforeChild = captureSubjectState(repository);
@@ -618,6 +646,7 @@ async function executeGateUnderDeadline(
       "blocked",
       "",
       invokedExecutable,
+      evidence,
     );
   }
   const cwd = resolveGateCwd(snapshot.repository, gate.command.cwd);
@@ -637,6 +666,7 @@ async function executeGateUnderDeadline(
       "blocked",
       "",
       invokedExecutable,
+      evidence,
     );
   }
   let child: ChildResult;
@@ -664,6 +694,7 @@ async function executeGateUnderDeadline(
     "stdout",
     child.stdout,
     child.stdout_complete,
+    evidence,
   );
   const stderrRef = await writeOutput(
     evidenceRoot,
@@ -671,6 +702,7 @@ async function executeGateUnderDeadline(
     "stderr",
     child.stderr,
     child.stderr_complete,
+    evidence,
   );
 
   let state: NativeGateExecutionState;
@@ -728,10 +760,11 @@ export async function runNativeGates(
   repository: string,
   discovery: NativeGateDiscovery,
   evidenceDirectory: string,
-  runOptions: RunNativeGateOptions = {},
+  runOptions: RunNativeGateOptions & { readonly evidence?: EvidenceWritePort } = {},
 ): Promise<NativeGateCoverage> {
   const root = realpathSync(resolve(repository));
   const now = runOptions.now ?? (() => new Date());
+  const evidence = runOptions.evidence ?? plainEvidenceWritePort;
   const lease = runOptions.execution_lease ?? acquireRepositoryVerificationLease(root, now);
   let failure: unknown;
   let partial: Omit<NativeGateCoverage, "execution_lease" | "coverage_sha256"> | undefined;
@@ -780,13 +813,13 @@ export async function runNativeGates(
         : { source: "default", timeout_ms: timeoutMs };
     };
 
-    await mkdir(evidenceDirectory, { recursive: true, mode: 0o700 });
-    const evidenceRoot = await realpath(resolve(evidenceDirectory));
+    evidence.mkdir(evidenceDirectory, { mode: 0o700 });
+    const evidenceRoot = realpathSync(resolve(evidenceDirectory));
     const relation = relative(root, evidenceRoot);
     if (relation === "" || (relation !== ".." && !relation.startsWith(`..${sep}`) && !isAbsolute(relation))) {
       throw new Error("native gate evidence directory must be outside the repository surface");
     }
-    const evidenceStat = await lstat(evidenceRoot);
+    const evidenceStat = lstatSync(evidenceRoot);
     if (!evidenceStat.isDirectory() || evidenceStat.isSymbolicLink()) {
       throw new Error("native gate evidence root must be a real directory");
     }
@@ -804,6 +837,7 @@ export async function runNativeGates(
         skip,
         now,
         lease,
+        evidence,
       ));
     }
     partial = {

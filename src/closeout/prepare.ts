@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import {
   discoverPlanningRoots,
@@ -13,8 +13,8 @@ import {
   runGit,
   sha256File,
   trackedShippablePaths,
-  writeJson,
 } from "./repository.js";
+import { plainEvidenceWritePort, type EvidenceWritePort } from "./action-lifecycle-runtime.js";
 import { auditPlanningRepository } from "./planning.js";
 import { REGRESSION_POLICY } from "./records.js";
 import { auditSemanticRepository } from "./semantic.js";
@@ -91,6 +91,7 @@ export interface PrepareCloseoutOptions {
   readonly mode?: "CLOSE" | "GUARD";
   readonly now?: () => Date;
   readonly templateRoot?: string;
+  readonly evidence?: EvidenceWritePort;
 }
 export interface PreparedCloseout {
   readonly bundleDirectory: string;
@@ -106,6 +107,9 @@ function asArray(value: unknown, path: string): unknown[] {
 }
 function sha256(value: Uint8Array): string {
   return createHash("sha256").update(value).digest("hex");
+}
+function writeJson(evidence: EvidenceWritePort, path: string, value: unknown): void {
+  evidence.write(path, `${JSON.stringify(value, null, 2)}\n`);
 }
 function planningClass(path: string): string {
   const parts = path.split("/").map((part) => part.toLocaleLowerCase());
@@ -181,6 +185,7 @@ async function collectPrepareEvidence(
   options: PrepareCloseoutOptions,
   mode: "CLOSE" | "GUARD",
 ) {
+  const evidence = options.evidence ?? plainEvidenceWritePort;
   const requestedRepository = resolve(options.repo);
   const repository = resolve(git(requestedRepository, "rev-parse", "--show-toplevel"));
   const baselineRepositoryObject = captureRepositoryObject(repository);
@@ -193,7 +198,7 @@ async function collectPrepareEvidence(
     if (existsSync(bundleDirectory)) {
       throw new Error(`refusing to overwrite existing run directory: ${bundleDirectory}`);
     }
-    mkdirSync(bundleDirectory, { recursive: true });
+    evidence.mkdir(bundleDirectory);
     const templates = options.templateRoot ?? packageRoot();
     const head = baselineRepositoryObject.head_commit;
     const branch = git(repository, "branch", "--show-current") || "detached";
@@ -224,12 +229,12 @@ async function collectPrepareEvidence(
     let sourceKind = "reference_only";
     if (options.requestSource !== undefined || options.requestText !== undefined) {
       const path = join(bundleDirectory, "operative-request.txt");
-      writeFileSync(path, requestBytes);
-      requestSource = { path: "operative-request.txt", sha256: sha256File(path) };
+      evidence.write(path, requestBytes);
+      requestSource = { path: "operative-request.txt", sha256: evidence.digest(path) };
       sourceKind = "exact_bytes";
     }
     const criteriaIds = unique(options.criteria ?? []);
-    writeJson(join(bundleDirectory, "criteria-source.json"), {
+    writeJson(evidence, join(bundleDirectory, "criteria-source.json"), {
       record_type: "mister-clean.criteria-source",
       request_ref: options.requestRef,
       request_sha256: requestSha256,
@@ -246,21 +251,21 @@ async function collectPrepareEvidence(
         .filter((finding) => finding.code === "planning_input_unparsed")
         .map((finding) => finding.path),
     );
-    writeJson(join(bundleDirectory, "planning-audit.json"), planningAudit);
+    writeJson(evidence, join(bundleDirectory, "planning-audit.json"), planningAudit);
     const planningAuditRef = {
       path: "planning-audit.json",
-      sha256: sha256File(join(bundleDirectory, "planning-audit.json")),
+      sha256: evidence.digest(join(bundleDirectory, "planning-audit.json")),
     };
     let publicSafetyInputRef: { kind: "public_safety_denylist"; path: string; sha256: string } | undefined;
     let publicSafetyDenylistPath: string | undefined;
     if (options.publicSafetyDenylistPath !== undefined) {
       const inputPath = join(bundleDirectory, "public-safety-denylist.txt");
-      writeFileSync(inputPath, readFileSync(resolve(options.publicSafetyDenylistPath)));
+      evidence.write(inputPath, readFileSync(resolve(options.publicSafetyDenylistPath)));
       publicSafetyDenylistPath = inputPath;
       publicSafetyInputRef = {
         kind: "public_safety_denylist",
         path: "public-safety-denylist.txt",
-        sha256: sha256File(inputPath),
+        sha256: evidence.digest(inputPath),
       };
     }
     const trackedPaths = trackedShippablePaths(repository);
@@ -273,22 +278,22 @@ async function collectPrepareEvidence(
         ...(publicSafetyInputRef === undefined ? {} : { input_sha256: publicSafetyInputRef.sha256 }),
       }
       : undefined;
-    if (publicSafetyAudit) writeJson(join(bundleDirectory, "public-safety-audit.json"), publicSafetyAudit);
+    if (publicSafetyAudit) writeJson(evidence, join(bundleDirectory, "public-safety-audit.json"), publicSafetyAudit);
     const publicSafetyAuditRef = publicSafetyAudit === undefined
       ? undefined
       : {
         path: "public-safety-audit.json",
-        sha256: sha256File(join(bundleDirectory, "public-safety-audit.json")),
+        sha256: evidence.digest(join(bundleDirectory, "public-safety-audit.json")),
       };
     const githubActionsAudit = {
       ...auditGitHubActionsRepository(repository),
       object: baselineRepositoryObject.sha256,
       repository_object: baselineRepositoryObject,
     };
-    writeJson(join(bundleDirectory, "github-actions-audit.json"), githubActionsAudit);
+    writeJson(evidence, join(bundleDirectory, "github-actions-audit.json"), githubActionsAudit);
     const githubActionsAuditRef = {
       path: "github-actions-audit.json",
-      sha256: sha256File(join(bundleDirectory, "github-actions-audit.json")),
+      sha256: evidence.digest(join(bundleDirectory, "github-actions-audit.json")),
     };
     // Declared language policy (registry 6, always required): an absent policy
     // is a positive not_applicable result with zero fingerprints; a malformed
@@ -298,10 +303,10 @@ async function collectPrepareEvidence(
       object: baselineRepositoryObject.sha256,
       repository_object: baselineRepositoryObject,
     };
-    writeJson(join(bundleDirectory, "language-policy-audit.json"), languagePolicyAudit);
+    writeJson(evidence, join(bundleDirectory, "language-policy-audit.json"), languagePolicyAudit);
     const languagePolicyAuditRef = {
       path: "language-policy-audit.json",
-      sha256: sha256File(join(bundleDirectory, "language-policy-audit.json")),
+      sha256: evidence.digest(join(bundleDirectory, "language-policy-audit.json")),
     };
     const semanticInputRefs: Array<{
       kind: "semantic_evidence_package" | "semantic_probe_manifest" | "semantic_trust_policy";
@@ -313,29 +318,29 @@ async function collectPrepareEvidence(
     let semanticTrustPolicyPath: string | undefined;
     if (options.semanticManifestPath !== undefined) {
       const inputPath = join(bundleDirectory, "semantic-probe-manifest.json");
-      writeFileSync(inputPath, readFileSync(resolve(options.semanticManifestPath)));
+      evidence.write(inputPath, readFileSync(resolve(options.semanticManifestPath)));
       semanticManifestPath = inputPath;
       semanticInputRefs.push({
         kind: "semantic_probe_manifest",
         path: "semantic-probe-manifest.json",
-        sha256: sha256File(inputPath),
+        sha256: evidence.digest(inputPath),
       });
     }
     if (options.semanticEvidencePackagePath !== undefined && options.semanticTrustPolicyPath !== undefined) {
       const packageInputPath = join(bundleDirectory, "semantic-evidence-package.json");
       const policyInputPath = join(bundleDirectory, "semantic-trust-policy.json");
-      writeFileSync(packageInputPath, readFileSync(resolve(options.semanticEvidencePackagePath)));
-      writeFileSync(policyInputPath, readFileSync(resolve(options.semanticTrustPolicyPath)));
+      evidence.write(packageInputPath, readFileSync(resolve(options.semanticEvidencePackagePath)));
+      evidence.write(policyInputPath, readFileSync(resolve(options.semanticTrustPolicyPath)));
       semanticEvidencePackagePath = packageInputPath;
       semanticTrustPolicyPath = policyInputPath;
       semanticInputRefs.push({
         kind: "semantic_evidence_package",
         path: "semantic-evidence-package.json",
-        sha256: sha256File(packageInputPath),
+        sha256: evidence.digest(packageInputPath),
       }, {
         kind: "semantic_trust_policy",
         path: "semantic-trust-policy.json",
-        sha256: sha256File(policyInputPath),
+        sha256: evidence.digest(policyInputPath),
       });
     }
     const semanticAuditResult = semanticEvidencePackagePath !== undefined && semanticTrustPolicyPath !== undefined
@@ -349,10 +354,10 @@ async function collectPrepareEvidence(
       object: baselineRepositoryObject.sha256,
       repository_object: baselineRepositoryObject,
     };
-    writeJson(join(bundleDirectory, "semantic-audit.json"), semanticAudit);
+    writeJson(evidence, join(bundleDirectory, "semantic-audit.json"), semanticAudit);
     const semanticAuditRef = {
       path: "semantic-audit.json",
-      sha256: sha256File(join(bundleDirectory, "semantic-audit.json")),
+      sha256: evidence.digest(join(bundleDirectory, "semantic-audit.json")),
     };
     const detectorCoverage = createDetectorCoverage({
       baselineRepositoryObject,
@@ -385,10 +390,11 @@ async function collectPrepareEvidence(
         ...(options.nativeGateTimeoutMs === undefined ? {} : { timeout_ms: options.nativeGateTimeoutMs }),
         now: clock,
         execution_lease: executionLease,
+        evidence,
       },
     );
-    writeJson(join(bundleDirectory, "native-gate-discovery.json"), nativeGateDiscovery);
-    writeJson(join(bundleDirectory, "native-gate-coverage.json"), nativeGateCoverage);
+    writeJson(evidence, join(bundleDirectory, "native-gate-discovery.json"), nativeGateDiscovery);
+    writeJson(evidence, join(bundleDirectory, "native-gate-coverage.json"), nativeGateCoverage);
     const nativeGateValidationTime = clock();
     const nativeGateIntegrityErrors = await validateNativeGateCoverage(
       nativeGateCoverage,
@@ -404,7 +410,7 @@ async function collectPrepareEvidence(
       nativeGateOutputDirectory,
       { validation_time: nativeGateValidationTime, repository },
     );
-    writeJson(join(bundleDirectory, "native-gate-validation.json"), {
+    writeJson(evidence, join(bundleDirectory, "native-gate-validation.json"), {
       record_type: "mister-clean.native-gate-validation",
       schema_version: "1.0",
       discovery_sha256: nativeGateDiscovery.catalog_sha256,
@@ -446,7 +452,7 @@ async function collectPrepareEvidence(
         stdout_ref: { ...execution.stdout_ref, path: `native-gate-output/${execution.stdout_ref.path}` },
         stderr_ref: { ...execution.stderr_ref, path: `native-gate-output/${execution.stderr_ref.path}` },
       };
-      writeJson(join(bundleDirectory, path), record);
+      writeJson(evidence, join(bundleDirectory, path), record);
       return {
         id: execution.gate_id,
         kind: execution.kind,
@@ -460,7 +466,7 @@ async function collectPrepareEvidence(
         warnings: 0,
         debt: passed ? 0 : 1,
         skipped: execution.state === "skipped" ? 1 : 0,
-        evidence_ref: { path, sha256: sha256File(join(bundleDirectory, path)) },
+        evidence_ref: { path, sha256: evidence.digest(join(bundleDirectory, path)) },
       };
     });
     if (nativeGateCoverage.closing_repository_object.sha256 !== baselineRepositoryObject.sha256) {
@@ -468,6 +474,7 @@ async function collectPrepareEvidence(
     }
     return {
       options,
+      evidence,
       mode,
       repository,
       baselineRepositoryObject,
@@ -523,6 +530,7 @@ async function collectPrepareTopology(
 ) {
   const {
     options,
+    evidence,
     repository,
     baselineRepositoryObject,
     bundleDirectory,
@@ -638,10 +646,10 @@ async function collectPrepareTopology(
     options.processPort === undefined ? {} : { processPort: options.processPort },
   );
   const processes = successorProcessRows(processCensus);
-  writeJson(join(bundleDirectory, "process-census.json"), processCensus);
+  writeJson(evidence, join(bundleDirectory, "process-census.json"), processCensus);
   const processCensusRef = {
     path: "process-census.json",
-    sha256: sha256File(join(bundleDirectory, "process-census.json")),
+    sha256: evidence.digest(join(bundleDirectory, "process-census.json")),
   };
   const currentCandidates = ["CURRENT-STATE.md", "docs/CURRENT-STATE.md", "_STATUS.md", "README.md"];
   const currentPath = currentCandidates.find((candidate) => existsSync(join(repository, candidate)));
@@ -659,13 +667,13 @@ async function collectPrepareTopology(
       observed_at: now,
     };
   } else {
-    writeJson(join(bundleDirectory, "local-target-policy.json"), {
+    writeJson(evidence, join(bundleDirectory, "local-target-policy.json"), {
       record_type: "mister-clean.local-target-policy",
       policy_ref: "no configured upstream; current branch is the conservative local target",
     });
     policyRef = {
       path: "local-target-policy.json",
-      sha256: sha256File(join(bundleDirectory, "local-target-policy.json")),
+      sha256: evidence.digest(join(bundleDirectory, "local-target-policy.json")),
     };
     targetObservation = {
       kind: "local_ref_resolution",
@@ -700,6 +708,7 @@ function stageRetirementRulings(
   repository: string,
   bundleDirectory: string,
   retirements: ReturnType<typeof readRetirements>,
+  evidence: EvidenceWritePort,
 ): void {
   const staged = new Set<string>();
   for (const record of retirements) {
@@ -711,8 +720,8 @@ function stageRetirementRulings(
       throw new Error(`refusing to stage retirement ruling ${JSON.stringify(path)}: bytes hash to ${observed}, the record binds ${sha256}`);
     }
     const target = join(bundleDirectory, path);
-    mkdirSync(dirname(target), { recursive: true });
-    writeFileSync(target, bytes);
+    evidence.mkdir(dirname(target));
+    evidence.write(target, bytes);
     staged.add(path);
   }
 }
@@ -735,6 +744,7 @@ function bindRetirementRulings(
   requestSha256: string,
   applications: readonly RetirementApplication[],
   retirements: ReturnType<typeof readRetirements>,
+  evidence: EvidenceWritePort,
 ): JsonObject[] {
   const sourceByDebt = new Map<string, { path: string; sha256: string }>();
   for (const application of applications) {
@@ -751,8 +761,8 @@ function bindRetirementRulings(
     if (!source) throw new Error(`retired debt ${String(debt.id)} has no retirement application`);
     const ruling = exception.ref as { path: string; sha256: string };
     const relativePath = join("retirement-rulings", `${String(debt.id)}.json`);
-    mkdirSync(join(bundleDirectory, "retirement-rulings"), { recursive: true });
-    writeJson(join(bundleDirectory, relativePath), {
+    evidence.mkdir(join(bundleDirectory, "retirement-rulings"));
+    writeJson(evidence, join(bundleDirectory, relativePath), {
       record_type: "mister-clean.operator-ruling",
       schema_version: "1.0",
       debt_id: debt.id,
@@ -767,7 +777,7 @@ function bindRetirementRulings(
     });
     return {
       ...debt,
-      exception: { ...exception, ref: { path: relativePath, sha256: sha256File(join(bundleDirectory, relativePath)) } },
+      exception: { ...exception, ref: { path: relativePath, sha256: evidence.digest(join(bundleDirectory, relativePath)) } },
     } as JsonObject;
   });
 }
@@ -777,6 +787,7 @@ function assemblePrepareReport(
 ) {
   const {
     options,
+    evidence,
     mode,
     repository,
     baselineRepositoryObject,
@@ -870,7 +881,7 @@ function assemblePrepareReport(
   // Committed rulings change how this run reads: retirements apply to every
   // debt family at the end, exemptions only to the public-safety scan.
   const retirements = readRetirements(repository);
-  stageRetirementRulings(repository, bundleDirectory, retirements);
+  stageRetirementRulings(repository, bundleDirectory, retirements, evidence);
   const publicSafetyExemptions = applyPublicSafetyExemptions(
     publicSafetyAudit?.findings ?? [],
     readPublicSafetyExemptions(repository),
@@ -1081,7 +1092,7 @@ function assemblePrepareReport(
         observed_at: execution?.finished_at ?? now,
         evidence_ref: {
           path: "native-gate-validation.json",
-          sha256: sha256File(join(bundleDirectory, "native-gate-validation.json")),
+          sha256: evidence.digest(join(bundleDirectory, "native-gate-validation.json")),
         },
       }],
     }, projection.normalizer, projection.cause_key, [
@@ -1125,7 +1136,7 @@ function assemblePrepareReport(
     ]);
   });
   const appliedDebts = [
-    ...bindRetirementRulings(retirementOutcome.debts, bundleDirectory, requestSha256, retirementOutcome.applications, retirements),
+    ...bindRetirementRulings(retirementOutcome.debts, bundleDirectory, requestSha256, retirementOutcome.applications, retirements, evidence),
     ...(ratificationDebts as unknown as JsonObject[]),
   ];
   const acceptedExceptions = appliedDebts.filter((debt) => debt.state === "accepted_exception").length;
@@ -1216,11 +1227,11 @@ function assemblePrepareReport(
       validation_error_count: nativeGateValidationErrors.length,
       discovery_ref: {
         path: "native-gate-discovery.json",
-        sha256: sha256File(join(bundleDirectory, "native-gate-discovery.json")),
+        sha256: evidence.digest(join(bundleDirectory, "native-gate-discovery.json")),
       },
       coverage_ref: {
         path: "native-gate-coverage.json",
-        sha256: sha256File(join(bundleDirectory, "native-gate-coverage.json")),
+        sha256: evidence.digest(join(bundleDirectory, "native-gate-coverage.json")),
       },
     },
   });
@@ -1300,7 +1311,7 @@ function assemblePrepareReport(
     closing_object: closingRepositoryObject.sha256,
     closing_repository_object: closingRepositoryObject,
   };
-  writeJson(join(bundleDirectory, "regression-delta.json"), {
+  writeJson(evidence, join(bundleDirectory, "regression-delta.json"), {
     record_type: "mister-clean.regression-delta",
     schema_version: REGRESSION_DELTA_SCHEMA_VERSION,
     ...regressionBinding,
@@ -1313,7 +1324,7 @@ function assemblePrepareReport(
     accounting_schema: "1.5",
     evidence_ref: {
       path: "regression-delta.json",
-      sha256: sha256File(join(bundleDirectory, "regression-delta.json")),
+      sha256: evidence.digest(join(bundleDirectory, "regression-delta.json")),
     },
   };
   return {
@@ -1327,6 +1338,7 @@ function assemblePrepareBundle(
 ): PreparedCloseout {
   const {
     options,
+    evidence,
     mode,
     repository,
     baselineRepositoryObject,
@@ -1396,13 +1408,13 @@ function assemblePrepareBundle(
   coordination.dispatcher = `mister-clean:${options.runId}`;
   coordination.integrator = `mister-clean:${options.runId}`;
   coordination.target = { ref: targetRef, expected_commit: targetCommit, observed_at: now };
-  writeJson(join(bundleDirectory, "debris-census.json"), {
+  writeJson(evidence, join(bundleDirectory, "debris-census.json"), {
     record_type: "mister-clean.debris-census",
     removed: 0,
     retained: 0,
     unclassified: 0,
   });
-  writeJson(join(bundleDirectory, "independent-review.json"), {
+  writeJson(evidence, join(bundleDirectory, "independent-review.json"), {
     record_type: "mister-clean.independent-review",
     observed_at: now,
     mechanism: "not yet run",
@@ -1427,7 +1439,7 @@ function assemblePrepareBundle(
       source_kind: sourceKind,
       request_source: requestSource,
       source_refs: [
-        { path: "criteria-source.json", sha256: sha256File(join(bundleDirectory, "criteria-source.json")) },
+        { path: "criteria-source.json", sha256: evidence.digest(join(bundleDirectory, "criteria-source.json")) },
       ],
       request_sha256: requestSha256,
       discovered_count: criteriaIds.length,
@@ -1491,15 +1503,15 @@ function assemblePrepareBundle(
     native_gate_control: {
       discovery_ref: {
         path: "native-gate-discovery.json",
-        sha256: sha256File(join(bundleDirectory, "native-gate-discovery.json")),
+        sha256: evidence.digest(join(bundleDirectory, "native-gate-discovery.json")),
       },
       coverage_ref: {
         path: "native-gate-coverage.json",
-        sha256: sha256File(join(bundleDirectory, "native-gate-coverage.json")),
+        sha256: evidence.digest(join(bundleDirectory, "native-gate-coverage.json")),
       },
       validation_ref: {
         path: "native-gate-validation.json",
-        sha256: sha256File(join(bundleDirectory, "native-gate-validation.json")),
+        sha256: evidence.digest(join(bundleDirectory, "native-gate-validation.json")),
       },
       evidence_root: "native-gate-output",
       required_count: nativeGateDiscovery.required_gate_ids.length,
@@ -1513,7 +1525,7 @@ function assemblePrepareBundle(
       retained: 0,
       unclassified: 0,
       evidence: [
-        { path: "debris-census.json", sha256: sha256File(join(bundleDirectory, "debris-census.json")) },
+        { path: "debris-census.json", sha256: evidence.digest(join(bundleDirectory, "debris-census.json")) },
       ],
     },
     handoff: {
@@ -1535,22 +1547,22 @@ function assemblePrepareBundle(
       unresolved: 0,
       evidence_ref: {
         path: "independent-review.json",
-        sha256: sha256File(join(bundleDirectory, "independent-review.json")),
+        sha256: evidence.digest(join(bundleDirectory, "independent-review.json")),
       },
     },
   };
-  writeJson(join(bundleDirectory, "action-manifest.json"), manifest);
-  writeJson(join(bundleDirectory, "closeout-report.json"), report);
+  writeJson(evidence, join(bundleDirectory, "action-manifest.json"), manifest);
+  writeJson(evidence, join(bundleDirectory, "closeout-report.json"), report);
   bundle.manifest = {
     path: "action-manifest.json",
-    sha256: sha256File(join(bundleDirectory, "action-manifest.json")),
+    sha256: evidence.digest(join(bundleDirectory, "action-manifest.json")),
   };
   bundle.report = {
     path: "closeout-report.json",
-    sha256: sha256File(join(bundleDirectory, "closeout-report.json")),
+    sha256: evidence.digest(join(bundleDirectory, "closeout-report.json")),
   };
   const bundlePath = join(bundleDirectory, "closure-bundle.json");
-  writeJson(bundlePath, bundle);
+  writeJson(evidence, bundlePath, bundle);
   const verifiedClosingRepositoryObject = captureRepositoryObject(repository);
   if (verifiedClosingRepositoryObject.sha256 !== closingRepositoryObject.sha256) {
     throw new Error("repository changed before closeout preparation completed");

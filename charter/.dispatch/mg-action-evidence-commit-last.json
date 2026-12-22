@@ -1,0 +1,9 @@
+{
+  "base_commit": "cb0c6188999cc2e8d0bba21fea1f78f107cc5ec5",
+  "brief_sha256": "53df3e7af7c9a2bac6a7dc28fdc1f4d78340b638625f3f147222a0b724d80a39",
+  "done_sha256": "9ed1428fdcc46997b066751c38bc2c77201dcd4ae4e7d08cdc335725d10e5a07",
+  "owner": "PM-MISTER-CLEAN",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-action-evidence-commit-last",
+  "style_rubric_sha256": "6324c7fda2dce6961332c1637c31636123535cf48a7f2c80519bc1ac8cc07b98"
+}
