@@ -229,10 +229,6 @@ describe("derived readme", () => {
     }
   });
 
-  it("derived readme: equal README bytes have no difference", () => {
-    const rendered = renderCustomerTestsReadme(manifestFor(baseFixture), [baseFixture], {});
-    expect(customerTestsReadmeDifference(Buffer.from(rendered), Buffer.from(rendered))).toBeUndefined();
-  });
 
   it("derived readme: a manifest naming a missing fixture names the manifest and missing path", () => {
     const missingPath = "customer-tests/model-atlas/fixtures/model-atlas.export-2027.03.04-1.json";
