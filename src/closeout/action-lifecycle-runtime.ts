@@ -58,7 +58,6 @@ export interface EvidenceWritePort {
   write(path: string, bytes: string | Uint8Array, options?: EvidenceFileOptions): string;
   replace(path: string, bytes: string | Uint8Array): void;
   readText(path: string): string;
-  realpath(path: string): string;
   digest(path: string): string;
   publish(actionRoot: string): void;
   cleanup(): void;
@@ -189,10 +188,6 @@ class FileEvidenceWritePort implements EvidenceWritePort {
 
   readText(path: string): string {
     return readFileSync(path, "utf8");
-  }
-
-  realpath(path: string): string {
-    return realpathSync(path);
   }
 
   digest(path: string): string {

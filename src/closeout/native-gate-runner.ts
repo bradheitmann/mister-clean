@@ -814,7 +814,7 @@ export async function runNativeGates(
     };
 
     evidence.mkdir(evidenceDirectory, { mode: 0o700 });
-    const evidenceRoot = evidence.realpath(resolve(evidenceDirectory));
+    const evidenceRoot = realpathSync(resolve(evidenceDirectory));
     const relation = relative(root, evidenceRoot);
     if (relation === "" || (relation !== ".." && !relation.startsWith(`..${sep}`) && !isAbsolute(relation))) {
       throw new Error("native gate evidence directory must be outside the repository surface");

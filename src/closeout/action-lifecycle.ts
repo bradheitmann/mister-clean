@@ -461,7 +461,7 @@ async function prepareSnapshot(
   const prepared = port ? await port.runAsync("S17", prepare) : await prepare();
   const readSnapshot = (): Snapshot => {
     const readSnapshotJson = (path: string): JsonObject => object(JSON.parse(evidence.readText(path)), path);
-    const directory = evidence.realpath(prepared.bundleDirectory);
+    const directory = realpathSync(prepared.bundleDirectory);
     const preparedSuffix = relative(resolve(evidenceHome), directory);
     const logical = logicalDirectory === undefined ? directory : resolve(logicalDirectory, preparedSuffix);
     const prefix = portablePath(context.base, logical);
