@@ -43,3 +43,7 @@ Proofs (each re-openable before acceptance):
    - QA is dispatched only after this holds.
 
 Out of scope (recorded obligations): the CLI `prepare` fallback to CLOSE (src/cli.ts:280 and 292); the evidence-directory redesign (mg-action-evidence-commit-last).
+
+Amendment 1 (2026-12-22, a seat change only; not a repair cycle, and no proof is added or removed): the DEV seat, opencode zai-coding-plan glm-5.4 high, stopped mid-slice on the Z.ai Coding Plan's weekly quota (HTTP 429 provider.quota, reset 2026-12-23 02:37:30). PO-NEON's fleet quota guardrail then forbade new Z.ai lanes until the reset. Before the stop, DEV committed 983a852 (tests), edc76ba (the AUDIT default) and 40d49ba (the regenerated manifest), and left src/server.mutants/prompt-default-close.patch uncommitted.
+
+DEV continues on Factory Droid with kimi-k3.1-pro at reasoning effort high (settings ~/.local/share/agent-private/po-neon/contracts/droid-kimi-k3.1-pro.json, a prepaid seat under Owner Fact #13). The continuing seat checks the inherited commits against this DONE list, finishes the remaining work, and runs every proof. The author models are glm-5.4 and kimi-k3.1-pro, two families. The ABLATOR (gemini-4-neon) and QA (gpt-6.3-astra) are each of a third and fourth family, so every pair of seats stays cross-family.
