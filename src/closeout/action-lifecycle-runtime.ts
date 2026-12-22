@@ -41,12 +41,17 @@ export interface EvidenceOpenFile {
   close(): string;
 }
 
+export interface EvidenceFileOptions {
+  readonly mode: 0o600;
+  readonly flag: "wx";
+}
+
 export interface EvidenceWritePort {
   readonly stagingDirectory: string | undefined;
   createStaging(actionRoot: string): string;
   mkdir(path: string): void;
-  open(path: string): EvidenceOpenFile;
-  write(path: string, bytes: string | Uint8Array): string;
+  open(path: string, options?: EvidenceFileOptions): EvidenceOpenFile;
+  write(path: string, bytes: string | Uint8Array, options?: EvidenceFileOptions): string;
   replace(path: string, bytes: string | Uint8Array): void;
   readText(path: string): string;
   realpath(path: string): string;
@@ -76,6 +81,7 @@ class FileEvidenceWritePort implements EvidenceWritePort {
   private readonly files: EvidenceJournalFile[] = [];
   private readonly directories: string[] = [];
   private staging?: string;
+  private stagingParent?: string;
   private published = false;
 
   constructor(private readonly journaled: boolean) {}
@@ -87,6 +93,7 @@ class FileEvidenceWritePort implements EvidenceWritePort {
   createStaging(actionRoot: string): string {
     if (this.staging) throw new Error(`evidence staging already exists: ${this.staging}`);
     const parent = dirname(actionRoot);
+    this.stagingParent = parent;
     this.mkdir(parent);
     const staging = mkdtempSync(join(parent, `.${basename(actionRoot)}.staging-`));
     this.staging = staging;
@@ -97,7 +104,7 @@ class FileEvidenceWritePort implements EvidenceWritePort {
 
   mkdir(path: string): void {
     if (!this.journaled) {
-      mkdirSync(path, { recursive: true, mode: 0o700 });
+      mkdirSync(path, { recursive: true });
       return;
     }
     const missing: string[] = [];
@@ -118,10 +125,12 @@ class FileEvidenceWritePort implements EvidenceWritePort {
     }
   }
 
-  open(path: string): EvidenceOpenFile {
+  open(path: string, options?: EvidenceFileOptions): EvidenceOpenFile {
     this.requireWritablePath(path);
     this.mkdir(dirname(path));
-    const descriptor = openSync(path, "wx", 0o600);
+    const descriptor = this.journaled
+      ? openSync(path, "wx", 0o600)
+      : openSync(path, options?.flag ?? "w", options?.mode ?? 0o666);
     const identity = fstatSync(descriptor);
     const entry: EvidenceJournalFile = { path, dev: identity.dev, ino: identity.ino };
     if (this.journaled) this.files.push(entry);
@@ -142,8 +151,8 @@ class FileEvidenceWritePort implements EvidenceWritePort {
     };
   }
 
-  write(path: string, bytes: string | Uint8Array): string {
-    const file = this.open(path);
+  write(path: string, bytes: string | Uint8Array, options?: EvidenceFileOptions): string {
+    const file = this.open(path, options);
     let writeFailure: unknown;
     try {
       file.write(bytes);
@@ -198,10 +207,17 @@ class FileEvidenceWritePort implements EvidenceWritePort {
   }
 
   cleanup(): void {
-    if (!this.staging || this.published) return;
+    if (this.published || (!this.staging && !this.stagingParent)) return;
     const errors: unknown[] = [];
     for (const file of [...this.files].reverse()) {
       try {
+        const identity = lstatSync(file.path);
+        if (!identity.isFile() || identity.dev !== file.dev || identity.ino !== file.ino) {
+          throw new Error(`evidence cleanup refuses a changed journal file: ${file.path}`);
+        }
+        if (file.sha256 !== undefined && this.digest(file.path) !== file.sha256) {
+          throw new Error(`evidence cleanup refuses a digest-changed journal file: ${file.path}`);
+        }
         this.unlink(file.path);
       } catch (error) {
         errors.push(error);
@@ -211,11 +227,15 @@ class FileEvidenceWritePort implements EvidenceWritePort {
       try {
         this.rmdir(directory);
       } catch (error) {
+        if (directory === this.stagingParent && isDirectoryNotEmpty(error)) continue;
         errors.push(error);
       }
     }
     if (errors.length > 0) {
-      throw new AggregateError(errors, `evidence cleanup left unremoved staging at ${this.staging}`);
+      const message = this.staging
+        ? `evidence cleanup left unremoved staging at ${this.staging}`
+        : `evidence cleanup failed at ${this.stagingParent ?? "unknown"}`;
+      throw new AggregateError(errors, message);
     }
   }
 
@@ -239,6 +259,12 @@ class FileEvidenceWritePort implements EvidenceWritePort {
       throw new Error(`journaled evidence write escapes staging: ${path}`);
     }
   }
+}
+
+function isDirectoryNotEmpty(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const code = (error as { readonly code?: unknown }).code;
+  return code === "ENOTEMPTY" || code === "EEXIST";
 }
 
 function existsSyncForEvidence(path: string): boolean {
@@ -445,14 +471,44 @@ export function lifecyclePath(context: BundleContext, id: string): string {
   return join(context.base, "action-evidence", id, "lifecycle.json");
 }
 
-export function writeExclusive(path: string, value: unknown): void {
+export interface ExclusiveWriteOperations {
+  write(descriptor: number, bytes: string): void;
+  close(descriptor: number): void;
+}
+
+const defaultExclusiveWriteOperations: ExclusiveWriteOperations = {
+  write: (descriptor, bytes) => writeFileSync(descriptor, bytes, "utf8"),
+  close: closeSync,
+};
+
+export function writeExclusive(
+  path: string,
+  value: unknown,
+  operations: ExclusiveWriteOperations = defaultExclusiveWriteOperations,
+): void {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const descriptor = openSync(path, "wx", 0o600);
+  const failures: unknown[] = [];
   try {
-    writeFileSync(descriptor, jsonBytes(value), "utf8");
-  } finally {
-    closeSync(descriptor);
+    operations.write(descriptor, jsonBytes(value));
+  } catch (error) {
+    failures.push(error);
   }
+  try {
+    operations.close(descriptor);
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length === 0) return;
+  try {
+    unlinkSync(path);
+  } catch (error) {
+    throw new AggregateError([...failures, error], `action lock cleanup failed: ${path}`);
+  }
+  if (failures.length === 2) {
+    throw new AggregateError(failures, `action lock write and close both failed: ${path}`);
+  }
+  throw failures[0];
 }
 
 export function replaceJson(path: string, value: unknown, evidence?: EvidenceWritePort): void {

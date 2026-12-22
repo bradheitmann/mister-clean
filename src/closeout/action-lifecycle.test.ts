@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 
@@ -12,8 +12,10 @@ import {
   type ActionBeginPort,
   type BeginActionStep,
   type EvidenceWritePort,
+  writeExclusive,
 } from "./action-lifecycle-runtime.js";
 import { nodeProcessPort } from "./action-hygiene.js";
+import { writeOutput } from "./native-gate-runner.js";
 import { validateBundleFile } from "./bundle.js";
 import { prepareCloseout } from "./prepare.js";
 import { createSemanticPlanV2 } from "./semantic-v2.js";
@@ -235,6 +237,11 @@ function expectCanonicalUnchanged(bundleDirectory: string, before: Map<string, B
   for (const name of CANONICAL_OUTPUTS) {
     expect(readFileSync(join(bundleDirectory, name))).toEqual(before.get(name));
   }
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof AggregateError) return [error.message, ...error.errors.map(errorText)].join("\n");
+  return String(error);
 }
 
 function beginResidue(bundleDirectory: string, id: string): string[] {
@@ -971,6 +978,155 @@ describe("public action evidence lifecycle", () => {
     const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
     expect(result).toBeInstanceOf(AggregateError);
     expect(String(result)).toContain(evidence.stagingDirectory);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: cleanup preserves a replaced staged file", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let lifecycle = "";
+    const port = actionPort(evidence, (step) => {
+      if (step !== "S30") return;
+      lifecycle = join(evidence.stagingDirectory ?? "", "lifecycle.json");
+      rmSync(lifecycle);
+      writeFileSync(lifecycle, "foreign replacement\n");
+      throw new Error("injected replacement cleanup");
+    });
+    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    expect(readFileSync(lifecycle, "utf8")).toBe("foreign replacement\n");
+    expect(errorText(result)).toContain(lifecycle);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: cleanup preserves an edited completed staged file", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let lifecycle = "";
+    const port = actionPort(evidence, (step) => {
+      if (step !== "S30") return;
+      lifecycle = join(evidence.stagingDirectory ?? "", "lifecycle.json");
+      writeFileSync(lifecycle, "foreign in-place edit\n");
+      throw new Error("injected in-place cleanup");
+    });
+    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    expect(readFileSync(lifecycle, "utf8")).toBe("foreign in-place edit\n");
+    expect(errorText(result)).toContain(lifecycle);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: failed lock write removes only its own lock", () => {
+    const root = mkdtempSync(join(tmpdir(), "mister-clean-lock-write-"));
+    roots.push(root);
+    const path = join(root, "action.lock.json");
+    expect(() => writeExclusive(path, { action: "test" }, {
+      write: () => {
+        throw new Error("injected lock write failure");
+      },
+      close: closeSync,
+    })).toThrow("injected lock write failure");
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it("evidence commit: failed lock close removes only its own lock", () => {
+    const root = mkdtempSync(join(tmpdir(), "mister-clean-lock-close-"));
+    roots.push(root);
+    const path = join(root, "action.lock.json");
+    expect(() => writeExclusive(path, { action: "test" }, {
+      write: (descriptor, bytes) => writeFileSync(descriptor, bytes, "utf8"),
+      close: (descriptor) => {
+        closeSync(descriptor);
+        throw new Error("injected lock close failure");
+      },
+    })).toThrow("injected lock close failure");
+    expect(existsSync(path)).toBe(false);
+  });
+
+  it("evidence commit: failed lock acquisition preserves another process lock", () => {
+    const root = mkdtempSync(join(tmpdir(), "mister-clean-lock-foreign-"));
+    roots.push(root);
+    const path = join(root, "action.lock.json");
+    writeFileSync(path, "foreign lock\n");
+    expect(() => writeExclusive(path, { action: "test" })).toThrow();
+    expect(readFileSync(path, "utf8")).toBe("foreign lock\n");
+  });
+
+  it("evidence commit: plain prepare restores default file and directory modes", async () => {
+    const boundary = await sharedBoundary();
+    const umask = process.umask();
+    expect(statSync(join(boundary.bundleDirectory, "criteria-source.json")).mode & 0o777).toBe(0o666 & ~umask);
+    expect(statSync(boundary.bundleDirectory).mode & 0o777).toBe(0o777 & ~umask);
+  });
+
+  it("evidence commit: plain native gate output stays exclusive mode 0600", async () => {
+    const root = mkdtempSync(join(tmpdir(), "mister-clean-native-output-"));
+    roots.push(root);
+    const output = await writeOutput(root, "native-gate", "stdout", Buffer.from("output\n"), true);
+    expect(statSync(join(root, output.path)).mode & 0o777).toBe(0o600);
+  });
+
+  it("evidence commit: finish refuses an earlier release planned action before writing", async () => {
+    const boundary = await copiedBoundary();
+    await beginAction(beginInput(boundary, actionPort(createEvidenceWritePort())));
+    const manifestPath = join(boundary.bundleDirectory, "action-manifest.json");
+    const manifest = json(manifestPath);
+    const lifecycle = json(join(boundary.bundleDirectory, "action-evidence", "pay-planning", "lifecycle.json"));
+    manifest.actions = [lifecycle.action];
+    const coordination = manifest.coordination as Record<string, unknown>;
+    coordination.lanes = [{ id: "action-pay-planning", state: "active" }];
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const lockPath = join(boundary.bundleDirectory, ".mister-clean-action.lock.json");
+    const lockBefore = readFileSync(lockPath);
+    const result = await finishAction({
+      bundleDirectory: boundary.bundleDirectory,
+      id: "pay-planning",
+      status: "closed",
+      runtimeAttestation: SOURCE_RUNTIME,
+    }).then(() => undefined, (error: unknown) => error);
+    expect(errorText(result)).toContain("action pay-planning was begun by an earlier release and must be finished with that release");
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(readFileSync(lockPath)).toEqual(lockBefore);
+  }, 120_000);
+
+  it("evidence commit: failed staging creation removes an empty parent it created", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    const createStaging = evidence.createStaging.bind(evidence);
+    const mkdir = evidence.mkdir.bind(evidence);
+    evidence.createStaging = (actionRoot) => {
+      evidence.mkdir = (path) => {
+        mkdir(path);
+        if (path === dirname(actionRoot)) throw new Error("injected staging creation failure");
+      };
+      return createStaging(actionRoot);
+    };
+    await expect(beginAction(beginInput(boundary, actionPort(evidence)))).rejects.toThrow("injected staging creation failure");
+    expect(existsSync(join(boundary.bundleDirectory, "action-evidence"))).toBe(false);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: cleanup leaves a non-empty parent without reporting staging residue", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let foreign = "";
+    const port = actionPort(evidence, (step) => {
+      if (step !== "S30") return;
+      foreign = join(boundary.bundleDirectory, "action-evidence", "foreign-parent.txt");
+      writeFileSync(foreign, "foreign parent occupant\n");
+      throw new Error("injected non-empty parent");
+    });
+    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    expect(errorText(result)).toBe("Error: injected non-empty parent");
+    expect(readFileSync(foreign, "utf8")).toBe("foreign parent occupant\n");
+    expect(existsSync(evidence.stagingDirectory ?? "")).toBe(false);
     expectCanonicalUnchanged(boundary.bundleDirectory, before);
     expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
   }, 120_000);

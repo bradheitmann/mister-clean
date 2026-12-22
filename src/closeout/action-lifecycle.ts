@@ -1317,6 +1317,13 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
 export async function finishAction(options: ActionFinishOptions): Promise<ActionLifecycleResult> {
   if (!ACTION_ID.test(options.id)) throw new Error("--id must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}");
   const context = loadContext(options.bundleDirectory);
+  const earlierRelease = array(context.manifest.actions, "$.manifest.actions").some((raw, index) => {
+    const action = object(raw, `$.manifest.actions[${index}]`);
+    return action.id === options.id && action.status === "planned";
+  });
+  if (earlierRelease) {
+    throw new Error(`action ${options.id} was begun by an earlier release and must be finished with that release`);
+  }
   const lock = verifyLock(context, options.id);
   if (lock.bundle_sha256 !== sha256File(context.bundlePath)) {
     throw new Error("the locked evidence home changed after action begin; finish refuses an unowned bundle mutation");

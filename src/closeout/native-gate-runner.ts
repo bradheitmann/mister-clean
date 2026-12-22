@@ -83,7 +83,7 @@ export async function writeOutput(
   evidence: EvidenceWritePort = plainEvidenceWritePort,
 ): Promise<NativeGateOutputRef> {
   const path = evidenceOutputName(gateId, stream);
-  const writtenSha256 = evidence.write(join(evidenceRoot, path), bytes);
+  const writtenSha256 = evidence.write(join(evidenceRoot, path), bytes, { flag: "wx", mode: 0o600 });
   return { path, sha256: writtenSha256, byte_count: bytes.length, complete };
 }
 
