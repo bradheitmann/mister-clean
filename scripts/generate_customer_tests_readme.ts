@@ -222,8 +222,6 @@ export function generateCustomerTestsReadme(rootPath: string, checkOnly: boolean
   return [];
 }
 
-const rootPath = dirname(dirname(fileURLToPath(import.meta.url)));
-
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const unknown = args.filter((argument: string) => argument !== "--check");
@@ -232,6 +230,7 @@ if (import.meta.main) {
     process.exitCode = 2;
   } else {
     const checkOnly = args.includes("--check");
+    const rootPath = dirname(dirname(fileURLToPath(import.meta.url)));
     const problems = generateCustomerTestsReadme(rootPath, checkOnly);
     for (const problem of problems) console.error(problem);
     if (problems.length > 0) process.exitCode = 1;
