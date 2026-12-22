@@ -200,10 +200,15 @@ function normalizedActionTarget(target: string): { readonly role: "writer" | "in
   return { role: "writer", paths: [normalized] };
 }
 
+interface ActionCoordinationRecord {
+  readonly path: string;
+  readonly record: JsonObject;
+}
+
 interface ActionCoordinationProjection {
   readonly actionFields: JsonObject;
   readonly coordination: JsonObject;
-  readonly records: readonly { readonly path: string; readonly record: JsonObject }[];
+  readonly records: readonly [ActionCoordinationRecord, ActionCoordinationRecord];
 }
 
 interface ActionEvidenceWriter {
@@ -1165,13 +1170,11 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       ownerIdentity,
     ));
     port.run("S24", () => {
-      const record = assigned.records[0];
-      if (!record) throw new Error("coordination domain evidence projection is missing");
+      const [record] = assigned.records;
       writeActionEvidence(context, writer as ActionEvidenceWriter, record.path, record.record);
     });
     port.run("S25", () => {
-      const record = assigned.records[1];
-      if (!record) throw new Error("coordination bootstrap evidence projection is missing");
+      const [, record] = assigned.records;
       writeActionEvidence(context, writer as ActionEvidenceWriter, record.path, record.record);
     });
     const action: JsonObject = port.run("S26", () => ({
