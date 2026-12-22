@@ -1,4 +1,4 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -113,7 +113,6 @@ describe("derived readme", () => {
     expectProblem(problems, CUSTOMER_TESTS_MANIFEST_PATH, "$.artifact.version", "wrong_type");
     expect(problems.join("\n")).toContain("array");
     expect(readFileSync(outputPath, "utf8")).toBe("keep these bytes\n");
-    expect(existsSync(outputPath)).toBe(true);
   });
 
   it("derived readme: a fixture missing export_version reports the field and writes nothing", () => {
