@@ -1,5 +1,5 @@
 {
-  "commit": "e78c3d5445e10d5b1b86a0aec33a4d9b417890da",
+  "commit": "a539a10f158506153329f52cde089eb663d6f842",
   "entries": [
     {
       "mode": "100644",
@@ -479,16 +479,16 @@
     },
     {
       "mode": "100644",
-      "object": "d40becc81654e0eb0b867745c516f335471ce23d",
+      "object": "bd34ca8a62b3897b9413f66d3944fb2ace213f7c",
       "path": "charter/.dispatch/mg-customer-tests-readme-derived-pins.json",
-      "sha256": "247313b5dc8b8fe0dfcf67b3191b55e1a7882eff0b67b0302d61c1b25bd92324",
+      "sha256": "06c73fb616916b17dd724851f15b8622b4bd64f6b63c34c5bd854bb8c2d84d6f",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "56236ff4eb33535ce946c92d990b4aae4ede5896",
+      "object": "5a4db96b06806c9367bb010f90409696fbf7bc25",
       "path": "charter/.dispatch/mg-customer-tests-readme-derived-pins.sha256",
-      "sha256": "f50877c865574806d90f7dd0b29c131d7cc93db3e4d1ea867dc84b678f6d0e13",
+      "sha256": "fa92e7d2a4acc2945d5424dff7ff375e1b12ac37a9e2fb2f7cf70de5edb5671f",
       "type": "blob"
     },
     {
@@ -864,9 +864,9 @@
     },
     {
       "mode": "100644",
-      "object": "e8b5917c4c5c932a3667e5901f985d387c1563fb",
+      "object": "edce7728f6baefab553d82481ecd3d0e9c000eff",
       "path": "charter/DONE/mg-customer-tests-readme-derived-pins.md",
-      "sha256": "d564194823bff8736deb7441446b76a85f3f8b9abd52bf31829815e3de3fb9a3",
+      "sha256": "f2b5f799885537612166849608f6d0f70c716ac2df4ed1442542f9eab2fa42f8",
       "type": "blob"
     },
     {
@@ -1130,9 +1130,9 @@
     },
     {
       "mode": "100644",
-      "object": "9d0d9f69b9bef7b771dd8b79d942d34b6e611935",
+      "object": "94b35c4ffad14390c32a5748433093972f75ce94",
       "path": "charter/STATE.md",
-      "sha256": "508f3f631187f6fb3dd8b666260be1dc1e6381d15d32ff20126ec50de263763a",
+      "sha256": "503668b15170033a4e06fa410e7fc7528a897a0808eb476876f8521b5fda5076",
       "type": "blob"
     },
     {
@@ -2803,30 +2803,30 @@
     },
     {
       "mode": "100644",
-      "object": "87b6749fcae0a2179fb8a89bb4ed13d2b261177f",
+      "object": "59c3d2d016c9aed8ca70a65b34fa0ea213a36688",
       "path": "scripts/generate_customer_tests_readme.mutants/literal-current-version.patch",
-      "sha256": "9f22a87a6f3899f72f4c0fb4d555c21c8ab8782d380e62bb303228b13179f759",
+      "sha256": "c1e3410596d08ad594bc48a5b6f8e6d735d379678f86ddad4cd8ccd74e82add2",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "c43db9decd93c75814340bc66def667dca707dab",
+      "object": "ad508dd6ae5071e52e0f18a178c9f508021f4571",
       "path": "scripts/generate_customer_tests_readme.mutants/newest-fixture-refusal-removed.patch",
-      "sha256": "7a5030664da40e8a272f53b6083fb3dd0548ab6ebae0860c4734e065f783261a",
+      "sha256": "1871bfbb0da99714c80899c04972fba662d66e879f3426c163bbeca1aaee1e90",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "0ac4f2b9aec0af026d6737d4359a533e1abbbf58",
+      "object": "bb42e1e38ed193f5ec41e12b4733546aba9a4723",
       "path": "scripts/generate_customer_tests_readme.test.ts",
-      "sha256": "2994207d9e76c7ab68d246469b6a745b97a211d68b1633b1a3ca47d953b0281c",
+      "sha256": "53466e559fe2ace352c205fb3f495e1e4db4652b89cabccb913485ee1bc710b0",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "aa64a0b2eab912c4586324f629264efca3b6b1ff",
+      "object": "9e0be8d5e2f195d383d52d46b11245849330f70f",
       "path": "scripts/generate_customer_tests_readme.ts",
-      "sha256": "31004d1b85c500ee40b86768b27243d43663b4075b934acb4da539d80f6f5d71",
+      "sha256": "4c03fdf94facf04ef19f31f31d75597cf624f00a43e5195f47442a8f43f1a427",
       "type": "blob"
     },
     {
@@ -5470,11 +5470,11 @@
     }
   ],
   "entry_count": 781,
-  "head": "e78c3d5445e10d5b1b86a0aec33a4d9b417890da",
+  "head": "a539a10f158506153329f52cde089eb663d6f842",
   "kind": "git-commit-tree",
-  "manifest_sha256": "7881d35158fdce54e97a964ffa767390bf6cc3582ea8beb47949a30f12dadfe3",
+  "manifest_sha256": "ca8dbf467d64f56aa560d84722f769b9cb1814d2644d3c82237a8e3ae14f16f6",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-customer-tests-readme-derived-pins",
-  "tree": "25a39141d9c46e6f5071c1e2ffe62b4089938450"
+  "tree": "c44cf01ae45a00a55f668719352e3b42289d8c69"
 }
