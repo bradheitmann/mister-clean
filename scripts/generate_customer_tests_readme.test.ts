@@ -51,7 +51,6 @@ function fixtureReadFor(fixtures: readonly CustomerTestsReadmeFixture[]): Custom
   };
 }
 
-
 function manifestFor(fixture: CustomerTestsReadmeFixture): CustomerTestManifest {
   return {
     id: "mister-clean.model-atlas.1",
@@ -228,7 +227,6 @@ describe("derived readme", () => {
       expect(problems.some((problem) => problem.includes(field))).toBe(true);
     }
   });
-
 
   it("derived readme: a manifest naming a missing fixture names the manifest and missing path", () => {
     const missingPath = "customer-tests/model-atlas/fixtures/model-atlas.export-2027.03.04-1.json";
