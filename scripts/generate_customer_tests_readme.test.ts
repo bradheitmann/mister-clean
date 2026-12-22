@@ -259,8 +259,8 @@ describe("derived readme QA refusals", () => {
     while (actualLines[index] === expectedLines[index]) index += 1;
     const difference = customerTestsReadmeDifference(changed, valid);
     expect(difference).toContain(`${CUSTOMER_TESTS_README_PATH}:${index + 1}:`);
-    expect(difference).toContain("expected");
-    expect(difference).toContain("found");
+    expect(difference).toContain(`expected ${JSON.stringify(expectedLines[index] ?? "<missing line>")}`);
+    expect(difference).toContain(`found ${JSON.stringify(actualLines[index] ?? "<missing line>")}`);
     expect(difference).toContain(CUSTOMER_TESTS_README_COMMAND);
   });
 });
