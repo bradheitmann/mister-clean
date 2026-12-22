@@ -1,0 +1,22 @@
+diff --git a/src/closeout/action-lifecycle.ts b/src/closeout/action-lifecycle.ts
+index fa3273e..0363c1e 100644
+--- a/src/closeout/action-lifecycle.ts
++++ b/src/closeout/action-lifecycle.ts
+@@ -6,6 +6,7 @@ import {
+   mkdirSync,
+   openSync,
+   readFileSync,
++  readdirSync,
+   realpathSync,
+   renameSync,
+   rmSync,
+@@ -1296,6 +1297,9 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+     } catch (cleanupError) {
+       cleanupFailure = cleanupError;
+     }
++    if (staging) {
++      for (const entry of readdirSync(staging)) rmSync(join(staging, entry), { force: true, recursive: true });
++    }
+   } finally {
+     let unlockFailure: unknown;
+     if (!published && lockAcquired && lockFile) {

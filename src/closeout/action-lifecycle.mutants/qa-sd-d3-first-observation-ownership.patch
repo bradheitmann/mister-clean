@@ -1,0 +1,33 @@
+diff --git a/src/closeout/action-lifecycle.ts b/src/closeout/action-lifecycle.ts
+index fa3273e..54249a7 100644
+--- a/src/closeout/action-lifecycle.ts
++++ b/src/closeout/action-lifecycle.ts
+@@ -967,6 +967,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+   let lockFile: string | undefined;
+   let lockAcquired = false;
+   let published = false;
++  let actionRootOwned = false;
+   let staging: string | undefined;
+   let writer: ActionEvidenceWriter | undefined;
+   let result: ActionLifecycleResult | undefined;
+@@ -1039,7 +1040,11 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+       writeExclusive(lockFile as string, lock);
+       lockAcquired = true;
+     });
+-    staging = port.run("S11", () => evidence.createStaging(actionRoot));
++    staging = port.run("S11", () => {
++      mkdirSync(actionRoot, { recursive: true, mode: 0o700 });
++      actionRootOwned = true;
++      return evidence.createStaging(actionRoot);
++    });
+     const stagingDirectory = staging;
+     writer = {
+       evidence,
+@@ -1296,6 +1301,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
+     } catch (cleanupError) {
+       cleanupFailure = cleanupError;
+     }
++    if (actionRootOwned) rmSync(join(options.bundleDirectory, "action-evidence", options.id), { force: true, recursive: true });
+   } finally {
+     let unlockFailure: unknown;
+     if (!published && lockAcquired && lockFile) {
