@@ -262,6 +262,13 @@ function replaceWithSameBytes(path: string): Stats {
   return statSync(path);
 }
 
+function replaceDirectory(path: string): string {
+  const original = `${path}-original`;
+  renameSync(path, original);
+  mkdirSync(path, { mode: 0o700 });
+  return original;
+}
+
 function directorySnapshot(root: string): Map<string, string> {
   const snapshot = new Map<string, string>();
   const visit = (directory: string, prefix: string): void => {
@@ -1131,6 +1138,123 @@ describe("public action evidence lifecycle", () => {
     expect([statSync(completed).dev, statSync(completed).ino]).toEqual([completedReplacement.dev, completedReplacement.ino]);
     expect([statSync(unfinished).dev, statSync(unfinished).ino]).toEqual([unfinishedReplacement.dev, unfinishedReplacement.ino]);
   });
+
+  it("evidence commit: cleanup preserves a replaced staging directory", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let replacement = "";
+    let original = "";
+    const port = stagedFailurePort(evidence, "injected replaced staging cleanup", (staging) => {
+      replacement = staging;
+      original = replaceDirectory(staging);
+    });
+    const result = await beginError(boundary, port);
+    expect(existsSync(replacement)).toBe(true);
+    expect(existsSync(original)).toBe(true);
+    expect(errorText(result)).toContain(replacement);
+    expect(errorText(result)).toContain("remaining paths");
+    expect(errorText(result)).toContain("no longer owned");
+    expect(existsSync(join(boundary.bundleDirectory, "action-evidence", "pay-planning"))).toBe(false);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: cleanup preserves a replaced directory inside staging", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let replacement = "";
+    let original = "";
+    const port = stagedFailurePort(evidence, "injected replaced nested cleanup", (staging) => {
+      replacement = join(staging, "coordination");
+      original = replaceDirectory(replacement);
+    });
+    const result = await beginError(boundary, port);
+    expect(existsSync(replacement)).toBe(true);
+    expect(existsSync(original)).toBe(true);
+    expect(errorText(result)).toContain(replacement);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: cleanup preserves a replaced action-evidence parent", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let replacement = "";
+    let original = "";
+    const port = stagedFailurePort(evidence, "injected replaced parent cleanup", () => {
+      replacement = join(boundary.bundleDirectory, "action-evidence");
+      original = replaceDirectory(replacement);
+    });
+    const result = await beginError(boundary, port);
+    expect(existsSync(replacement)).toBe(true);
+    expect(existsSync(original)).toBe(true);
+    expect(errorText(result)).toContain(replacement);
+    expect(existsSync(join(boundary.bundleDirectory, "action-evidence", "pay-planning"))).toBe(false);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
+
+  it("evidence commit: release preserves a replaced action lock", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    const lockPath = join(boundary.bundleDirectory, ".mister-clean-action.lock.json");
+    let replacement: Stats | undefined;
+    let replacementBytes = Buffer.alloc(0);
+    const port = stagedFailurePort(evidence, "injected replaced lock release", () => {
+      replacementBytes = readFileSync(lockPath);
+      replacement = replaceWithSameBytes(lockPath);
+    });
+    const result = await beginError(boundary, port);
+    expect(errorText(result)).toContain(lockPath);
+    expect(readFileSync(lockPath)).toEqual(replacementBytes);
+    expect(replacement).toBeDefined();
+    if (!replacement) throw new Error("lock replacement was not created");
+    expect([statSync(lockPath).dev, statSync(lockPath).ino]).toEqual([replacement.dev, replacement.ino]);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+  }, 120_000);
+
+  it("evidence commit: failed lock write preserves a replacement lock", () => {
+    const root = mkdtempSync(join(tmpdir(), "mister-clean-lock-replacement-"));
+    roots.push(root);
+    const path = join(root, "action.lock.json");
+    let replacement: Stats | undefined;
+    const result = operationError(() => writeExclusive(path, { action: "test" }, {
+      write: () => {
+        replacement = replaceWithSameBytes(path);
+        throw new Error("injected replaced lock write failure");
+      },
+      close: closeSync,
+    }));
+    expect(errorText(result)).toContain(path);
+    expect(existsSync(path)).toBe(true);
+    expect(replacement).toBeDefined();
+    if (!replacement) throw new Error("lock replacement was not created");
+    expect([statSync(path).dev, statSync(path).ino]).toEqual([replacement.dev, replacement.ino]);
+  });
+
+  it("evidence commit: publication refuses a replaced staging directory", async () => {
+    const boundary = await copiedBoundary();
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    let replacement = "";
+    let original = "";
+    const port = actionPort(evidence, (step) => {
+      if (step !== "S30") return;
+      replacement = evidence.stagingDirectory ?? "";
+      original = replaceDirectory(replacement);
+    });
+    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    expect(existsSync(replacement)).toBe(true);
+    expect(existsSync(original)).toBe(true);
+    expect(existsSync(join(boundary.bundleDirectory, "action-evidence", "pay-planning"))).toBe(false);
+    expect(errorText(result)).toContain(replacement);
+    expectCanonicalUnchanged(boundary.bundleDirectory, before);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
+  }, 120_000);
 
   it("evidence commit: unlock failure preserves the earlier error order", async () => {
     const boundary = await copiedBoundary();
