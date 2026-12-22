@@ -63,7 +63,7 @@ function fixtureDay(fixture: CustomerTestsReadmeFixture): string {
   return fixture.asOf.slice(0, 10);
 }
 
-export function customerTestsRunCommand(manifest: CustomerTestManifest): string {
+function customerTestsRunCommand(manifest: CustomerTestManifest): string {
   return manifest.run.argv.map((argument) => {
     if (argument === PLACEHOLDER_ARTIFACT) return manifest.fixture ?? "";
     if (argument === PLACEHOLDER_SHA256) return "<sha256>";

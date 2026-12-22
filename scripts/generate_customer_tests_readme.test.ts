@@ -10,7 +10,6 @@ import {
   CUSTOMER_TESTS_README_PATH,
   customerTestsReadmeDifference,
   customerTestsReadmeProblems,
-  customerTestsRunCommand,
   generateCustomerTestsReadme,
   renderCustomerTestsReadme,
   type CustomerTestsReadmeFixture,
@@ -202,7 +201,7 @@ describe("derived readme", () => {
 describe("derived readme QA refusals", () => {
   const manifest = manifestFor(baseFixture);
   const valid = renderCustomerTestsReadme(manifest, [baseFixture], {});
-  const command = customerTestsRunCommand(manifest);
+  const command = `bun customer-tests/model-atlas/registry-join.ts ${baseFixture.path} <sha256>`;
   const runLine = `Run one: \`${command}\`.`;
   const currentEntry = `${baseFixture.exportVersion} (${day(baseFixture)}, the pin tested here)`;
   const laterEntry = `${laterFixture.exportVersion} (${day(laterFixture)})`;
