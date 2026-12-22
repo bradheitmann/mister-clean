@@ -272,6 +272,7 @@ export interface CustomerTestManifest {
   readonly focus: string;
   readonly artifact: { readonly name: string; readonly version: string; readonly sha256: string; readonly fetch: string };
   readonly fixture: string | null;
+  readonly updated: string | null;
   readonly run: {
     readonly argv: readonly string[];
     readonly cwd: string;
@@ -297,6 +298,7 @@ export function parseCustomerTestManifest(value: unknown): CustomerTestManifest 
       fetch: artifact.fetch as string,
     },
     fixture: typeof manifest.fixture === "string" ? manifest.fixture : null,
+    updated: typeof manifest.updated === "string" ? manifest.updated : null,
     run: {
       argv: run.argv as readonly string[],
       cwd: run.cwd as string,

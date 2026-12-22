@@ -32268,6 +32268,7 @@ function parseCustomerTestManifest(value) {
       fetch: artifact.fetch
     },
     fixture: typeof manifest2.fixture === "string" ? manifest2.fixture : null,
+    updated: typeof manifest2.updated === "string" ? manifest2.updated : null,
     run: {
       argv: run.argv,
       cwd: run.cwd,

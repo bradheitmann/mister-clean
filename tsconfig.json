@@ -34,6 +34,8 @@
     "scripts/build_model_scorecard_interactions.ts",
     "scripts/generate_materials.ts",
     "scripts/generate_eval_row_schema.ts",
+    "scripts/generate_customer_tests_readme.ts",
+    "scripts/generate_customer_tests_readme.test.ts",
     "scripts/generate_codebase_history.ts",
     "scripts/report_snapshot.ts",
     "scripts/render_model_scorecard.ts",

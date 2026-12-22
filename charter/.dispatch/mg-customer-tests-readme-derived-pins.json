@@ -1,0 +1,9 @@
+{
+  "base_commit": "cdece3f54006c7c7806adc34359b06cda91da585",
+  "brief_sha256": "5377af99aa4425fc3c706d5ee8b3bb8c941295ae02d4305285c2bc05a133f49e",
+  "done_sha256": "972101a35511bb5241d1a99d6d2e1b8d850e1f9bb386c4c46b0c0c5b2e05b3ae",
+  "owner": "PM-MISTER-CLEAN",
+  "schema_version": "charter.dispatch/1",
+  "slice": "mg-customer-tests-readme-derived-pins",
+  "style_rubric_sha256": "6324c7fda2dce6961332c1637c31636123535cf48a7f2c80519bc1ac8cc07b98"
+}

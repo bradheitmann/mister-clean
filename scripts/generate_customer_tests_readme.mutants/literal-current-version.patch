@@ -1,0 +1,16 @@
+--- a/scripts/generate_customer_tests_readme.ts
++++ b/scripts/generate_customer_tests_readme.ts
+@@ -177,12 +177,12 @@
+   manifest: CustomerTestManifest,
+   fixtures: readonly CustomerTestsReadmeFixture[],
+   notes: Readonly<Record<string, string>> = CUSTOMER_TESTS_README_NOTES,
+ ): string {
+   const history = orderedFixtures(fixtures).map((fixture) => {
+     let detail = fixture.day.text;
+-    if (fixture.exportVersion === manifest.artifact.version) detail += ", the pin tested here";
++    if (fixture.exportVersion === "2026.12.20-3") detail += ", the pin tested here";
+     const note = notes[fixture.exportVersion];
+     if (note !== undefined) detail += `; ${note}`;
+     return `${fixture.exportVersion} (${detail})`;
+   }).join(" → ");
+   return `# Customer tests
