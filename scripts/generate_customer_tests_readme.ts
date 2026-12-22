@@ -48,7 +48,7 @@ export interface CustomerTestsReadmeFixture {
   readonly day: CalendarDay;
 }
 
-export interface CustomerTestsReadmeFixturePresence {
+interface CustomerTestsReadmeFixturePresence {
   readonly path: string;
   readonly declaredVersion: string | null;
 }
