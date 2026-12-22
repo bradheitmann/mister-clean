@@ -89,3 +89,23 @@ Amendment 2 (2026-12-22, after the ablation of 0da3f5b and before QA; no proof r
 - The ablation judged the first frozen head, 0da3f5b. The PM applied seven of its eight removals and declined A15a, which folds a named comparison into its one caller and removes nothing. The slice is frozen again after that.
 - scripts/generate_customer_tests_readme.test.ts gains tests for behaviour the Design list requires and the ablator found untested (its gaps G1 to G4 and G6): a manifest that pins a file that is not there, a note in its entry, check mode on a changed README and on a missing one, and unreadable fixtures and manifest.
 - Proof 5's receipt names 0da3f5b, the head it judged. The seat evidence lists the removals taken and declined. `git diff 0da3f5b <frozen head> -- scripts src customer-tests package.json tsconfig.json` holds only the seven removals and those tests, plus any fix a new test forces, which the report names.
+
+Amendment 3 (2026-12-22, repair cycle 1 of 1, after QA attempt 1). It wins where it differs from the text above; no proof is removed.
+
+QA attempt 1 rejected e78c3d5 with two medium defects, QA-RD-D1 (the check compared decoded text, so a README with an invalid byte passed) and QA-RD-D2 (the number after the dash was rounded, so an older pin could pass as the newest), six low ones (D3 to D8), and a style verdict of revise, 0.788. The repair rests on one rule: an input is decoded once into an exact typed value, or it is refused by name.
+
+The Design list reads with these changes:
+- A version has the form YYYY.MM.DD-N, where the date is a real calendar day and N is 1 to 999999999 with no leading zero. Anything else is refused, and the message states the form.
+- A fixture whose `as_of` does not start with a real calendar day is refused.
+- A run argument that the README could not show as one shell word is refused, by name and index.
+- The check compares the README's bytes, not decoded text. A file that differs in any byte is refused.
+- Problems in the manifest and problems in the fixtures are all reported in one run, whatever state the other is in. A check that needs a refused value is skipped and adds no second problem.
+- A pinned fixture that is not there is named by its whole path at the command line.
+- Writing and checking are two operations over one shared function that returns the rendered text or the problems.
+- The generator's path is written once. A test ties the command string to package.json's two scripts.
+
+What changes: scripts/generate_customer_tests_readme.ts, its test and its two mutant patches, MANIFEST.sha256 if the build changes it, this list, its records and STATE's generated part. src/customer-test.ts, package.json, tsconfig.json, the generated-candidate files and customer-tests/README.md stay as they are at e78c3d5.
+
+Proof 1's tests take QA-AT-D1 as a stale `Run one:` command with the right command only in later prose, and QA-AT-D6 as one case per indented duplicate (QA-RD-D7). Proof 3 covers the refusals above as well, with one test each, and QA's trials for D1 to D6 are run through the command line.
+
+Proof 5: the ablation runs again on the repaired frozen head, blind. The first receipt and its seat evidence are kept as attempt 1. In the new receipt every row describes the exact edit its results came from (QA-RD-D8). Amendment 2's bound on the difference from 0da3f5b no longer applies.
