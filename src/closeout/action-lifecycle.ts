@@ -1139,23 +1139,17 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     });
     const { preInputs, ownerIdentity } = port.run("S22", () => ({
       preInputs: {
-        ...(originalInputPath(context, "public_safety", "public_safety_denylist") === undefined ? {} : {
-          public_safety: portablePath(context.base, originalInputPath(context, "public_safety", "public_safety_denylist") as string),
+        ...(frozenInputs.publicSafety === undefined ? {} : {
+          public_safety: portablePath(context.base, frozenInputs.publicSafety),
         }),
-        ...(originalInputPath(context, "semantic_boundary", "semantic_probe_manifest") === undefined ? {} : {
-          semantic: portablePath(context.base, originalInputPath(context, "semantic_boundary", "semantic_probe_manifest") as string),
+        ...(frozenInputs.semantic === undefined ? {} : {
+          semantic: portablePath(context.base, frozenInputs.semantic),
         }),
-        ...(originalInputPath(context, "semantic_boundary", "semantic_evidence_package") === undefined ? {} : {
-          semantic_evidence_package: portablePath(
-            context.base,
-            originalInputPath(context, "semantic_boundary", "semantic_evidence_package") as string,
-          ),
+        ...(frozenInputs.semanticEvidencePackage === undefined ? {} : {
+          semantic_evidence_package: portablePath(context.base, frozenInputs.semanticEvidencePackage),
         }),
-        ...(originalInputPath(context, "semantic_boundary", "semantic_trust_policy") === undefined ? {} : {
-          semantic_trust_policy: portablePath(
-            context.base,
-            originalInputPath(context, "semantic_boundary", "semantic_trust_policy") as string,
-          ),
+        ...(frozenInputs.semanticTrustPolicy === undefined ? {} : {
+          semantic_trust_policy: portablePath(context.base, frozenInputs.semanticTrustPolicy),
         }),
       },
       ownerIdentity: text(object(lock.owner, "action lock owner").identity, "action lock owner identity"),
