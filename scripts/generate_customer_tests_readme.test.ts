@@ -382,6 +382,7 @@ describe("derived readme repair", () => {
 
   it.each([
     "2026.11.01-1000000000",
+    "2026.11.01-0",
     "2026.11.01-01",
     "2026.02.30-1",
   ])("derived readme: inexact fixture version %s is refused", (version) => {
@@ -661,5 +662,108 @@ describe("derived readme follow-up exactness", () => {
     writeFileSync(path, changed);
     const problems = writeCustomerTestsReadme(root);
     expectProblem(problems, relative, "valid UTF-8", "valid UTF-8");
+  });
+});
+
+describe("derived readme second ablation refusals", () => {
+  it("derived readme: an absent fixture gives one refusal and no artifact argument refusal", () => {
+    const manifest = { ...manifestFor(baseFixture), fixture: null };
+    const problems = customerTestsReadmeProblems(manifest, fixtureReadFor([baseFixture]), {});
+    expect(problems).toEqual([
+      `${CUSTOMER_TESTS_MANIFEST_PATH}: fixture is <absent>; expected the path of a vendored fixture`,
+    ]);
+  });
+
+  it("derived readme: an invalid fixture path is refused as the artifact argument by index and value", () => {
+    const invalidFixture = {
+      ...baseFixture,
+      path: "customer-tests/model-atlas/fixtures/bad\u00a0path.json",
+    };
+    const problems = customerTestsReadmeProblems(manifestFor(invalidFixture), fixtureReadFor([invalidFixture]), {});
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(`run.argv[2] is "{artifact}" as "customer-tests/model-atlas/fixtures/bad\\u00a0path.json";`);
+  });
+
+  it("derived readme: a missing fixtures directory adds no orphan-note or missing-fixture problem", () => {
+    const root = scratchModelAtlas("derived-readme-missing-fixtures-directory-");
+    const fixturesPath = "customer-tests/model-atlas/fixtures";
+    rmSync(join(root, fixturesPath), { recursive: true, force: true });
+    const problems = writeCustomerTestsReadme(root);
+    expect(problems).toHaveLength(2);
+    expect(problems[0]).toContain(CUSTOMER_TESTS_MANIFEST_PATH);
+    expect(problems[0]).toContain("not_present");
+    expect(problems[1]).toContain(`${fixturesPath}:`);
+    expect(problems.join("\n")).not.toContain("pin note");
+    expect(problems.join("\n")).not.toContain("expected the path of a vendored fixture");
+  });
+
+  it("derived readme: an unavailable fixture listing suppresses dependent manifest checks", () => {
+    const manifest = manifestFor(baseFixture);
+    const changed = {
+      ...manifest,
+      run: { ...manifest.run, argv: ["bun", "registry join.ts", PLACEHOLDER_ARTIFACT, PLACEHOLDER_SHA256] },
+    };
+    const fixtureRead: CustomerTestsReadmeFixtureRead = {
+      fixtures: [],
+      presence: null,
+      problems: ["directory unavailable"],
+      complete: false,
+    };
+    const problems = customerTestsReadmeProblems(changed, fixtureRead);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain("run.argv[1]");
+  });
+
+  it("derived readme: a noted fixture with a wrong file name is not an orphan note", () => {
+    const root = scratchModelAtlas("derived-readme-wrong-name-not-orphan-");
+    const original = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json";
+    const wrongName = "customer-tests/model-atlas/fixtures/wrong-name.json";
+    renameSync(join(root, original), join(root, wrongName));
+    const problems = writeCustomerTestsReadme(root);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(wrongName);
+    expect(problems[0]).toContain("file name is");
+    expect(problems.join("\n")).not.toContain("pin note");
+  });
+
+  it("derived readme: an older pin beside a refused fixture gives no newest problem", () => {
+    const fixtureRead = {
+      ...fixtureReadFor([olderFixture, baseFixture]),
+      problems: ["refused fixture"],
+      complete: false,
+    };
+    expect(customerTestsReadmeProblems(manifestFor(olderFixture), fixtureRead, {})).toEqual([]);
+  });
+
+  it("derived readme: a leading README byte-order mark is refused with differing bytes", () => {
+    const expected = Buffer.from(renderCustomerTestsReadme(manifestFor(baseFixture), [baseFixture], {}), "utf8");
+    const actual = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), expected]);
+    const difference = customerTestsReadmeDifference(actual, expected);
+    expect(difference).toContain(`${CUSTOMER_TESTS_README_PATH}:1:`);
+    expect(difference).toContain("expected differing bytes <none>, found differing bytes efbbbf");
+  });
+
+  it("derived readme: a cut-short README reports the missing found line", () => {
+    const valid = renderCustomerTestsReadme(manifestFor(baseFixture), [baseFixture], {});
+    const actual = Buffer.from(valid.slice(0, -1), "utf8");
+    const difference = customerTestsReadmeDifference(actual, Buffer.from(valid, "utf8"));
+    expect(difference).toContain(`found "<missing line>"`);
+  });
+
+  it("derived readme: an extra README line reports the missing expected line", () => {
+    const valid = renderCustomerTestsReadme(manifestFor(baseFixture), [baseFixture], {});
+    const actual = Buffer.from(`${valid}\nextra`, "utf8");
+    const difference = customerTestsReadmeDifference(actual, Buffer.from(valid, "utf8"));
+    expect(difference).toContain(`expected "<missing line>", found "extra"`);
+  });
+
+  it("derived readme: a directory inside fixtures is refused by path", () => {
+    const root = scratchModelAtlas("derived-readme-directory-fixture-");
+    const directory = "customer-tests/model-atlas/fixtures/model-atlas.export-2027.01.01-1.json";
+    mkdirSync(join(root, directory));
+    const problems = writeCustomerTestsReadme(root);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(`${directory}:`);
+    expect(problems[0]).toContain("expected readable JSON");
   });
 });
