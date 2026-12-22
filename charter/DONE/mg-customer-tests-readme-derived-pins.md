@@ -109,3 +109,8 @@ What changes: scripts/generate_customer_tests_readme.ts, its test and its two mu
 Proof 1's tests take QA-AT-D1 as a stale `Run one:` command with the right command only in later prose, and QA-AT-D6 as one case per indented duplicate (QA-RD-D7). Proof 3 covers the refusals above as well, with one test each, and QA's trials for D1 to D6 are run through the command line.
 
 Proof 5: the ablation runs again on the repaired frozen head, blind. The first receipt and its seat evidence are kept as attempt 1. In the new receipt every row describes the exact edit its results came from (QA-RD-D8). Amendment 2's bound on the difference from 0da3f5b no longer applies.
+
+Amendment 4 (2026-12-22, same repair cycle, after the PM's trials on de9a225 and before the freeze). It narrows Amendment 3's rule where that text left room; no proof is removed.
+- A fixture's `as_of` is a timestamp that the repository's `record` profile accepts, as a whole. The day is its first ten characters. Any other value is refused.
+- A run argument and a fixture's `schema` are shown in the README, so each is one word of the ASCII characters letters, digits and `_@%+=:,./-`. Any other value is refused by name.
+- A fixture file that is not valid UTF-8 is refused.
