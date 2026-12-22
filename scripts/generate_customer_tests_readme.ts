@@ -6,6 +6,7 @@ import {
   PLACEHOLDER_ARTIFACT,
   PLACEHOLDER_SHA256,
   parseCustomerTestManifest,
+  problemLines,
   readManifestJson,
   validateManifestFile,
   type CustomerTestManifest,
@@ -367,7 +368,7 @@ function fullPathManifestProblems(
   value: unknown,
 ): string[] {
   return problems.map((problem) => {
-    const line = `${CUSTOMER_TESTS_MANIFEST_PATH} ${problem.path} ${problem.code}: ${problem.detail}`;
+    const line = problemLines(CUSTOMER_TESTS_MANIFEST_PATH, [problem])[0]!;
     if (problem.path === "$.fixture" && problem.code === "not_present" && isRecord(value) && typeof value.fixture === "string") {
       return `${line}; full fixture path ${shown(value.fixture)}`;
     }
