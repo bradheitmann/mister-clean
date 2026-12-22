@@ -158,20 +158,24 @@ interface SharedBoundary {
 }
 
 let sharedBoundaryPromise: Promise<SharedBoundary> | undefined;
-let sharedRoot: string | undefined;
+let nativeBoundaryPromise: Promise<SharedBoundary> | undefined;
+const sharedRoots: string[] = [];
 let caseSequence = 0;
 
 afterAll(() => {
-  if (sharedRoot) rmSync(sharedRoot, { force: true, recursive: true });
+  for (const root of sharedRoots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
+
+function retainSharedRoot(evidence: string): void {
+  const root = dirname(evidence);
+  sharedRoots.push(root);
+  roots.splice(roots.indexOf(root), 1);
+}
 
 function sharedBoundary(): Promise<SharedBoundary> {
   sharedBoundaryPromise ??= (async () => {
     const { evidence, repo } = fixture("evidence-commit-shared");
-    sharedRoot = dirname(evidence);
-    roots.splice(roots.indexOf(sharedRoot), 1);
-    writeFileSync(join(repo, "package.json"), `${JSON.stringify({ name: "action-commit-fixture", private: true, scripts: { test: "node --version" } }, null, 2)}\n`);
-    commit(repo, "add a native test gate");
+    retainSharedRoot(evidence);
     const prepared = await prepareCloseout({
       repo,
       evidenceHome: evidence,
@@ -190,8 +194,32 @@ function sharedBoundary(): Promise<SharedBoundary> {
   return sharedBoundaryPromise;
 }
 
-async function copiedBoundary(): Promise<SharedBoundary> {
-  const shared = await sharedBoundary();
+function nativeBoundary(): Promise<SharedBoundary> {
+  nativeBoundaryPromise ??= (async () => {
+    const { evidence, repo } = fixture("evidence-commit-native");
+    retainSharedRoot(evidence);
+    writeFileSync(join(repo, "package.json"), `${JSON.stringify({ name: "action-commit-fixture", private: true, packageManager: "pnpm@11.0.3", scripts: { test: "node --version" } }, null, 2)}\n`);
+    commit(repo, "add a native test gate");
+    const prepared = await prepareCloseout({
+      repo,
+      evidenceHome: evidence,
+      runId: "native-boundary",
+      requestRef: "request-1",
+      runtimeAttestation: SOURCE_RUNTIME,
+      now: () => new Date("2026-08-27T00:00:00.000Z"),
+    });
+    return {
+      repo,
+      evidence,
+      bundleDirectory: prepared.bundleDirectory,
+      debtKey: debtKey(prepared.bundleDirectory),
+    };
+  })();
+  return nativeBoundaryPromise;
+}
+
+async function copiedBoundary(source: Promise<SharedBoundary> = sharedBoundary()): Promise<SharedBoundary> {
+  const shared = await source;
   caseSequence += 1;
   const directory = join(shared.evidence, `case-${caseSequence}`);
   const bundleDirectory = join(directory, "bundle");
@@ -347,21 +375,10 @@ describe("public action evidence lifecycle", () => {
     expect(opened.state).toBe("open");
     expect(existsSync(join(prepared.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(true);
     const openedManifest = json(join(prepared.bundleDirectory, "action-manifest.json"));
-    const openedAction = (openedManifest.actions as Array<Record<string, unknown>>).at(-1)!;
     const openedCoordination = openedManifest.coordination as Record<string, unknown>;
-    const openedLane = (openedCoordination.lanes as Array<Record<string, unknown>>).at(-1)!;
-    expect(openedAction).toMatchObject({
-      id: "pay-planning",
-      status: "planned",
-      before_object: opened.repositoryObject.sha256,
-      after_object: null,
-      lane_id: "action-pay-planning",
-    });
-    expect(openedLane).toMatchObject({
-      id: "action-pay-planning",
-      state: "active",
-      write_paths: ["planning/done/TASK.md"],
-    });
+    expect(openedManifest.actions).toEqual([]);
+    expect(openedCoordination.lanes).toEqual([]);
+    expect(opened.repositoryObject.sha256).toMatch(/^[0-9a-f]{64}$/u);
     await expect(validateBundleFile(prepared.bundlePath, {
       repoPath: repo,
       verifyLive: true,
@@ -491,9 +508,9 @@ describe("public action evidence lifecycle", () => {
       now: () => new Date("2026-08-26T10:55:00.000Z"),
     });
     const manifest = json(join(prepared.bundleDirectory, "action-manifest.json"));
-    expect(manifest.execution_state).toBe("authorized");
+    expect(manifest.execution_state).toBe("executed");
     expect((manifest.actions as Array<Record<string, unknown>>).map((action) => action.status))
-      .toEqual(["executed", "planned"]);
+      .toEqual(["executed"]);
     await expect(validateBundleFile(prepared.bundlePath, {
       repoPath: repo,
       verifyLive: true,
@@ -625,8 +642,7 @@ describe("public action evidence lifecycle", () => {
       now: () => new Date("2026-08-26T11:10:00.000Z"),
     })).rejects.toThrow(/closed action refused: 1 action-introduced observation/i);
     expect(existsSync(join(prepared.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(true);
-    expect((json(join(prepared.bundleDirectory, "action-manifest.json")).actions as Array<Record<string, unknown>>).at(-1))
-      .toMatchObject({ id: "harmful-attempt", status: "planned" });
+    expect(json(join(prepared.bundleDirectory, "action-manifest.json")).actions).toEqual([]);
 
     const interrupted = await finishAction({
       bundleDirectory: prepared.bundleDirectory,
@@ -769,7 +785,7 @@ describe("public action evidence lifecycle", () => {
 
   for (const stream of ["stdout", "stderr"] as const) {
     it(`evidence commit: failure at dynamic native ${stream} write leaves the evidence home unchanged`, async () => {
-      const boundary = await copiedBoundary();
+      const boundary = await copiedBoundary(nativeBoundary());
       const before = canonicalBytes(boundary.bundleDirectory);
       const evidence = createEvidenceWritePort();
       const open = evidence.open.bind(evidence);
@@ -783,6 +799,19 @@ describe("public action evidence lifecycle", () => {
       expectFailedBeginClean(boundary.bundleDirectory, "pay-planning", before);
     }, 120_000);
   }
+
+  it("evidence commit: failure at dynamic native gate result write leaves the evidence home unchanged", async () => {
+    const boundary = await copiedBoundary(nativeBoundary());
+    const before = canonicalBytes(boundary.bundleDirectory);
+    const evidence = createEvidenceWritePort();
+    const open = evidence.open.bind(evidence);
+    evidence.open = (path) => {
+      if (/\/native-gate-[0-9a-f]{16}\.json$/u.test(path)) throw new Error("injected native gate result write");
+      return open(path);
+    };
+    await expect(beginAction(beginInput(boundary, actionPort(evidence)))).rejects.toThrow("injected native gate result write");
+    expectFailedBeginClean(boundary.bundleDirectory, "pay-planning", before);
+  }, 120_000);
 
   for (const name of SNAPSHOT_READS) {
     it(`evidence commit: failure at dynamic snapshot read ${name} leaves the evidence home unchanged`, async () => {

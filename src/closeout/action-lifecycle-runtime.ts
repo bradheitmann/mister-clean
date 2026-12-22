@@ -3,16 +3,23 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   closeSync,
   copyFileSync,
+  fstatSync,
+  chmodSync,
   mkdirSync,
+  mkdtempSync,
+  lstatSync,
   openSync,
   readFileSync,
   realpathSync,
   renameSync,
   rmSync,
+  rmdirSync,
   statSync,
+  symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { canonicalEqual, canonicalJson } from "../canonical-json.js";
 import { validateBundleFile } from "./bundle.js";
@@ -23,6 +30,239 @@ import type { FileRuntimeAttestationBinding } from "../runtime-binding.js";
 export type JsonObject = Record<string, unknown>;
 
 export const HEX64 = /^[0-9a-f]{64}$/;
+
+export type BeginActionStep =
+  | "S01" | "S02" | "S03" | "S04" | "S05" | "S06" | "S07" | "S08" | "S09" | "S10"
+  | "S11" | "S12" | "S13" | "S14" | "S15" | "S16" | "S17" | "S18" | "S19" | "S20"
+  | "S21" | "S22" | "S23" | "S24" | "S25" | "S26" | "S27" | "S28" | "S29" | "S30" | "S31";
+
+export interface EvidenceOpenFile {
+  write(bytes: string | Uint8Array): void;
+  close(): string;
+}
+
+export interface EvidenceWritePort {
+  readonly stagingDirectory: string | undefined;
+  createStaging(actionRoot: string): string;
+  mkdir(path: string): void;
+  open(path: string): EvidenceOpenFile;
+  write(path: string, bytes: string | Uint8Array): string;
+  replace(path: string, bytes: string | Uint8Array): void;
+  readText(path: string): string;
+  realpath(path: string): string;
+  lstat(path: string): { isDirectory(): boolean; isSymbolicLink(): boolean };
+  digest(path: string): string;
+  publish(actionRoot: string): void;
+  cleanup(): void;
+  unlink(path: string): void;
+  rmdir(path: string): void;
+  releaseLock(path: string): void;
+}
+
+export interface ActionBeginPort {
+  readonly evidence: EvidenceWritePort;
+  run<T>(step: BeginActionStep, operation: () => T): T;
+  runAsync<T>(step: BeginActionStep, operation: () => Promise<T>): Promise<T>;
+}
+
+interface EvidenceJournalFile {
+  path: string;
+  readonly dev: number;
+  readonly ino: number;
+  sha256?: string;
+}
+
+class FileEvidenceWritePort implements EvidenceWritePort {
+  private readonly files: EvidenceJournalFile[] = [];
+  private readonly directories: string[] = [];
+  private staging?: string;
+  private published = false;
+
+  constructor(private readonly journaled: boolean) {}
+
+  get stagingDirectory(): string | undefined {
+    return this.staging;
+  }
+
+  createStaging(actionRoot: string): string {
+    if (this.staging) throw new Error(`evidence staging already exists: ${this.staging}`);
+    const parent = dirname(actionRoot);
+    this.mkdir(parent);
+    const staging = mkdtempSync(join(parent, `.${basename(actionRoot)}.staging-`));
+    chmodSync(staging, 0o700);
+    this.staging = staging;
+    if (this.journaled) this.directories.push(staging);
+    return staging;
+  }
+
+  mkdir(path: string): void {
+    if (!this.journaled) {
+      mkdirSync(path, { recursive: true, mode: 0o700 });
+      return;
+    }
+    const missing: string[] = [];
+    let current = resolve(path);
+    while (!existsSyncForEvidence(current)) {
+      missing.unshift(current);
+      const parent = dirname(current);
+      if (parent === current) break;
+      current = parent;
+    }
+    for (const directory of missing) {
+      try {
+        mkdirSync(directory, { mode: 0o700 });
+        this.directories.push(directory);
+      } catch (error) {
+        if (!statSync(directory).isDirectory()) throw error;
+      }
+    }
+  }
+
+  open(path: string): EvidenceOpenFile {
+    this.requireWritablePath(path);
+    this.mkdir(dirname(path));
+    const descriptor = openSync(path, "wx", 0o600);
+    const identity = fstatSync(descriptor);
+    const entry: EvidenceJournalFile = { path, dev: identity.dev, ino: identity.ino };
+    if (this.journaled) this.files.push(entry);
+    let open = true;
+    return {
+      write: (bytes) => {
+        if (!open) throw new Error(`evidence file is already closed: ${path}`);
+        writeFileSync(descriptor, bytes);
+      },
+      close: () => {
+        if (!open) throw new Error(`evidence file is already closed: ${path}`);
+        closeSync(descriptor);
+        open = false;
+        const sha256 = this.digest(path);
+        entry.sha256 = sha256;
+        return sha256;
+      },
+    };
+  }
+
+  write(path: string, bytes: string | Uint8Array): string {
+    const file = this.open(path);
+    let writeFailure: unknown;
+    try {
+      file.write(bytes);
+    } catch (error) {
+      writeFailure = error;
+    }
+    let closeFailure: unknown;
+    let sha256: string | undefined;
+    try {
+      sha256 = file.close();
+    } catch (error) {
+      closeFailure = error;
+    }
+    if (writeFailure !== undefined && closeFailure !== undefined) {
+      throw new AggregateError([writeFailure, closeFailure], `evidence write and close both failed: ${path}`);
+    }
+    if (writeFailure !== undefined) throw writeFailure;
+    if (closeFailure !== undefined) throw closeFailure;
+    if (sha256 === undefined) throw new Error(`evidence write produced no digest: ${path}`);
+    return sha256;
+  }
+
+  replace(path: string, bytes: string | Uint8Array): void {
+    this.requireWritablePath(path);
+    const temporary = `${path}.tmp-${process.pid}-${randomUUID()}`;
+    this.write(temporary, bytes);
+    renameSync(temporary, path);
+    const entry = this.files.find((candidate) => candidate.path === temporary);
+    if (entry) entry.path = path;
+  }
+
+  readText(path: string): string {
+    return readFileSync(path, "utf8");
+  }
+
+  realpath(path: string): string {
+    return realpathSync(path);
+  }
+
+  lstat(path: string): { isDirectory(): boolean; isSymbolicLink(): boolean } {
+    return lstatSync(path);
+  }
+
+  digest(path: string): string {
+    return sha256File(path);
+  }
+
+  publish(actionRoot: string): void {
+    if (!this.staging) throw new Error("evidence staging has not been created");
+    symlinkSync(relative(dirname(actionRoot), this.staging), actionRoot);
+    this.published = true;
+  }
+
+  cleanup(): void {
+    if (!this.staging || this.published) return;
+    const errors: unknown[] = [];
+    for (const file of [...this.files].reverse()) {
+      try {
+        this.unlink(file.path);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    for (const directory of [...this.directories].sort((left, right) => right.length - left.length)) {
+      try {
+        this.rmdir(directory);
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    if (errors.length > 0) {
+      throw new AggregateError(errors, `evidence cleanup left unremoved staging at ${this.staging}`);
+    }
+  }
+
+  unlink(path: string): void {
+    unlinkSync(path);
+  }
+
+  rmdir(path: string): void {
+    rmdirSync(path);
+  }
+
+  releaseLock(path: string): void {
+    rmSync(path, { force: true });
+  }
+
+  private requireWritablePath(path: string): void {
+    if (!this.journaled) return;
+    if (!this.staging) throw new Error("evidence staging has not been created");
+    const relation = relative(this.staging, resolve(path));
+    if (relation === ".." || relation.startsWith(`..${sep}`) || isAbsolute(relation)) {
+      throw new Error(`journaled evidence write escapes staging: ${path}`);
+    }
+  }
+}
+
+function existsSyncForEvidence(path: string): boolean {
+  try {
+    statSync(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function createEvidenceWritePort(): EvidenceWritePort {
+  return new FileEvidenceWritePort(true);
+}
+
+export const plainEvidenceWritePort: EvidenceWritePort = new FileEvidenceWritePort(false);
+
+export function createActionBeginPort(): ActionBeginPort {
+  return {
+    evidence: createEvidenceWritePort(),
+    run: <T>(_step: BeginActionStep, operation: () => T): T => operation(),
+    runAsync: async <T>(_step: BeginActionStep, operation: () => Promise<T>): Promise<T> => await operation(),
+  };
+}
 
 export interface BundleContext {
   readonly base: string;
@@ -104,12 +344,20 @@ export function resolveContained(base: string, candidate: unknown, label: string
   return absolute;
 }
 
-export function digestRef(base: string, path: string): JsonObject {
+export function digestRef(base: string, path: string, evidence?: EvidenceWritePort): JsonObject {
   const absolute = resolveContained(base, path, "evidence path");
-  return { path, sha256: sha256File(absolute) };
+  return { path, sha256: evidence ? evidence.digest(absolute) : sha256File(absolute) };
 }
 
-export function writeEvidenceRecord(context: BundleContext, path: string, record: JsonObject): JsonObject {
+export function writeEvidenceRecord(
+  context: BundleContext,
+  path: string,
+  record: JsonObject,
+  write?: { readonly evidence: EvidenceWritePort; readonly absolutePath: string },
+): JsonObject {
+  if (write) {
+    return { path, sha256: write.evidence.write(write.absolutePath, jsonBytes(record)) };
+  }
   const absolute = resolveContained(context.base, path, "action evidence path");
   mkdirSync(dirname(absolute), { recursive: true, mode: 0o700 });
   writeFileSync(absolute, jsonBytes(record), { encoding: "utf8", mode: 0o600, flag: "wx" });
@@ -207,7 +455,11 @@ export function writeExclusive(path: string, value: unknown): void {
   }
 }
 
-export function replaceJson(path: string, value: unknown): void {
+export function replaceJson(path: string, value: unknown, evidence?: EvidenceWritePort): void {
+  if (evidence) {
+    evidence.replace(path, jsonBytes(value));
+    return;
+  }
   const temporary = `${path}.tmp-${process.pid}-${randomUUID()}`;
   writeFileSync(temporary, jsonBytes(value), { encoding: "utf8", mode: 0o600, flag: "wx" });
   renameSync(temporary, path);
