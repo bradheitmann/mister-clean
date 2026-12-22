@@ -6,10 +6,10 @@ import {
   PLACEHOLDER_ARTIFACT,
   PLACEHOLDER_SHA256,
   parseCustomerTestManifest,
-  problemLines,
   readManifestJson,
   validateManifestFile,
   type CustomerTestManifest,
+  type CustomerTestProblem,
 } from "../src/customer-test.js";
 import { isRecord, typeName } from "../src/eval-row.js";
 import { isTimestamp } from "../src/timestamp.js";
@@ -155,8 +155,6 @@ function customerTestsRunCommandProblems(manifest: CustomerTestManifest): string
 }
 
 function customerTestsRunCommand(manifest: CustomerTestManifest): string {
-  const problems = customerTestsRunCommandProblems(manifest);
-  if (problems.length > 0) throw new Error(problems.join("\n"));
   return manifest.run.argv.map((argument) => {
     if (argument === PLACEHOLDER_ARTIFACT) return manifest.fixture ?? "";
     if (argument === PLACEHOLDER_SHA256) return "<sha256>";
@@ -195,7 +193,6 @@ Pin history: ${history}. The publisher cleared vendoring any version in its PINS
 }
 
 function noteProblems(
-  fixtures: readonly CustomerTestsReadmeFixture[],
   notes: Readonly<Record<string, string>>,
   presence: readonly CustomerTestsReadmeFixturePresence[] | null,
 ): string[] {
@@ -203,8 +200,7 @@ function noteProblems(
   const problems: string[] = [];
   for (const version of Object.keys(notes)) {
     const expectedName = `${FIXTURE_PREFIX}${version}.json`;
-    const found = fixtures.some((fixture) => fixture.exportVersion === version)
-      || presence.some((fixture) => fixture.declaredVersion === version || basename(fixture.path) === expectedName);
+    const found = presence.some((fixture) => fixture.declaredVersion === version || basename(fixture.path) === expectedName);
     if (!found) {
       problems.push(`${GENERATOR_PATH}: pin note ${shown(version)} has no fixture; expected a fixture with export_version ${shown(version)}`);
     }
@@ -214,14 +210,10 @@ function noteProblems(
 
 export function customerTestsReadmeProblems(
   manifest: CustomerTestManifest,
-  fixtures: readonly CustomerTestsReadmeFixture[],
+  fixtureRead: CustomerTestsReadmeFixtureRead,
   notes: Readonly<Record<string, string>> = CUSTOMER_TESTS_README_NOTES,
-  presence: readonly CustomerTestsReadmeFixturePresence[] | null = fixtures.map((fixture) => ({
-    path: fixture.path,
-    declaredVersion: fixture.exportVersion,
-  })),
-  fixtureSetComplete = true,
 ): string[] {
+  const { fixtures, presence, complete } = fixtureRead;
   const problems: string[] = [];
   const pinned = fixtures.find((fixture) => fixture.path === manifest.fixture);
   if (pinned === undefined) {
@@ -238,7 +230,7 @@ export function customerTestsReadmeProblems(
     for (const [field, actual, expected] of comparisons) {
       if (actual !== expected) problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: ${field} is ${shown(actual ?? undefined)}; expected ${shown(expected)}`);
     }
-    if (fixtureSetComplete) {
+    if (complete) {
       const newest = orderedFixtures(fixtures).at(-1);
       if (newest !== undefined && pinned.exportVersion !== newest.exportVersion) {
         problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: fixture is ${shown(pinned.path)}; expected newest vendored fixture ${shown(newest.path)}`);
@@ -246,7 +238,7 @@ export function customerTestsReadmeProblems(
     }
   }
   problems.push(...customerTestsRunCommandProblems(manifest));
-  problems.push(...noteProblems(fixtures, notes, presence));
+  problems.push(...noteProblems(notes, presence));
   return problems;
 }
 
@@ -304,14 +296,14 @@ export function customerTestsReadmeDifference(actual: Uint8Array, expected: Uint
   return `${difference}; run ${CUSTOMER_TESTS_README_COMMAND}`;
 }
 
-interface FixtureRead {
+export interface CustomerTestsReadmeFixtureRead {
   readonly fixtures: readonly CustomerTestsReadmeFixture[];
   readonly presence: readonly CustomerTestsReadmeFixturePresence[] | null;
   readonly problems: readonly string[];
   readonly complete: boolean;
 }
 
-function readFixtures(rootPath: string): FixtureRead {
+function readFixtures(rootPath: string): CustomerTestsReadmeFixtureRead {
   const directory = join(rootPath, FIXTURES_PATH);
   const fixtures: CustomerTestsReadmeFixture[] = [];
   const presence: CustomerTestsReadmeFixturePresence[] = [];
@@ -345,10 +337,12 @@ function readFixtures(rootPath: string): FixtureRead {
   return { fixtures, presence, problems, complete: problems.length === 0 };
 }
 
-function fullPathManifestProblems(validation: ReturnType<typeof validateManifestFile>, value: unknown): string[] {
-  return problemLines(CUSTOMER_TESTS_MANIFEST_PATH, validation.valid ? [] : validation.problems).map((line, index) => {
-    if (validation.valid) return line;
-    const problem = validation.problems[index]!;
+function fullPathManifestProblems(
+  problems: readonly CustomerTestProblem[],
+  value: unknown,
+): string[] {
+  return problems.map((problem) => {
+    const line = `${CUSTOMER_TESTS_MANIFEST_PATH} ${problem.path} ${problem.code}: ${problem.detail}`;
     if (problem.path === "$.fixture" && problem.code === "not_present" && isRecord(value) && typeof value.fixture === "string") {
       return `${line}; full fixture path ${shown(value.fixture)}`;
     }
@@ -364,22 +358,16 @@ function prepareCustomerTestsReadme(rootPath: string): Preparation {
     const value = readManifestJson(manifestPath);
     const validation = validateManifestFile(manifestPath, rootPath);
     if (validation.valid) manifest = parseCustomerTestManifest(value);
-    else manifestProblems = fullPathManifestProblems(validation, value);
+    else manifestProblems = fullPathManifestProblems(validation.problems, value);
   } catch (error) {
     manifestProblems = [`${CUSTOMER_TESTS_MANIFEST_PATH}: ${error instanceof Error ? error.message : String(error)}`];
   }
   const fixtureRead = readFixtures(rootPath);
   const problems = [...manifestProblems, ...fixtureRead.problems];
   if (manifest === null) {
-    problems.push(...noteProblems(fixtureRead.fixtures, CUSTOMER_TESTS_README_NOTES, fixtureRead.presence));
+    problems.push(...noteProblems(CUSTOMER_TESTS_README_NOTES, fixtureRead.presence));
   } else {
-    problems.push(...customerTestsReadmeProblems(
-      manifest,
-      fixtureRead.fixtures,
-      CUSTOMER_TESTS_README_NOTES,
-      fixtureRead.presence,
-      fixtureRead.complete,
-    ));
+    problems.push(...customerTestsReadmeProblems(manifest, fixtureRead));
   }
   if (problems.length > 0) return { rendered: null, problems };
   if (manifest === null) throw new Error("bug: README preparation has no manifest and no problem");

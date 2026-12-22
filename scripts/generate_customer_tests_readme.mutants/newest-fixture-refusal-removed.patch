@@ -1,6 +1,6 @@
 --- a/scripts/generate_customer_tests_readme.ts
 +++ b/scripts/generate_customer_tests_readme.ts
-@@ -232,17 +232,11 @@
+@@ -224,17 +224,11 @@
      const comparisons = [
        ["artifact.version", manifest.artifact.version, pinned.exportVersion],
        ["artifact.name", manifest.artifact.name, pinned.schema],
@@ -10,7 +10,7 @@
      for (const [field, actual, expected] of comparisons) {
        if (actual !== expected) problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: ${field} is ${shown(actual ?? undefined)}; expected ${shown(expected)}`);
      }
--    if (fixtureSetComplete) {
+-    if (complete) {
 -      const newest = orderedFixtures(fixtures).at(-1);
 -      if (newest !== undefined && pinned.exportVersion !== newest.exportVersion) {
 -        problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: fixture is ${shown(pinned.path)}; expected newest vendored fixture ${shown(newest.path)}`);
