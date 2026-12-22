@@ -59,3 +59,5 @@ Proofs (each re-openable before acceptance):
 Out of scope (recorded obligations): the derive-don't-parse README pin-lines slice, carrying QA-AT-D1 to D10 of mg-atlas-repin-20261221-2 as regression inputs and its ABLATOR r2 gaps G1 to G16; mg-atlas-money-checks.
 
 Amendment 1 (2026-12-22, before any DEV work; seat change only, no proof change). The DEV seat is Factory Droid, kimi-k3.1-pro at reasoning high, through PO-NEON's contract settings file, instead of Claude Code. Claude Code could not be seated without its permission checks, which this session's auto mode refuses to switch off. Moonshot (DEV), Google (ABLATOR) and OpenAI (QA) are still three families, pairwise different, and QA still differs from DEV in model and level.
+
+Amendment 2 (2026-12-22, before the freeze; scope of proof 6 only). charter/STATE.md may also differ, in its generated part only (between the two `charter: generated` markers). `charter check --strict` refuses a charter commit whose generated part is stale, so every dispatch and freeze commit refreshes it. The scope list above omitted it by the PM's mistake.
