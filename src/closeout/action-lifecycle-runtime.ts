@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   closeSync,
   copyFileSync,
+  existsSync,
   fstatSync,
   chmodSync,
   mkdirSync,
@@ -110,7 +111,7 @@ class FileEvidenceWritePort implements EvidenceWritePort {
     }
     const missing: string[] = [];
     let current = resolve(path);
-    while (!existsSyncForEvidence(current)) {
+    while (!existsSync(current)) {
       missing.unshift(current);
       const parent = dirname(current);
       if (parent === current) break;
@@ -249,15 +250,6 @@ function isDirectoryNotEmpty(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const code = (error as { readonly code?: unknown }).code;
   return code === "ENOTEMPTY" || code === "EEXIST";
-}
-
-function existsSyncForEvidence(path: string): boolean {
-  try {
-    statSync(path);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 export function createEvidenceWritePort(): EvidenceWritePort {
