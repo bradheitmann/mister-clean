@@ -1210,7 +1210,6 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       ...assigned.actionFields,
     }));
     const lifecycle = port.run("S27", () => {
-      semanticExecutionEnabled(context);
       const bundlePath = `${pre.prefix}/closure-bundle.json`;
       const regressionPath = `${pre.prefix}/regression-delta.json`;
       const priorBoundary = loadNativeControl(
