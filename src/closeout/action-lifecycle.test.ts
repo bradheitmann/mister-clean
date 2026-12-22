@@ -286,6 +286,26 @@ function beginInput(boundary: SharedBoundary, port: ActionBeginPort): Parameters
   };
 }
 
+async function beginError(boundary: SharedBoundary, port: ActionBeginPort): Promise<unknown> {
+  const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+  if (result === undefined) throw new Error("expected action begin to fail");
+  return result;
+}
+
+function stagedFailurePort(
+  evidence: EvidenceWritePort,
+  message: string,
+  tamper: (staging: string) => void,
+): ActionBeginPort {
+  return actionPort(evidence, (step) => {
+    if (step !== "S30") return;
+    const staging = evidence.stagingDirectory;
+    if (!staging) throw new Error("evidence staging was not created");
+    tamper(staging);
+    throw new Error(message);
+  });
+}
+
 function plantPublicOccupant(bundleDirectory: string, id: string, bytes: string): string {
   const root = join(bundleDirectory, "action-evidence", id);
   mkdirSync(root, { recursive: true });
@@ -921,14 +941,11 @@ describe("public action evidence lifecycle", () => {
     const before = canonicalBytes(boundary.bundleDirectory);
     const evidence = createEvidenceWritePort();
     let planted = "";
-    const port = actionPort(evidence, (step) => {
-      if (step === "S30") {
-        planted = join(evidence.stagingDirectory ?? "", "unrecorded.bin");
-        writeFileSync(planted, "planted\n");
-        throw new Error("injected publication refusal");
-      }
+    const port = stagedFailurePort(evidence, "injected publication refusal", (staging) => {
+      planted = join(staging, "unrecorded.bin");
+      writeFileSync(planted, "planted\n");
     });
-    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    const result = await beginError(boundary, port);
     expect(result).toBeInstanceOf(AggregateError);
     expect(String(result)).toContain(evidence.stagingDirectory);
     expect(readFileSync(planted, "utf8")).toBe("planted\n");
@@ -974,10 +991,8 @@ describe("public action evidence lifecycle", () => {
     evidence.unlink = () => {
       throw new Error("injected unlink failure");
     };
-    const port = actionPort(evidence, (step) => {
-      if (step === "S30") throw new Error("injected publication refusal");
-    });
-    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    const port = stagedFailurePort(evidence, "injected publication refusal", () => {});
+    const result = await beginError(boundary, port);
     expect(result).toBeInstanceOf(AggregateError);
     expect(String(result)).toContain(evidence.stagingDirectory);
     expectCanonicalUnchanged(boundary.bundleDirectory, before);
@@ -989,14 +1004,12 @@ describe("public action evidence lifecycle", () => {
     const before = canonicalBytes(boundary.bundleDirectory);
     const evidence = createEvidenceWritePort();
     let lifecycle = "";
-    const port = actionPort(evidence, (step) => {
-      if (step !== "S30") return;
-      lifecycle = join(evidence.stagingDirectory ?? "", "lifecycle.json");
+    const port = stagedFailurePort(evidence, "injected replacement cleanup", (staging) => {
+      lifecycle = join(staging, "lifecycle.json");
       rmSync(lifecycle);
       writeFileSync(lifecycle, "foreign replacement\n");
-      throw new Error("injected replacement cleanup");
     });
-    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    const result = await beginError(boundary, port);
     expect(readFileSync(lifecycle, "utf8")).toBe("foreign replacement\n");
     expect(errorText(result)).toContain(lifecycle);
     expectCanonicalUnchanged(boundary.bundleDirectory, before);
@@ -1008,13 +1021,11 @@ describe("public action evidence lifecycle", () => {
     const before = canonicalBytes(boundary.bundleDirectory);
     const evidence = createEvidenceWritePort();
     let lifecycle = "";
-    const port = actionPort(evidence, (step) => {
-      if (step !== "S30") return;
-      lifecycle = join(evidence.stagingDirectory ?? "", "lifecycle.json");
+    const port = stagedFailurePort(evidence, "injected in-place cleanup", (staging) => {
+      lifecycle = join(staging, "lifecycle.json");
       writeFileSync(lifecycle, "foreign in-place edit\n");
-      throw new Error("injected in-place cleanup");
     });
-    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    const result = await beginError(boundary, port);
     expect(readFileSync(lifecycle, "utf8")).toBe("foreign in-place edit\n");
     expect(errorText(result)).toContain(lifecycle);
     expectCanonicalUnchanged(boundary.bundleDirectory, before);
@@ -1128,13 +1139,11 @@ describe("public action evidence lifecycle", () => {
     const before = canonicalBytes(boundary.bundleDirectory);
     const evidence = createEvidenceWritePort();
     let foreign = "";
-    const port = actionPort(evidence, (step) => {
-      if (step !== "S30") return;
+    const port = stagedFailurePort(evidence, "injected non-empty parent", () => {
       foreign = join(boundary.bundleDirectory, "action-evidence", "foreign-parent.txt");
       writeFileSync(foreign, "foreign parent occupant\n");
-      throw new Error("injected non-empty parent");
     });
-    const result = await beginAction(beginInput(boundary, port)).then(() => undefined, (error: unknown) => error);
+    const result = await beginError(boundary, port);
     expect(errorText(result)).toBe("Error: injected non-empty parent");
     expect(readFileSync(foreign, "utf8")).toBe("foreign parent occupant\n");
     expect(existsSync(evidence.stagingDirectory ?? "")).toBe(false);
