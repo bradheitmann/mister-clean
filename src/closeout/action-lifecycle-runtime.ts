@@ -374,9 +374,9 @@ export function resolveContained(base: string, candidate: unknown, label: string
   return absolute;
 }
 
-export function digestRef(base: string, path: string, evidence?: EvidenceWritePort): JsonObject {
+export function digestRef(base: string, path: string): JsonObject {
   const absolute = resolveContained(base, path, "evidence path");
-  return { path, sha256: evidence ? evidence.digest(absolute) : sha256File(absolute) };
+  return { path, sha256: sha256File(absolute) };
 }
 
 export function writeEvidenceRecord(
