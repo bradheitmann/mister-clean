@@ -357,7 +357,7 @@ describe("Mister Clean MCP server", () => {
 
   it.each(PROMPT_MODES)("prompt default: mister_clean_closeout given %s explicitly names that mode", async (mode) => {
     const text = await promptText("mister_clean_closeout", { repository: "example-repository", mode });
-    expect(text, `mister_clean_closeout given ${mode}`).toContain(`in ${mode} mode`);
+    expect(text).toContain(`in ${mode} mode`);
   });
 
   it("prompt default: mister_clean_orchestration_goal without a mode reads in AUDIT mode, not in CLOSE mode", async () => {
