@@ -15,18 +15,49 @@ import { isRecord, typeName } from "../src/eval-row.js";
 
 export const CUSTOMER_TESTS_README_PATH = "customer-tests/README.md";
 export const CUSTOMER_TESTS_MANIFEST_PATH = "customer-tests/model-atlas/registry-join.json";
-export const CUSTOMER_TESTS_README_COMMAND = "bun scripts/generate_customer_tests_readme.ts";
 const GENERATOR_PATH = "scripts/generate_customer_tests_readme.ts";
+export const CUSTOMER_TESTS_README_COMMAND = `bun ${GENERATOR_PATH}`;
+export const CUSTOMER_TESTS_README_MAX_SEQUENCE = 999999999;
 const FIXTURES_PATH = "customer-tests/model-atlas/fixtures";
 const FIXTURE_PREFIX = "model-atlas.export-";
 const VERSION_PATTERN = /^(\d{4})\.(\d{2})\.(\d{2})-(\d+)$/u;
+const AS_OF_DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/u;
+const SHELL_WORD_PATTERN = /^[A-Za-z0-9_@%+=:,./\u0080-\u{10FFFF}-]+$/u;
+const VERSION_NEED = `expected YYYY.MM.DD-N with a real calendar day and N from 1 to ${CUSTOMER_TESTS_README_MAX_SEQUENCE} with no leading zero`;
+const DAY_NEED = "expected a real calendar day in YYYY-MM-DD form at the start";
+
+interface CalendarDay {
+  readonly year: number;
+  readonly month: number;
+  readonly day: number;
+  readonly text: string;
+}
+
+interface ParsedVersion {
+  readonly date: CalendarDay;
+  readonly sequence: number;
+}
 
 export interface CustomerTestsReadmeFixture {
   readonly path: string;
   readonly schema: string;
   readonly exportVersion: string;
-  readonly asOf: string;
+  readonly version: ParsedVersion;
+  readonly day: CalendarDay;
 }
+
+export interface CustomerTestsReadmeFixturePresence {
+  readonly path: string;
+  readonly declaredVersion: string | null;
+}
+
+type FixtureDecode =
+  | { readonly fixture: CustomerTestsReadmeFixture; readonly problems: readonly []; readonly declaredVersion: string }
+  | { readonly fixture: null; readonly problems: readonly string[]; readonly declaredVersion: string | null };
+
+type Preparation =
+  | { readonly rendered: string; readonly problems: null }
+  | { readonly rendered: null; readonly problems: readonly string[] };
 
 const CUSTOMER_TESTS_README_NOTES: Readonly<Record<string, string>> = Object.freeze({
   "2026.11.03-1": "deepseek-flash re-identified as deepseek-v4.1-flash",
@@ -35,35 +66,101 @@ const CUSTOMER_TESTS_README_NOTES: Readonly<Record<string, string>> = Object.fre
 });
 
 function shown(value: string | null | undefined): string {
-  return value === undefined ? "<absent>" : JSON.stringify(value);
+  return value === undefined || value === null ? "<absent>" : JSON.stringify(value);
 }
 
-function versionParts(version: string): { readonly date: readonly number[]; readonly sequence: number } | undefined {
+function calendarDay(yearText: string, monthText: string, dayText: string): CalendarDay | undefined {
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (month < 1 || month > 12 || day < 1 || day > lengths[month - 1]!) return undefined;
+  return { year, month, day, text: `${yearText}-${monthText}-${dayText}` };
+}
+
+function parseVersion(version: string): ParsedVersion | undefined {
   const match = VERSION_PATTERN.exec(version);
   if (match === null) return undefined;
-  return { date: match.slice(1, 4).map(Number), sequence: Number(match[4]) };
+  const sequenceText = match[4]!;
+  if (sequenceText.length > 1 && sequenceText.startsWith("0")) return undefined;
+  const sequence = Number(sequenceText);
+  if (sequence < 1 || sequence > CUSTOMER_TESTS_README_MAX_SEQUENCE) return undefined;
+  const date = calendarDay(match[1]!, match[2]!, match[3]!);
+  if (date === undefined) return undefined;
+  return { date, sequence };
 }
 
-function compareVersions(left: string, right: string): number {
-  const a = versionParts(left);
-  const b = versionParts(right);
-  if (a === undefined || b === undefined) return left.localeCompare(right);
-  for (let index = 0; index < a.date.length; index += 1) {
-    const difference = a.date[index]! - b.date[index]!;
+function parseAsOfDay(asOf: string): CalendarDay | undefined {
+  const match = AS_OF_DAY_PATTERN.exec(asOf);
+  return match === null ? undefined : calendarDay(match[1]!, match[2]!, match[3]!);
+}
+
+function compareVersions(left: ParsedVersion, right: ParsedVersion): number {
+  for (const field of ["year", "month", "day"] as const) {
+    const difference = left.date[field] - right.date[field];
     if (difference !== 0) return difference;
   }
-  return a.sequence - b.sequence;
+  return left.sequence - right.sequence;
 }
 
 function orderedFixtures(fixtures: readonly CustomerTestsReadmeFixture[]): CustomerTestsReadmeFixture[] {
-  return [...fixtures].sort((left, right) => compareVersions(left.exportVersion, right.exportVersion));
+  return [...fixtures].sort((left, right) => compareVersions(left.version, right.version));
 }
 
-function fixtureDay(fixture: CustomerTestsReadmeFixture): string {
-  return fixture.asOf.slice(0, 10);
+export function decodeCustomerTestsReadmeFixture(path: string, value: unknown): FixtureDecode {
+  if (!isRecord(value)) {
+    return {
+      fixture: null,
+      problems: [`${path}: expected an object with string fields schema, export_version and as_of; found ${typeName(value)}`],
+      declaredVersion: null,
+    };
+  }
+  const problems: string[] = [];
+  const fields = [["schema", value.schema], ["export_version", value.export_version], ["as_of", value.as_of]] as const;
+  for (const [field, fieldValue] of fields) {
+    if (typeof fieldValue !== "string") {
+      problems.push(`${path}: ${field} is ${fieldValue === undefined ? "<absent>" : typeName(fieldValue)}; expected a string`);
+    }
+  }
+  const schema = typeof value.schema === "string" ? value.schema : undefined;
+  const declaredVersion = typeof value.export_version === "string" ? value.export_version : null;
+  const asOf = typeof value.as_of === "string" ? value.as_of : undefined;
+  let version: ParsedVersion | undefined;
+  if (declaredVersion !== null) {
+    version = parseVersion(declaredVersion);
+    if (version === undefined) problems.push(`${path}: export_version is ${shown(declaredVersion)}; ${VERSION_NEED}`);
+    const expectedName = `${FIXTURE_PREFIX}${declaredVersion}.json`;
+    if (basename(path) !== expectedName) {
+      problems.push(`${path}: file name is ${shown(basename(path))}; expected ${shown(expectedName)} to carry its export_version`);
+    }
+  }
+  const day = asOf === undefined ? undefined : parseAsOfDay(asOf);
+  if (asOf !== undefined && day === undefined) problems.push(`${path}: as_of is ${shown(asOf)}; ${DAY_NEED}`);
+  if (problems.length > 0) return { fixture: null, problems, declaredVersion };
+  if (schema === undefined || declaredVersion === null || version === undefined || day === undefined) {
+    throw new Error(`bug: fixture decoder accepted an incomplete value at ${path}`);
+  }
+  return { fixture: { path, schema, exportVersion: declaredVersion, version, day }, problems: [], declaredVersion };
+}
+
+function customerTestsRunCommandProblems(manifest: CustomerTestManifest): string[] {
+  const problems: string[] = [];
+  manifest.run.argv.forEach((argument, index) => {
+    if (argument === PLACEHOLDER_SHA256) return;
+    const resolved = argument === PLACEHOLDER_ARTIFACT ? manifest.fixture : argument;
+    if (resolved === null) return;
+    if (!SHELL_WORD_PATTERN.test(resolved)) {
+      const seen = argument === PLACEHOLDER_ARTIFACT ? `${shown(argument)} as ${shown(resolved)}` : shown(argument);
+      problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: run.argv[${index}] is ${seen}; expected one shell word without whitespace or shell metacharacters`);
+    }
+  });
+  return problems;
 }
 
 function customerTestsRunCommand(manifest: CustomerTestManifest): string {
+  const problems = customerTestsRunCommandProblems(manifest);
+  if (problems.length > 0) throw new Error(problems.join("\n"));
   return manifest.run.argv.map((argument) => {
     if (argument === PLACEHOLDER_ARTIFACT) return manifest.fixture ?? "";
     if (argument === PLACEHOLDER_SHA256) return "<sha256>";
@@ -77,7 +174,7 @@ export function renderCustomerTestsReadme(
   notes: Readonly<Record<string, string>> = CUSTOMER_TESTS_README_NOTES,
 ): string {
   const history = orderedFixtures(fixtures).map((fixture) => {
-    let detail = fixtureDay(fixture);
+    let detail = fixture.day.text;
     if (fixture.exportVersion === manifest.artifact.version) detail += ", the pin tested here";
     const note = notes[fixture.exportVersion];
     if (note !== undefined) detail += `; ${note}`;
@@ -101,68 +198,138 @@ Pin history: ${history}. The publisher cleared vendoring any version in its PINS
 `;
 }
 
-export function customerTestsReadmeProblems(
-  manifest: CustomerTestManifest,
+function noteProblems(
   fixtures: readonly CustomerTestsReadmeFixture[],
-  notes: Readonly<Record<string, string>> = CUSTOMER_TESTS_README_NOTES,
+  notes: Readonly<Record<string, string>>,
+  presence: readonly CustomerTestsReadmeFixturePresence[] | null,
 ): string[] {
+  if (presence === null) return [];
   const problems: string[] = [];
-  const pinned = fixtures.find((fixture) => fixture.path === manifest.fixture);
-  if (pinned === undefined) {
-    problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: fixture is ${shown(manifest.fixture)}; expected the path of a vendored fixture`);
-  } else {
-    const comparisons = [
-      ["artifact.version", manifest.artifact.version, pinned.exportVersion],
-      ["artifact.name", manifest.artifact.name, pinned.schema],
-      ["artifact.fetch", manifest.artifact.fetch, `exports/${basename(pinned.path)}`],
-      ["updated", manifest.updated, fixtureDay(pinned)],
-    ] as const;
-    for (const [field, actual, expected] of comparisons) {
-      if (actual !== expected) problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: ${field} is ${shown(actual ?? undefined)}; expected ${shown(expected)}`);
-    }
-    const newest = orderedFixtures(fixtures).at(-1);
-    if (newest !== undefined && pinned.exportVersion !== newest.exportVersion) {
-      problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: fixture is ${shown(pinned.path)}; expected newest vendored fixture ${shown(newest.path)}`);
-    }
-  }
-  for (const fixture of fixtures) {
-    if (versionParts(fixture.exportVersion) === undefined) {
-      problems.push(`${fixture.path}: export_version is ${shown(fixture.exportVersion)}; expected YYYY.MM.DD-N`);
-    }
-    const expectedName = `${FIXTURE_PREFIX}${fixture.exportVersion}.json`;
-    if (basename(fixture.path) !== expectedName) {
-      problems.push(`${fixture.path}: file name is ${shown(basename(fixture.path))}; expected ${shown(expectedName)} to carry its export_version`);
-    }
-  }
   for (const version of Object.keys(notes)) {
-    if (!fixtures.some((fixture) => fixture.exportVersion === version)) {
+    const expectedName = `${FIXTURE_PREFIX}${version}.json`;
+    const found = fixtures.some((fixture) => fixture.exportVersion === version)
+      || presence.some((fixture) => fixture.declaredVersion === version || basename(fixture.path) === expectedName);
+    if (!found) {
       problems.push(`${GENERATOR_PATH}: pin note ${shown(version)} has no fixture; expected a fixture with export_version ${shown(version)}`);
     }
   }
   return problems;
 }
 
-export function customerTestsReadmeDifference(actual: string, expected: string): string | undefined {
-  if (actual === expected) return undefined;
-  const actualLines = actual.split("\n");
-  const expectedLines = expected.split("\n");
-  const length = Math.max(actualLines.length, expectedLines.length);
-  let index = 0;
-  while (index < length && actualLines[index] === expectedLines[index]) index += 1;
-  const expectedLine = expectedLines[index] ?? "<missing line>";
-  const actualLine = actualLines[index] ?? "<missing line>";
-  return `${CUSTOMER_TESTS_README_PATH}:${index + 1}: expected ${shown(expectedLine)}, found ${shown(actualLine)}; run ${CUSTOMER_TESTS_README_COMMAND}`;
+export function customerTestsReadmeProblems(
+  manifest: CustomerTestManifest,
+  fixtures: readonly CustomerTestsReadmeFixture[],
+  notes: Readonly<Record<string, string>> = CUSTOMER_TESTS_README_NOTES,
+  presence: readonly CustomerTestsReadmeFixturePresence[] | null = fixtures.map((fixture) => ({
+    path: fixture.path,
+    declaredVersion: fixture.exportVersion,
+  })),
+  fixtureSetComplete = true,
+): string[] {
+  const problems: string[] = [];
+  const pinned = fixtures.find((fixture) => fixture.path === manifest.fixture);
+  if (pinned === undefined) {
+    if (presence !== null && !presence.some((fixture) => fixture.path === manifest.fixture)) {
+      problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: fixture is ${shown(manifest.fixture)}; expected the path of a vendored fixture`);
+    }
+  } else {
+    const comparisons = [
+      ["artifact.version", manifest.artifact.version, pinned.exportVersion],
+      ["artifact.name", manifest.artifact.name, pinned.schema],
+      ["artifact.fetch", manifest.artifact.fetch, `exports/${basename(pinned.path)}`],
+      ["updated", manifest.updated, pinned.day.text],
+    ] as const;
+    for (const [field, actual, expected] of comparisons) {
+      if (actual !== expected) problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: ${field} is ${shown(actual ?? undefined)}; expected ${shown(expected)}`);
+    }
+    if (fixtureSetComplete) {
+      const newest = orderedFixtures(fixtures).at(-1);
+      if (newest !== undefined && pinned.exportVersion !== newest.exportVersion) {
+        problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: fixture is ${shown(pinned.path)}; expected newest vendored fixture ${shown(newest.path)}`);
+      }
+    }
+  }
+  problems.push(...customerTestsRunCommandProblems(manifest));
+  problems.push(...noteProblems(fixtures, notes, presence));
+  return problems;
 }
 
-function readFixtures(rootPath: string): { readonly fixtures: readonly CustomerTestsReadmeFixture[]; readonly problems: readonly string[] } {
+function bufferLines(bytes: Buffer): Buffer[] {
+  const lines: Buffer[] = [];
+  let start = 0;
+  for (let index = 0; index < bytes.length; index += 1) {
+    if (bytes[index] === 0x0a) {
+      lines.push(bytes.subarray(start, index));
+      start = index + 1;
+    }
+  }
+  lines.push(bytes.subarray(start));
+  return lines;
+}
+
+function differingHex(left: Buffer, right: Buffer): { readonly expected: string; readonly found: string } {
+  let prefix = 0;
+  while (prefix < left.length && prefix < right.length && left[prefix] === right[prefix]) prefix += 1;
+  let suffix = 0;
+  while (
+    suffix < left.length - prefix
+    && suffix < right.length - prefix
+    && left[left.length - suffix - 1] === right[right.length - suffix - 1]
+  ) suffix += 1;
+  const expected = Buffer.from(left.subarray(prefix, left.length - suffix)).toString("hex") || "<none>";
+  const found = Buffer.from(right.subarray(prefix, right.length - suffix)).toString("hex") || "<none>";
+  return { expected, found };
+}
+
+export function customerTestsReadmeDifference(actual: Uint8Array, expected: Uint8Array): string | undefined {
+  const actualBytes = Buffer.from(actual);
+  const expectedBytes = Buffer.from(expected);
+  if (actualBytes.equals(expectedBytes)) return undefined;
+  const actualLines = bufferLines(actualBytes);
+  const expectedLines = bufferLines(expectedBytes);
+  const length = Math.max(actualLines.length, expectedLines.length);
+  let index = 0;
+  while (index < length) {
+    const actualLine = actualLines[index];
+    const expectedLine = expectedLines[index];
+    if (actualLine === undefined || expectedLine === undefined || Buffer.compare(actualLine, expectedLine) !== 0) break;
+    index += 1;
+  }
+  const decoder = new TextDecoder("utf-8");
+  const expectedBytesLine = expectedLines[index];
+  const actualBytesLine = actualLines[index];
+  const expectedLine = expectedBytesLine === undefined ? "<missing line>" : decoder.decode(expectedBytesLine);
+  const actualLine = actualBytesLine === undefined ? "<missing line>" : decoder.decode(actualBytesLine);
+  let difference = `${CUSTOMER_TESTS_README_PATH}:${index + 1}: expected ${shown(expectedLine)}, found ${shown(actualLine)}`;
+  if (expectedBytesLine !== undefined && actualBytesLine !== undefined && expectedLine === actualLine) {
+    const hex = differingHex(expectedBytesLine, actualBytesLine);
+    difference += `; expected differing bytes ${hex.expected}, found differing bytes ${hex.found}`;
+  }
+  return `${difference}; run ${CUSTOMER_TESTS_README_COMMAND}`;
+}
+
+interface FixtureRead {
+  readonly fixtures: readonly CustomerTestsReadmeFixture[];
+  readonly presence: readonly CustomerTestsReadmeFixturePresence[] | null;
+  readonly problems: readonly string[];
+  readonly complete: boolean;
+}
+
+function readFixtures(rootPath: string): FixtureRead {
   const directory = join(rootPath, FIXTURES_PATH);
   const fixtures: CustomerTestsReadmeFixture[] = [];
+  const presence: CustomerTestsReadmeFixturePresence[] = [];
   const problems: string[] = [];
   let names: string[];
   try {
     names = readdirSync(directory);
   } catch (error) {
-    return { fixtures, problems: [`${FIXTURES_PATH}: ${error instanceof Error ? error.message : String(error)}`] };
+    return {
+      fixtures,
+      presence: null,
+      problems: [`${FIXTURES_PATH}: ${error instanceof Error ? error.message : String(error)}`],
+      complete: false,
+    };
   }
   for (const name of names.sort()) {
     const path = `${FIXTURES_PATH}/${name}`;
@@ -171,55 +338,77 @@ function readFixtures(rootPath: string): { readonly fixtures: readonly CustomerT
       value = JSON.parse(readFileSync(join(rootPath, path), "utf8"));
     } catch (error) {
       problems.push(`${path}: ${error instanceof Error ? error.message : String(error)}; expected readable JSON`);
+      presence.push({ path, declaredVersion: null });
       continue;
     }
-    if (!isRecord(value)) {
-      problems.push(`${path}: expected an object with string fields schema, export_version and as_of; found ${typeName(value)}`);
-      continue;
-    }
-    if (typeof value.schema !== "string" || typeof value.export_version !== "string" || typeof value.as_of !== "string") {
-      const fields = [["schema", value.schema], ["export_version", value.export_version], ["as_of", value.as_of]] as const;
-      for (const [field, fieldValue] of fields) {
-        if (typeof fieldValue !== "string") {
-          problems.push(`${path}: ${field} is ${fieldValue === undefined ? "<absent>" : typeName(fieldValue)}; expected a string`);
-        }
-      }
-      continue;
-    }
-    fixtures.push({ path, schema: value.schema, exportVersion: value.export_version, asOf: value.as_of });
+    const decoded = decodeCustomerTestsReadmeFixture(path, value);
+    presence.push({ path, declaredVersion: decoded.declaredVersion });
+    problems.push(...decoded.problems);
+    if (decoded.fixture !== null) fixtures.push(decoded.fixture);
   }
-  return { fixtures, problems };
+  return { fixtures, presence, problems, complete: problems.length === 0 };
 }
 
-export function generateCustomerTestsReadme(rootPath: string, checkOnly: boolean): readonly string[] {
-  const manifestPath = join(rootPath, CUSTOMER_TESTS_MANIFEST_PATH);
-  let validation: ReturnType<typeof validateManifestFile>;
-  try {
-    validation = validateManifestFile(manifestPath, rootPath);
-  } catch (error) {
-    return [`${CUSTOMER_TESTS_MANIFEST_PATH}: ${error instanceof Error ? error.message : String(error)}`];
-  }
-  const { fixtures, problems: fixtureProblems } = readFixtures(rootPath);
-  if (!validation.valid) {
-    return [...problemLines(CUSTOMER_TESTS_MANIFEST_PATH, validation.problems), ...fixtureProblems];
-  }
-  const manifest = parseCustomerTestManifest(readManifestJson(manifestPath));
-  const problems = [...fixtureProblems, ...customerTestsReadmeProblems(manifest, fixtures)];
-  if (problems.length > 0) return problems;
-  const expected = renderCustomerTestsReadme(manifest, fixtures);
-  const outputPath = join(rootPath, CUSTOMER_TESTS_README_PATH);
-  if (checkOnly) {
-    let actual: string;
-    try {
-      actual = readFileSync(outputPath, "utf8");
-    } catch (error) {
-      return [`${CUSTOMER_TESTS_README_PATH}: ${error instanceof Error ? error.message : String(error)}; run ${CUSTOMER_TESTS_README_COMMAND}`];
+function fullPathManifestProblems(validation: ReturnType<typeof validateManifestFile>, value: unknown): string[] {
+  return problemLines(CUSTOMER_TESTS_MANIFEST_PATH, validation.valid ? [] : validation.problems).map((line, index) => {
+    if (validation.valid) return line;
+    const problem = validation.problems[index]!;
+    if (problem.path === "$.fixture" && problem.code === "not_present" && isRecord(value) && typeof value.fixture === "string") {
+      return `${line}; full fixture path ${shown(value.fixture)}`;
     }
-    const difference = customerTestsReadmeDifference(actual, expected);
-    return difference === undefined ? [] : [difference];
+    return line;
+  });
+}
+
+function prepareCustomerTestsReadme(rootPath: string): Preparation {
+  const manifestPath = join(rootPath, CUSTOMER_TESTS_MANIFEST_PATH);
+  let manifest: CustomerTestManifest | null = null;
+  let manifestProblems: string[] = [];
+  try {
+    const value = readManifestJson(manifestPath);
+    const validation = validateManifestFile(manifestPath, rootPath);
+    if (validation.valid) manifest = parseCustomerTestManifest(value);
+    else manifestProblems = fullPathManifestProblems(validation, value);
+  } catch (error) {
+    manifestProblems = [`${CUSTOMER_TESTS_MANIFEST_PATH}: ${error instanceof Error ? error.message : String(error)}`];
   }
-  writeFileSync(outputPath, expected, "utf8");
+  const fixtureRead = readFixtures(rootPath);
+  const problems = [...manifestProblems, ...fixtureRead.problems];
+  if (manifest === null) {
+    problems.push(...noteProblems(fixtureRead.fixtures, CUSTOMER_TESTS_README_NOTES, fixtureRead.presence));
+  } else {
+    problems.push(...customerTestsReadmeProblems(
+      manifest,
+      fixtureRead.fixtures,
+      CUSTOMER_TESTS_README_NOTES,
+      fixtureRead.presence,
+      fixtureRead.complete,
+    ));
+  }
+  if (problems.length > 0) return { rendered: null, problems };
+  if (manifest === null) throw new Error("bug: README preparation has no manifest and no problem");
+  return { rendered: renderCustomerTestsReadme(manifest, fixtureRead.fixtures), problems: null };
+}
+
+export function writeCustomerTestsReadme(rootPath: string): readonly string[] {
+  const prepared = prepareCustomerTestsReadme(rootPath);
+  if (prepared.rendered === null) return prepared.problems;
+  writeFileSync(join(rootPath, CUSTOMER_TESTS_README_PATH), prepared.rendered, "utf8");
   return [];
+}
+
+export function checkCustomerTestsReadme(rootPath: string): readonly string[] {
+  const prepared = prepareCustomerTestsReadme(rootPath);
+  if (prepared.rendered === null) return prepared.problems;
+  const outputPath = join(rootPath, CUSTOMER_TESTS_README_PATH);
+  let actual: Buffer;
+  try {
+    actual = readFileSync(outputPath);
+  } catch (error) {
+    return [`${CUSTOMER_TESTS_README_PATH}: ${error instanceof Error ? error.message : String(error)}; run ${CUSTOMER_TESTS_README_COMMAND}`];
+  }
+  const difference = customerTestsReadmeDifference(actual, Buffer.from(prepared.rendered, "utf8"));
+  return difference === undefined ? [] : [difference];
 }
 
 if (import.meta.main) {
@@ -229,11 +418,10 @@ if (import.meta.main) {
     console.error(`unknown argument(s): ${unknown.join(" ")}; the only option is --check`);
     process.exitCode = 2;
   } else {
-    const checkOnly = args.includes("--check");
     const rootPath = dirname(dirname(fileURLToPath(import.meta.url)));
-    const problems = generateCustomerTestsReadme(rootPath, checkOnly);
+    const problems = args.includes("--check") ? checkCustomerTestsReadme(rootPath) : writeCustomerTestsReadme(rootPath);
     for (const problem of problems) console.error(problem);
     if (problems.length > 0) process.exitCode = 1;
-    else console.error(`${checkOnly ? "Verified" : "Generated"} ${CUSTOMER_TESTS_README_PATH}`);
+    else console.error(`${args.includes("--check") ? "Verified" : "Generated"} ${CUSTOMER_TESTS_README_PATH}`);
   }
 }

@@ -1,4 +1,5 @@
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -8,10 +9,12 @@ import {
   CUSTOMER_TESTS_MANIFEST_PATH,
   CUSTOMER_TESTS_README_COMMAND,
   CUSTOMER_TESTS_README_PATH,
+  checkCustomerTestsReadme,
   customerTestsReadmeDifference,
   customerTestsReadmeProblems,
-  generateCustomerTestsReadme,
+  decodeCustomerTestsReadmeFixture,
   renderCustomerTestsReadme,
+  writeCustomerTestsReadme,
   type CustomerTestsReadmeFixture,
 } from "./generate_customer_tests_readme.js";
 
@@ -21,16 +24,25 @@ const olderFixture = fixtureFor("2026.12.31-2");
 const laterFixture = fixtureFor("2027.02.03-11");
 
 function fixtureFor(version: string): CustomerTestsReadmeFixture {
+  const match = /^(\d{4})\.(\d{2})\.(\d{2})-(\d+)$/u.exec(version);
+  if (match === null) throw new Error(`bad test fixture version ${version}`);
+  const date = {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+    text: `${match[1]}-${match[2]}-${match[3]}`,
+  };
   return {
     path: `customer-tests/model-atlas/fixtures/model-atlas.export-${version}.json`,
     schema: "model-atlas.export/2",
     exportVersion: version,
-    asOf: `${version.split("-")[0]!.replaceAll(".", "-")}T00:00:00Z`,
+    version: { date, sequence: Number(match[4]) },
+    day: date,
   };
 }
 
 function day(fixture: CustomerTestsReadmeFixture): string {
-  return fixture.asOf.slice(0, 10);
+  return fixture.day.text;
 }
 
 function manifestFor(fixture: CustomerTestsReadmeFixture): CustomerTestManifest {
@@ -60,6 +72,23 @@ function scratchModelAtlas(prefix: string): string {
   scratch.push(root);
   cpSync(join(import.meta.dirname, "..", "customer-tests", "model-atlas"), join(root, "customer-tests", "model-atlas"), { recursive: true });
   return root;
+}
+
+function changeFixture(root: string, relative: string, change: (fixture: Record<string, unknown>) => void): void {
+  const path = join(root, relative);
+  const fixture = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
+  change(fixture);
+  writeFileSync(path, `${JSON.stringify(fixture, null, 2)}\n`);
+}
+
+function changeFixtureVersion(root: string, oldVersion: string, newVersion: string): string {
+  const oldRelative = `customer-tests/model-atlas/fixtures/model-atlas.export-${oldVersion}.json`;
+  const newRelative = `customer-tests/model-atlas/fixtures/model-atlas.export-${newVersion}.json`;
+  renameSync(join(root, oldRelative), join(root, newRelative));
+  changeFixture(root, newRelative, (fixture) => {
+    fixture.export_version = newVersion;
+  });
+  return newRelative;
 }
 
 function withArtifact(change: Partial<CustomerTestManifest["artifact"]>): CustomerTestManifest {
@@ -104,7 +133,7 @@ describe("derived readme", () => {
     writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
     const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
     writeFileSync(outputPath, "keep these bytes\n");
-    const problems = generateCustomerTestsReadme(root, false);
+    const problems = writeCustomerTestsReadme(root);
     expectProblem(problems, CUSTOMER_TESTS_MANIFEST_PATH, "$.artifact.version", "wrong_type");
     expect(problems.join("\n")).toContain("array");
     expect(readFileSync(outputPath, "utf8")).toBe("keep these bytes\n");
@@ -119,7 +148,7 @@ describe("derived readme", () => {
     writeFileSync(fixturePath, `${JSON.stringify(fixture, null, 2)}\n`);
     const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
     writeFileSync(outputPath, "keep these bytes\n");
-    const problems = generateCustomerTestsReadme(root, false);
+    const problems = writeCustomerTestsReadme(root);
     expectProblem(problems, fixtureRelative, "export_version is <absent>", "expected a string");
     expect(problems.join("\n")).not.toContain('"records"');
     expect(readFileSync(outputPath, "utf8")).toBe("keep these bytes\n");
@@ -156,14 +185,24 @@ describe("derived readme", () => {
   });
 
   it("derived readme: a fixture file name must carry its export_version", () => {
-    const wrong = { ...baseFixture, path: "customer-tests/model-atlas/fixtures/wrong-name.json" };
-    const problems = customerTestsReadmeProblems(manifestFor(baseFixture), [wrong, baseFixture], {});
-    expectProblem(problems, wrong.path, "wrong-name.json", `model-atlas.export-${baseFixture.exportVersion}.json`);
+    const path = "customer-tests/model-atlas/fixtures/wrong-name.json";
+    const decoded = decodeCustomerTestsReadmeFixture(path, {
+      schema: baseFixture.schema,
+      export_version: baseFixture.exportVersion,
+      as_of: "2027-01-02T00:00:00Z",
+    });
+    expect(decoded.fixture).toBeNull();
+    expectProblem(decoded.problems, path, "wrong-name.json", `model-atlas.export-${baseFixture.exportVersion}.json`);
   });
 
   it("derived readme: a fixture export_version must have the version form", () => {
-    const wrong = { ...baseFixture, exportVersion: "not-a-version" };
-    expectProblem(customerTestsReadmeProblems(manifestFor(baseFixture), [baseFixture, wrong], {}), wrong.path, "not-a-version", "YYYY.MM.DD-N");
+    const decoded = decodeCustomerTestsReadmeFixture(baseFixture.path, {
+      schema: baseFixture.schema,
+      export_version: "not-a-version",
+      as_of: "2027-01-02T00:00:00Z",
+    });
+    expect(decoded.fixture).toBeNull();
+    expectProblem(decoded.problems, baseFixture.path, "not-a-version", "YYYY.MM.DD-N");
   });
 
   it("derived readme: a note without its fixture is refused", () => {
@@ -185,7 +224,7 @@ describe("derived readme", () => {
 
   it("derived readme: equal README bytes have no difference", () => {
     const rendered = renderCustomerTestsReadme(manifestFor(baseFixture), [baseFixture], {});
-    expect(customerTestsReadmeDifference(rendered, rendered)).toBeUndefined();
+    expect(customerTestsReadmeDifference(Buffer.from(rendered), Buffer.from(rendered))).toBeUndefined();
   });
 
   it("derived readme: a manifest naming a missing fixture names the manifest and missing path", () => {
@@ -215,10 +254,10 @@ describe("derived readme", () => {
   it("derived readme: check mode reports changed README bytes without writing them", () => {
     const root = scratchModelAtlas("derived-readme-check-changed-");
     const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
-    expect(generateCustomerTestsReadme(root, false)).toEqual([]);
+    expect(writeCustomerTestsReadme(root)).toEqual([]);
     writeFileSync(outputPath, "# Customer Tests\n");
     const changed = readFileSync(outputPath, "utf8");
-    const problems = generateCustomerTestsReadme(root, true);
+    const problems = checkCustomerTestsReadme(root);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(`${CUSTOMER_TESTS_README_PATH}:1:`);
     expect(problems[0]).toContain("expected ");
@@ -230,7 +269,7 @@ describe("derived readme", () => {
   it("derived readme: check mode names a missing README and its generator without creating it", () => {
     const root = scratchModelAtlas("derived-readme-check-missing-");
     const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
-    const problems = generateCustomerTestsReadme(root, true);
+    const problems = checkCustomerTestsReadme(root);
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain(CUSTOMER_TESTS_README_PATH);
     expect(problems[0]).toContain(CUSTOMER_TESTS_README_COMMAND);
@@ -245,7 +284,7 @@ describe("derived readme", () => {
     writeFileSync(join(root, arrayPath), "[]\n");
     const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
     writeFileSync(outputPath, "keep these bytes\n");
-    const problems = generateCustomerTestsReadme(root, false);
+    const problems = writeCustomerTestsReadme(root);
     expect(problems.some((problem) => problem.includes(invalidJsonPath) && problem.includes("expected readable JSON"))).toBe(true);
     expect(problems.some((problem) => problem.includes(arrayPath) && problem.includes("found array"))).toBe(true);
     expect(readFileSync(outputPath, "utf8")).toBe("keep these bytes\n");
@@ -256,7 +295,7 @@ describe("derived readme", () => {
     writeFileSync(join(root, CUSTOMER_TESTS_MANIFEST_PATH), "{not json\n");
     const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
     writeFileSync(outputPath, "keep these bytes\n");
-    const problems = generateCustomerTestsReadme(root, false);
+    const problems = writeCustomerTestsReadme(root);
     expect(problems.join("\n")).toContain(CUSTOMER_TESTS_MANIFEST_PATH);
     expect(readFileSync(outputPath, "utf8")).toBe("keep these bytes\n");
   });
@@ -271,8 +310,8 @@ describe("derived readme QA refusals", () => {
   const laterEntry = `${laterFixture.exportVersion} (${day(laterFixture)})`;
   const cases: readonly { readonly name: string; readonly edit: (text: string) => string }[] = [
     {
-      name: "QA-AT-D1 command named only in later prose",
-      edit: (text) => `${text}\nLater prose names \`${command.replace(baseFixture.path, laterFixture.path)}\`.\n`,
+      name: "QA-AT-D1 stale Run one command with the right command only in later prose",
+      edit: (text) => `${text.replace(runLine, runLine.replace(baseFixture.path, olderFixture.path))}\nLater prose names \`${command}\`.\n`,
     },
     {
       name: "QA-AT-D2 empty artifact cell and a further column",
@@ -294,14 +333,19 @@ describe("derived readme QA refusals", () => {
       edit: (text) => text.replace(runLine, `Run one: [command](https://example.invalid "\`${command}\`").`),
     },
     {
-      name: "QA-AT-D6 one-space indented duplicate row and paragraphs",
-      edit: (text) => text
-        .replace(
-          `| \`${baseFixture.schema}\` ${baseFixture.exportVersion} |`,
-          `| \`${baseFixture.schema}\` ${baseFixture.exportVersion} |\n | \`model-atlas/registry-join\` | duplicate | duplicate | \`${olderFixture.schema}\` ${olderFixture.exportVersion} |`,
-        )
-        .replace(runLine, `${runLine}\n ${runLine.replace(baseFixture.path, olderFixture.path)}`)
-        .replace("The publisher cleared", ` Pin history: ${olderFixture.exportVersion} (${day(olderFixture)}).\n\nThe publisher cleared`),
+      name: "QA-AT-D6 one-space indented duplicate row",
+      edit: (text) => text.replace(
+        `| \`${baseFixture.schema}\` ${baseFixture.exportVersion} |`,
+        `| \`${baseFixture.schema}\` ${baseFixture.exportVersion} |\n | \`model-atlas/registry-join\` | duplicate | duplicate | \`${olderFixture.schema}\` ${olderFixture.exportVersion} |`,
+      ),
+    },
+    {
+      name: "QA-AT-D6 one-space indented duplicate Run one paragraph",
+      edit: (text) => text.replace(runLine, `${runLine}\n ${runLine.replace(baseFixture.path, olderFixture.path)}`),
+    },
+    {
+      name: "QA-AT-D6 one-space indented duplicate history paragraph",
+      edit: (text) => text.replace("The publisher cleared", ` Pin history: ${olderFixture.exportVersion} (${day(olderFixture)}).\n\nThe publisher cleared`),
     },
     {
       name: "QA-AT-D7 later entry separated by an arrow entity",
@@ -320,10 +364,221 @@ describe("derived readme QA refusals", () => {
     const expectedLines = valid.split("\n");
     let index = 0;
     while (actualLines[index] === expectedLines[index]) index += 1;
-    const difference = customerTestsReadmeDifference(changed, valid);
+    const difference = customerTestsReadmeDifference(Buffer.from(changed), Buffer.from(valid));
     expect(difference).toContain(`${CUSTOMER_TESTS_README_PATH}:${index + 1}:`);
     expect(difference).toContain(`expected ${JSON.stringify(expectedLines[index] ?? "<missing line>")}`);
     expect(difference).toContain(`found ${JSON.stringify(actualLines[index] ?? "<missing line>")}`);
     expect(difference).toContain(CUSTOMER_TESTS_README_COMMAND);
+  });
+});
+
+describe("derived readme repair", () => {
+  it("derived readme: the largest supported version sequence is accepted", () => {
+    const root = scratchModelAtlas("derived-readme-largest-sequence-");
+    changeFixtureVersion(root, "2026.11.01-2", "2026.11.01-999999999");
+    expect(writeCustomerTestsReadme(root)).toEqual([]);
+  });
+
+  it.each([
+    "2026.11.01-1000000000",
+    "2026.11.01-01",
+    "2026.02.30-1",
+  ])("derived readme: inexact fixture version %s is refused", (version) => {
+    const root = scratchModelAtlas("derived-readme-inexact-version-");
+    const oldVersion = version.startsWith("2026.11.01-") ? "2026.11.01-2" : "2026.11.02-3";
+    const relative = changeFixtureVersion(root, oldVersion, version);
+    const problems = writeCustomerTestsReadme(root);
+    expectProblem(problems, relative, version, "N from 1 to 999999999 with no leading zero");
+    expect(problems.join("\n")).toContain("real calendar day");
+  });
+
+  it.each([
+    "not-a-day",
+    "2026-02-30T00:00:00Z",
+  ])("derived readme: fixture as_of %s is refused by value and needed form", (asOf) => {
+    const root = scratchModelAtlas("derived-readme-invalid-day-");
+    const relative = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json";
+    changeFixture(root, relative, (fixture) => {
+      fixture.as_of = asOf;
+    });
+    const problems = writeCustomerTestsReadme(root);
+    expectProblem(problems, relative, `as_of is "${asOf}"`, "YYYY-MM-DD");
+    expect(problems.join("\n")).toContain("real calendar day");
+  });
+
+  it("derived readme: a run argument with a space is refused by argument and index", () => {
+    const manifest = manifestFor(baseFixture);
+    const changed = {
+      ...manifest,
+      run: { ...manifest.run, argv: ["bun", "customer-tests/model-atlas/registry join.ts", PLACEHOLDER_ARTIFACT, PLACEHOLDER_SHA256] },
+    };
+    const problems = customerTestsReadmeProblems(changed, [baseFixture], {});
+    expectProblem(problems, CUSTOMER_TESTS_MANIFEST_PATH, "run.argv[1]", "one shell word");
+    expect(problems.join("\n")).toContain("customer-tests/model-atlas/registry join.ts");
+  });
+
+  it("derived readme: an invalid byte that decodes as U+FFFD is refused with differing hex", () => {
+    const root = scratchModelAtlas("derived-readme-invalid-byte-");
+    const manifestPath = join(root, CUSTOMER_TESTS_MANIFEST_PATH);
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { run: { argv: string[] } };
+    manifest.run.argv[1] = manifest.run.argv[1]!.replace("registry-join.ts", "registry\uFFFDjoin.ts");
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    expect(writeCustomerTestsReadme(root)).toEqual([]);
+    const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
+    const bytes = readFileSync(outputPath);
+    const offset = bytes.indexOf(Buffer.from("\uFFFD", "utf8"));
+    expect(offset).toBeGreaterThanOrEqual(0);
+    writeFileSync(outputPath, Buffer.concat([
+      bytes.subarray(0, offset),
+      Buffer.from([0xff]),
+      bytes.subarray(offset + 3),
+    ]));
+    const problems = checkCustomerTestsReadme(root);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(`${CUSTOMER_TESTS_README_PATH}:11:`);
+    expect(problems[0]).toContain("efbfbd");
+    expect(problems[0]).toContain("ff");
+  });
+
+  it("derived readme: an unreadable manifest and two bad fixtures are all reported", () => {
+    const root = scratchModelAtlas("derived-readme-unreadable-manifest-all-");
+    const manifestPath = join(root, CUSTOMER_TESTS_MANIFEST_PATH);
+    rmSync(manifestPath);
+    mkdirSync(manifestPath);
+    const invalidJson = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.11.02-3.json";
+    const array = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.11.03-1.json";
+    writeFileSync(join(root, invalidJson), "{not json\n");
+    writeFileSync(join(root, array), "[]\n");
+    const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
+    writeFileSync(outputPath, "keep these bytes\n");
+    const problems = writeCustomerTestsReadme(root);
+    expect(problems).toHaveLength(3);
+    expect(problems[0]).toContain(CUSTOMER_TESTS_MANIFEST_PATH);
+    expect(problems[1]).toContain(invalidJson);
+    expect(problems[2]).toContain(array);
+    expect(readFileSync(outputPath, "utf8")).toBe("keep these bytes\n");
+  });
+
+  it("derived readme: schema, version, file-name and orphan-note problems are independent", () => {
+    const root = scratchModelAtlas("derived-readme-independent-problems-");
+    const manifestPath = join(root, CUSTOMER_TESTS_MANIFEST_PATH);
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { artifact: { version: unknown } };
+    manifest.artifact.version = [];
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    const badVersion = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.11.03-1.json";
+    changeFixture(root, badVersion, (fixture) => {
+      fixture.export_version = "bad-version";
+    });
+    rmSync(join(root, "customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json"));
+    const problems = writeCustomerTestsReadme(root);
+    expect(problems).toHaveLength(4);
+    expect(problems[0]).toContain("$.artifact.version");
+    expect(problems[1]).toContain('export_version is "bad-version"');
+    expect(problems[2]).toContain("file name is");
+    expect(problems[3]).toContain('pin note "2026.12.16-2" has no fixture');
+    expect(problems.join("\n")).not.toContain('pin note "2026.11.03-1"');
+  });
+
+  it("derived readme: a refused pinned fixture is not also missing or compared", () => {
+    const root = scratchModelAtlas("derived-readme-refused-pinned-");
+    const relative = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.20-3.json";
+    changeFixture(root, relative, (fixture) => {
+      fixture.export_version = "bad-version";
+    });
+    const problems = writeCustomerTestsReadme(root);
+    expect(problems).toHaveLength(2);
+    expect(problems.join("\n")).not.toContain("expected the path of a vendored fixture");
+    expect(problems.join("\n")).not.toContain("artifact.version");
+    expect(problems.join("\n")).not.toContain("pin note");
+  });
+
+  it("derived readme: an unreadable fixture does not make its note an orphan", () => {
+    const root = scratchModelAtlas("derived-readme-unreadable-note-");
+    const relative = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json";
+    writeFileSync(join(root, relative), "{not json\n");
+    const problems = writeCustomerTestsReadme(root);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain(relative);
+    expect(problems[0]).toContain("expected readable JSON");
+    expect(problems.join("\n")).not.toContain("pin note");
+  });
+
+  it("derived readme: two bad fixtures report every problem in exact path and rule order", () => {
+    const root = scratchModelAtlas("derived-readme-problem-order-");
+    const first = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.11.02-3.json";
+    const second = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.11.03-1.json";
+    changeFixture(root, first, (fixture) => {
+      fixture.export_version = "2026.02.30-01";
+      fixture.as_of = "not-a-day";
+    });
+    changeFixture(root, second, (fixture) => {
+      fixture.export_version = "2026.11.03-1000000000";
+      fixture.as_of = "2026-02-30T00:00:00Z";
+    });
+    const versionNeed = "expected YYYY.MM.DD-N with a real calendar day and N from 1 to 999999999 with no leading zero";
+    const dayNeed = "expected a real calendar day in YYYY-MM-DD form at the start";
+    expect(writeCustomerTestsReadme(root)).toEqual([
+      `${first}: export_version is "2026.02.30-01"; ${versionNeed}`,
+      `${first}: file name is "model-atlas.export-2026.11.02-3.json"; expected "model-atlas.export-2026.02.30-01.json" to carry its export_version`,
+      `${first}: as_of is "not-a-day"; ${dayNeed}`,
+      `${second}: export_version is "2026.11.03-1000000000"; ${versionNeed}`,
+      `${second}: file name is "model-atlas.export-2026.11.03-1.json"; expected "model-atlas.export-2026.11.03-1000000000.json" to carry its export_version`,
+      `${second}: as_of is "2026-02-30T00:00:00Z"; ${dayNeed}`,
+    ]);
+  });
+
+  it("derived readme: the command line names the whole missing fixture path", () => {
+    const root = scratchModelAtlas("derived-readme-command-missing-path-");
+    cpSync(join(import.meta.dirname, "..", "src"), join(root, "src"), { recursive: true });
+    cpSync(join(import.meta.dirname, "generate_customer_tests_readme.ts"), join(root, "scripts", "generate_customer_tests_readme.ts"));
+    const missing = "customer-tests/model-atlas/fixtures/a-missing-fixture-whose-whole-path-must-remain-visible.json";
+    const manifestPath = join(root, CUSTOMER_TESTS_MANIFEST_PATH);
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { fixture: string };
+    manifest.fixture = missing;
+    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    const result = spawnSync("bun", [join(root, "scripts", "generate_customer_tests_readme.ts"), "--check"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(missing);
+  });
+
+  it("derived readme: an unknown command option exits 2 with a timeout and writes nothing", () => {
+    const root = scratchModelAtlas("derived-readme-command-unknown-option-");
+    cpSync(join(import.meta.dirname, "..", "src"), join(root, "src"), { recursive: true });
+    cpSync(join(import.meta.dirname, "generate_customer_tests_readme.ts"), join(root, "scripts", "generate_customer_tests_readme.ts"));
+    const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
+    writeFileSync(outputPath, "keep these bytes\n");
+    const result = spawnSync("bun", [join(root, "scripts", "generate_customer_tests_readme.ts"), "--unknown"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("unknown argument");
+    expect(readFileSync(outputPath, "utf8")).toBe("keep these bytes\n");
+  });
+
+  it("derived readme: the command checks the repository successfully", () => {
+    const root = join(import.meta.dirname, "..");
+    const result = spawnSync("bun", [join(root, "scripts", "generate_customer_tests_readme.ts"), "--check"], {
+      cwd: root,
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    expect(result.stderr).toContain(`Verified ${CUSTOMER_TESTS_README_PATH}`);
+  });
+
+  it("derived readme: package scripts derive from the one generator command", () => {
+    const packageJson = JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")) as { scripts: Record<string, string> };
+    expect(packageJson.scripts["build:customer-tests-readme"]).toBe(CUSTOMER_TESTS_README_COMMAND);
+    expect(packageJson.scripts["build:customer-tests-readme:check"]).toBe(`${CUSTOMER_TESTS_README_COMMAND} --check`);
   });
 });
