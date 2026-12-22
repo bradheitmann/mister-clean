@@ -60,14 +60,6 @@ function withArtifact(change: Partial<CustomerTestManifest["artifact"]>): Custom
   return { ...manifest, artifact: { ...manifest.artifact, ...change } };
 }
 
-function problemsFor(
-  manifest: CustomerTestManifest,
-  fixtures: readonly CustomerTestsReadmeFixture[],
-  notes: Readonly<Record<string, string>> = {},
-): string[] {
-  return [...customerTestsReadmeProblems(manifest, fixtures, notes)];
-}
-
 function expectProblem(problems: readonly string[], file: string, value: string, needed: string): void {
   expect(problems.some((problem) => problem.includes(file) && problem.includes(value) && problem.includes(needed))).toBe(true);
 }
@@ -132,48 +124,48 @@ describe("derived readme", () => {
 
   it("derived readme: artifact.version must equal the pinned fixture export_version", () => {
     const manifest = withArtifact({ version: olderFixture.exportVersion });
-    expectProblem(problemsFor(manifest, [baseFixture]), CUSTOMER_TESTS_MANIFEST_PATH, olderFixture.exportVersion, baseFixture.exportVersion);
+    expectProblem(customerTestsReadmeProblems(manifest, [baseFixture], {}), CUSTOMER_TESTS_MANIFEST_PATH, olderFixture.exportVersion, baseFixture.exportVersion);
   });
 
   it("derived readme: artifact.name must equal the pinned fixture schema", () => {
     const manifest = withArtifact({ name: "wrong.schema/1" });
-    expectProblem(problemsFor(manifest, [baseFixture]), CUSTOMER_TESTS_MANIFEST_PATH, "wrong.schema/1", baseFixture.schema);
+    expectProblem(customerTestsReadmeProblems(manifest, [baseFixture], {}), CUSTOMER_TESTS_MANIFEST_PATH, "wrong.schema/1", baseFixture.schema);
   });
 
   it("derived readme: artifact.fetch must name the pinned fixture export", () => {
     const manifest = withArtifact({ fetch: `exports/${basename(olderFixture.path)}` });
-    expectProblem(problemsFor(manifest, [baseFixture]), CUSTOMER_TESTS_MANIFEST_PATH, basename(olderFixture.path), basename(baseFixture.path));
+    expectProblem(customerTestsReadmeProblems(manifest, [baseFixture], {}), CUSTOMER_TESTS_MANIFEST_PATH, basename(olderFixture.path), basename(baseFixture.path));
   });
 
   it("derived readme: an absent updated value is refused", () => {
     const manifest = { ...manifestFor(baseFixture), updated: null };
-    expectProblem(problemsFor(manifest, [baseFixture]), CUSTOMER_TESTS_MANIFEST_PATH, "updated is <absent>", day(baseFixture));
+    expectProblem(customerTestsReadmeProblems(manifest, [baseFixture], {}), CUSTOMER_TESTS_MANIFEST_PATH, "updated is <absent>", day(baseFixture));
   });
 
   it("derived readme: updated must equal the pinned fixture as_of day", () => {
     const manifest = { ...manifestFor(baseFixture), updated: day(olderFixture) };
-    expectProblem(problemsFor(manifest, [baseFixture]), CUSTOMER_TESTS_MANIFEST_PATH, day(olderFixture), day(baseFixture));
+    expectProblem(customerTestsReadmeProblems(manifest, [baseFixture], {}), CUSTOMER_TESTS_MANIFEST_PATH, day(olderFixture), day(baseFixture));
   });
 
   it("derived readme: the pinned fixture must be the newest vendored fixture", () => {
-    const problems = problemsFor(manifestFor(olderFixture), [olderFixture, baseFixture]);
+    const problems = customerTestsReadmeProblems(manifestFor(olderFixture), [olderFixture, baseFixture], {});
     expectProblem(problems, CUSTOMER_TESTS_MANIFEST_PATH, `fixture is "${olderFixture.path}"`, baseFixture.path);
   });
 
   it("derived readme: a fixture file name must carry its export_version", () => {
     const wrong = { ...baseFixture, path: "customer-tests/model-atlas/fixtures/wrong-name.json" };
-    const problems = problemsFor(manifestFor(baseFixture), [wrong, baseFixture]);
+    const problems = customerTestsReadmeProblems(manifestFor(baseFixture), [wrong, baseFixture], {});
     expectProblem(problems, wrong.path, "wrong-name.json", `model-atlas.export-${baseFixture.exportVersion}.json`);
   });
 
   it("derived readme: a fixture export_version must have the version form", () => {
     const wrong = { ...baseFixture, exportVersion: "not-a-version" };
-    expectProblem(problemsFor(manifestFor(baseFixture), [baseFixture, wrong]), wrong.path, "not-a-version", "YYYY.MM.DD-N");
+    expectProblem(customerTestsReadmeProblems(manifestFor(baseFixture), [baseFixture, wrong], {}), wrong.path, "not-a-version", "YYYY.MM.DD-N");
   });
 
   it("derived readme: a note without its fixture is refused", () => {
     const notes = { "2027.03.04-1": "orphan" };
-    expectProblem(problemsFor(manifestFor(baseFixture), [baseFixture], notes), "scripts/generate_customer_tests_readme.ts", "2027.03.04-1", "has no fixture");
+    expectProblem(customerTestsReadmeProblems(manifestFor(baseFixture), [baseFixture], notes), "scripts/generate_customer_tests_readme.ts", "2027.03.04-1", "has no fixture");
   });
 
   it("derived readme: independent manifest disagreements are reported together", () => {
@@ -181,7 +173,7 @@ describe("derived readme", () => {
       ...withArtifact({ version: "wrong-version", name: "wrong-name", fetch: "wrong-fetch" }),
       updated: "wrong-date",
     };
-    const problems = problemsFor(manifest, [baseFixture]);
+    const problems = customerTestsReadmeProblems(manifest, [baseFixture], {});
     expect(problems).toHaveLength(4);
     for (const field of ["artifact.version", "artifact.name", "artifact.fetch", "updated"]) {
       expect(problems.some((problem) => problem.includes(field))).toBe(true);
