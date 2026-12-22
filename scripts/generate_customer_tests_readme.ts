@@ -253,8 +253,8 @@ export function customerTestsReadmeProblems(
   return problems;
 }
 
-function bufferLines(bytes: Buffer): Buffer[] {
-  const lines: Buffer[] = [];
+function bufferLines(bytes: Uint8Array): Uint8Array[] {
+  const lines: Uint8Array[] = [];
   let start = 0;
   for (let index = 0; index < bytes.length; index += 1) {
     if (bytes[index] === 0x0a) {
@@ -266,7 +266,7 @@ function bufferLines(bytes: Buffer): Buffer[] {
   return lines;
 }
 
-function differingHex(left: Buffer, right: Buffer): { readonly expected: string; readonly found: string } {
+function differingHex(left: Uint8Array, right: Uint8Array): { readonly expected: string; readonly found: string } {
   let prefix = 0;
   while (prefix < left.length && prefix < right.length && left[prefix] === right[prefix]) prefix += 1;
   let suffix = 0;
@@ -281,11 +281,9 @@ function differingHex(left: Buffer, right: Buffer): { readonly expected: string;
 }
 
 export function customerTestsReadmeDifference(actual: Uint8Array, expected: Uint8Array): string | undefined {
-  const actualBytes = Buffer.from(actual);
-  const expectedBytes = Buffer.from(expected);
-  if (actualBytes.equals(expectedBytes)) return undefined;
-  const actualLines = bufferLines(actualBytes);
-  const expectedLines = bufferLines(expectedBytes);
+  if (Buffer.compare(actual, expected) === 0) return undefined;
+  const actualLines = bufferLines(actual);
+  const expectedLines = bufferLines(expected);
   const length = Math.max(actualLines.length, expectedLines.length);
   let index = 0;
   while (index < length) {
