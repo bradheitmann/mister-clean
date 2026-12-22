@@ -25079,9 +25079,9 @@ var FileEvidenceWritePort = class {
     const parent = dirname9(actionRoot);
     this.mkdir(parent);
     const staging = mkdtempSync3(join11(parent, `.${basename11(actionRoot)}.staging-`));
-    chmodSync2(staging, 448);
     this.staging = staging;
     if (this.journaled) this.directories.push(staging);
+    chmodSync2(staging, 448);
     return staging;
   }
   mkdir(path) {

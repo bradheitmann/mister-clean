@@ -89,9 +89,9 @@ class FileEvidenceWritePort implements EvidenceWritePort {
     const parent = dirname(actionRoot);
     this.mkdir(parent);
     const staging = mkdtempSync(join(parent, `.${basename(actionRoot)}.staging-`));
-    chmodSync(staging, 0o700);
     this.staging = staging;
     if (this.journaled) this.directories.push(staging);
+    chmodSync(staging, 0o700);
     return staging;
   }
 
