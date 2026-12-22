@@ -72,6 +72,18 @@ function shown(value: string | null | undefined): string {
   return value === undefined || value === null ? "<absent>" : JSON.stringify(value);
 }
 
+function shownDisplayWord(value: string): string {
+  let result = '"';
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    const character = value[index]!;
+    if (code < 0x20 || code > 0x7e) result += `\\u${code.toString(16).padStart(4, "0")}`;
+    else if (character === '"' || character === "\\") result += `\\${character}`;
+    else result += character;
+  }
+  return `${result}"`;
+}
+
 function calendarDay(yearText: string, monthText: string, dayText: string): CalendarDay | undefined {
   const text = `${yearText}-${monthText}-${dayText}`;
   if (!isTimestamp(`${text}T00:00:00Z`, "record")) return undefined;
@@ -132,7 +144,7 @@ export function decodeCustomerTestsReadmeFixture(path: string, value: unknown): 
   const declaredVersion = typeof value.export_version === "string" ? value.export_version : null;
   const asOf = typeof value.as_of === "string" ? value.as_of : undefined;
   if (schema !== undefined && !README_DISPLAY_WORD_PATTERN.test(schema)) {
-    problems.push(`${path}: schema is ${shown(schema)}; expected ${README_DISPLAY_WORD_NEED}`);
+    problems.push(`${path}: schema is ${shownDisplayWord(schema)}; expected ${README_DISPLAY_WORD_NEED}`);
   }
   let version: ParsedVersion | undefined;
   if (declaredVersion !== null) {
@@ -159,7 +171,7 @@ function customerTestsRunCommandProblems(manifest: CustomerTestManifest): string
     const resolved = argument === PLACEHOLDER_ARTIFACT ? manifest.fixture : argument;
     if (resolved === null) return;
     if (!README_DISPLAY_WORD_PATTERN.test(resolved)) {
-      const seen = argument === PLACEHOLDER_ARTIFACT ? `${shown(argument)} as ${shown(resolved)}` : shown(argument);
+      const seen = argument === PLACEHOLDER_ARTIFACT ? `${shownDisplayWord(argument)} as ${shownDisplayWord(resolved)}` : shownDisplayWord(argument);
       problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: run.argv[${index}] is ${seen}; expected one shell word, ${README_DISPLAY_WORD_NEED}`);
     }
   });

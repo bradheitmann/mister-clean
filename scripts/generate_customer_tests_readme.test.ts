@@ -610,10 +610,10 @@ describe("derived readme follow-up exactness", () => {
   });
 
   it.each([
-    { name: "no-break space", value: "registry join.ts" },
-    { name: "line separator", value: "registry join.ts" },
-    { name: "right-to-left override", value: "registry‮join.ts" },
-  ])("derived readme: argument $name is not an ASCII display word", ({ value }) => {
+    { name: "no-break space", value: "registry\u00a0join.ts", shown: "\"registry\\u00a0join.ts\"" },
+    { name: "line separator", value: "registry\u2028join.ts", shown: "\"registry\\u2028join.ts\"" },
+    { name: "right-to-left override", value: "registry\u202ejoin.ts", shown: "\"registry\\u202ejoin.ts\"" },
+  ])("derived readme: argument $name is not an ASCII display word", ({ value, shown }) => {
     const manifest = manifestFor(baseFixture);
     const changed = {
       ...manifest,
@@ -621,21 +621,22 @@ describe("derived readme follow-up exactness", () => {
     };
     const problems = customerTestsReadmeProblems(changed, fixtureReadFor([baseFixture]), {});
     expectProblem(problems, CUSTOMER_TESTS_MANIFEST_PATH, "run.argv[1]", "ASCII letters, digits and _@%+=:,./-");
+    expect(problems.join("\n")).toContain(`run.argv[1] is ${shown};`);
   });
 
   it.each([
-    { name: "pipe and backtick", value: "a|b`c" },
-    { name: "newline", value: "a\nb" },
-    { name: "non-ASCII", value: "model-atlas.export/ü" },
-    { name: "empty", value: "" },
-  ])("derived readme: schema $name is refused by fixture path and value", ({ value }) => {
+    { name: "pipe and backtick", value: "a|b`c", shown: "\"a|b`c\"" },
+    { name: "newline", value: "a\nb", shown: "\"a\\u000ab\"" },
+    { name: "non-ASCII", value: "model-atlas.export/\u00fc", shown: "\"model-atlas.export/\\u00fc\"" },
+    { name: "empty", value: "", shown: "\"\"" },
+  ])("derived readme: schema $name is refused by fixture path and value", ({ value, shown }) => {
     const decoded = decodeCustomerTestsReadmeFixture(baseFixture.path, {
       schema: value,
       export_version: baseFixture.exportVersion,
       as_of: "2027-01-02T00:00:00Z",
     });
     expect(decoded.fixture).toBeNull();
-    expectProblem(decoded.problems, baseFixture.path, `schema is ${JSON.stringify(value)}`, "ASCII letters, digits and _@%+=:,./-");
+    expectProblem(decoded.problems, baseFixture.path, `schema is ${shown}`, "ASCII letters, digits and _@%+=:,./-");
   });
 
   it("derived readme: an invalid UTF-8 byte after fixture JSON is named as UTF-8", () => {
