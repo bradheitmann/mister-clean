@@ -272,10 +272,10 @@ function actionPort(evidence: EvidenceWritePort, before: (step: BeginActionStep)
   };
 }
 
-function beginInput(boundary: SharedBoundary, port: ActionBeginPort, id = "pay-planning"): Parameters<typeof beginAction>[0] {
+function beginInput(boundary: SharedBoundary, port: ActionBeginPort): Parameters<typeof beginAction>[0] {
   return {
     bundleDirectory: boundary.bundleDirectory,
-    id,
+    id: "pay-planning",
     debtKey: boundary.debtKey,
     kind: "local_edit",
     target: "planning/done/TASK.md",
