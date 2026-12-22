@@ -114,3 +114,8 @@ Amendment 4 (2026-12-22, same repair cycle, after the PM's trials on de9a225 and
 - A fixture's `as_of` is a timestamp that the repository's `record` profile accepts, as a whole. The day is its first ten characters. Any other value is refused.
 - A run argument and a fixture's `schema` are shown in the README, so each is one word of the ASCII characters letters, digits and `_@%+=:,./-`. Any other value is refused by name.
 - A fixture file that is not valid UTF-8 is refused.
+
+Amendment 5 (2026-12-22, same repair cycle, after the second blind ablation and before QA attempt 2). No proof is removed.
+- The second ablation judged a539a10. The PM took five of its eight removals (70e36e7 to 7b10175) and declined A10a (the sequence limit stays one named constant), A09 (a named step stays named) and A27 (a mislabelled test row is corrected, not deleted).
+- Tests are added for the behaviour the ablator found untested (its gaps TG-1 to TG-10), and a refused display word is shown with \u escapes for every character outside printable ASCII.
+- Proof 5's receipt names a539a10, the head it judged. `git diff a539a10 <frozen head> -- scripts src customer-tests package.json tsconfig.json` holds only those removals, those tests, the escapes, and three small clean-ups named in the slice report, plus any fix a new test forces, which the report names.
