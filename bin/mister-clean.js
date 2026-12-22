@@ -25086,9 +25086,9 @@ var FileEvidenceWritePort = class {
     chmodSync2(staging, 448);
     return staging;
   }
-  mkdir(path) {
+  mkdir(path, options) {
     if (!this.journaled) {
-      mkdirSync3(path, { recursive: true });
+      mkdirSync3(path, { recursive: true, mode: options?.mode ?? 511 });
       return;
     }
     const missing = [];
@@ -26477,7 +26477,7 @@ async function runNativeGates(repository, discovery, evidenceDirectory, runOptio
         default_timeout_ms: timeoutMs
       } : { source: "default", timeout_ms: timeoutMs };
     };
-    evidence.mkdir(evidenceDirectory);
+    evidence.mkdir(evidenceDirectory, { mode: 448 });
     const evidenceRoot = evidence.realpath(resolve17(evidenceDirectory));
     const relation = relative14(root, evidenceRoot);
     if (relation === "" || relation !== ".." && !relation.startsWith(`..${sep13}`) && !isAbsolute15(relation)) {
