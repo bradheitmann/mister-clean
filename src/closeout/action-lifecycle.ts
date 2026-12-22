@@ -64,7 +64,6 @@ import {
   readActionHygieneSnapshot,
   readJson,
   rehashBundle,
-  replaceJson,
   requireValidBundle,
   resolveContained,
   text,
@@ -1252,7 +1251,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
         },
         prior_boundary_native_gate_control: clone(priorBoundary.control),
       };
-      replaceJson((writer as ActionEvidenceWriter).absolutePath(lifecyclePath(context, options.id)), record, evidence);
+      evidence.write((writer as ActionEvidenceWriter).absolutePath(lifecyclePath(context, options.id)), jsonBytes(record));
       return record;
     });
     const candidate = port.run("S28", () => {

@@ -56,7 +56,6 @@ export interface EvidenceWritePort {
   mkdir(path: string, options?: EvidenceDirectoryOptions): void;
   open(path: string, options?: EvidenceFileOptions): EvidenceOpenFile;
   write(path: string, bytes: string | Uint8Array, options?: EvidenceFileOptions): string;
-  replace(path: string, bytes: string | Uint8Array): void;
   readText(path: string): string;
   digest(path: string): string;
   publish(actionRoot: string): void;
@@ -73,7 +72,7 @@ export interface ActionBeginPort {
 }
 
 interface EvidenceJournalFile {
-  path: string;
+  readonly path: string;
   readonly dev: number;
   readonly ino: number;
   sha256?: string;
@@ -175,15 +174,6 @@ class FileEvidenceWritePort implements EvidenceWritePort {
     if (closeFailure !== undefined) throw closeFailure;
     if (sha256 === undefined) throw new Error(`evidence write produced no digest: ${path}`);
     return sha256;
-  }
-
-  replace(path: string, bytes: string | Uint8Array): void {
-    this.requireWritablePath(path);
-    const temporary = `${path}.tmp-${process.pid}-${randomUUID()}`;
-    this.write(temporary, bytes);
-    renameSync(temporary, path);
-    const entry = this.files.find((candidate) => candidate.path === temporary);
-    if (entry) entry.path = path;
   }
 
   readText(path: string): string {
@@ -505,11 +495,7 @@ export function writeExclusive(
   throw failures[0];
 }
 
-export function replaceJson(path: string, value: unknown, evidence?: EvidenceWritePort): void {
-  if (evidence) {
-    evidence.replace(path, jsonBytes(value));
-    return;
-  }
+export function replaceJson(path: string, value: unknown): void {
   const temporary = `${path}.tmp-${process.pid}-${randomUUID()}`;
   writeFileSync(temporary, jsonBytes(value), { encoding: "utf8", mode: 0o600, flag: "wx" });
   renameSync(temporary, path);
