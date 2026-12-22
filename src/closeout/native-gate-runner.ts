@@ -819,7 +819,7 @@ export async function runNativeGates(
     if (relation === "" || (relation !== ".." && !relation.startsWith(`..${sep}`) && !isAbsolute(relation))) {
       throw new Error("native gate evidence directory must be outside the repository surface");
     }
-    const evidenceStat = evidence.lstat(evidenceRoot);
+    const evidenceStat = lstatSync(evidenceRoot);
     if (!evidenceStat.isDirectory() || evidenceStat.isSymbolicLink()) {
       throw new Error("native gate evidence root must be a real directory");
     }
