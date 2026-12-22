@@ -879,12 +879,17 @@ describe("public action evidence lifecycle", () => {
     const boundary = await copiedBoundary();
     const before = canonicalBytes(boundary.bundleDirectory);
     const evidence = createEvidenceWritePort();
-    await beginAction(beginInput(boundary, actionPort(evidence)));
     const lifecycle = join(boundary.bundleDirectory, "action-evidence", "pay-planning", "lifecycle.json");
-    writeFileSync(lifecycle, "foreign in-place edit\n");
+    const publish = evidence.publish.bind(evidence);
+    evidence.publish = (actionRoot) => {
+      publish(actionRoot);
+      writeFileSync(lifecycle, "foreign in-place edit\n");
+      throw new Error("injected post-publication transaction failure");
+    };
+    await expect(beginAction(beginInput(boundary, actionPort(evidence)))).rejects.toThrow("injected post-publication transaction failure");
     expect(readFileSync(lifecycle, "utf8")).toBe("foreign in-place edit\n");
     expectCanonicalUnchanged(boundary.bundleDirectory, before);
-    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(true);
+    expect(existsSync(join(boundary.bundleDirectory, ".mister-clean-action.lock.json"))).toBe(false);
   }, 120_000);
 
   it("evidence commit: QA-SD-D6 leaves a public replacement at its path", async () => {
