@@ -144,7 +144,7 @@ describe("derived readme", () => {
 
   it("derived readme: the pinned fixture must be the newest vendored fixture", () => {
     const problems = problemsFor(manifestFor(olderFixture), [olderFixture, baseFixture]);
-    expectProblem(problems, CUSTOMER_TESTS_MANIFEST_PATH, "newest vendored fixture", baseFixture.exportVersion);
+    expectProblem(problems, CUSTOMER_TESTS_MANIFEST_PATH, `fixture is "${olderFixture.path}"`, baseFixture.path);
   });
 
   it("derived readme: a fixture file name must carry its export_version", () => {

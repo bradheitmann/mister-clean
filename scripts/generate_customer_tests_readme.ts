@@ -122,7 +122,7 @@ export function customerTestsReadmeProblems(
     }
     const newest = orderedFixtures(fixtures).at(-1);
     if (newest !== undefined && pinned.exportVersion !== newest.exportVersion) {
-      problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: artifact.version is ${shown(pinned.exportVersion)}; expected newest vendored fixture ${shown(newest.exportVersion)}`);
+      problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: fixture is ${shown(pinned.path)}; expected newest vendored fixture ${shown(newest.path)}`);
     }
   }
   for (const fixture of fixtures) {
