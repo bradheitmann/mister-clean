@@ -7361,7 +7361,7 @@ var require_dist = __commonJS({
 });
 
 // src/cli.ts
-import { appendFileSync as appendFileSync3, existsSync as existsSync18, readFileSync as readFileSync23, realpathSync as realpathSync13, statSync as statSync9, writeFileSync as writeFileSync10 } from "fs";
+import { appendFileSync as appendFileSync3, existsSync as existsSync19, readFileSync as readFileSync23, realpathSync as realpathSync13, statSync as statSync9, writeFileSync as writeFileSync10 } from "fs";
 import { basename as basename17, dirname as dirname21, extname as extname6, isAbsolute as isAbsolute25, join as join24, relative as relative21, resolve as resolve30, sep as sep21 } from "path";
 import { fileURLToPath as fileURLToPath3, pathToFileURL } from "url";
 
@@ -25035,7 +25035,7 @@ async function generatePackageManifest(root) {
 // src/closeout/native-gate-runner.ts
 import { randomUUID as randomUUID5 } from "crypto";
 import { spawnSync as spawnSync3 } from "child_process";
-import { accessSync as accessSync2, constants as constants4, existsSync as existsSync7, lstatSync as lstatSync11, mkdirSync as mkdirSync4, realpathSync as realpathSync7, symlinkSync as symlinkSync2 } from "fs";
+import { accessSync as accessSync2, constants as constants4, existsSync as existsSync8, lstatSync as lstatSync11, mkdirSync as mkdirSync4, realpathSync as realpathSync7, symlinkSync as symlinkSync2 } from "fs";
 import { rm as rm3 } from "fs/promises";
 import { homedir, tmpdir as tmpdir5 } from "os";
 import { basename as basename12, delimiter as delimiter2, dirname as dirname10, isAbsolute as isAbsolute15, join as join12, relative as relative14, resolve as resolve17, sep as sep13 } from "path";
@@ -25045,6 +25045,7 @@ import { createHash as createHash19, randomUUID as randomUUID3 } from "crypto";
 import {
   closeSync as closeSync4,
   copyFileSync,
+  existsSync as existsSync7,
   fstatSync as fstatSync2,
   chmodSync as chmodSync2,
   mkdirSync as mkdirSync3,
@@ -25093,7 +25094,7 @@ var FileEvidenceWritePort = class {
     }
     const missing = [];
     let current = resolve16(path);
-    while (!existsSyncForEvidence(current)) {
+    while (!existsSync7(current)) {
       missing.unshift(current);
       const parent = dirname9(current);
       if (parent === current) break;
@@ -25154,22 +25155,8 @@ var FileEvidenceWritePort = class {
     if (sha25615 === void 0) throw new Error(`evidence write produced no digest: ${path}`);
     return sha25615;
   }
-  replace(path, bytes2) {
-    this.requireWritablePath(path);
-    const temporary = `${path}.tmp-${process.pid}-${randomUUID3()}`;
-    this.write(temporary, bytes2);
-    renameSync2(temporary, path);
-    const entry = this.files.find((candidate) => candidate.path === temporary);
-    if (entry) entry.path = path;
-  }
   readText(path) {
     return readFileSync10(path, "utf8");
-  }
-  realpath(path) {
-    return realpathSync6(path);
-  }
-  lstat(path) {
-    return lstatSync10(path);
   }
   digest(path) {
     return sha256File2(path);
@@ -25231,14 +25218,6 @@ function isDirectoryNotEmpty(error) {
   if (!error || typeof error !== "object") return false;
   const code = error.code;
   return code === "ENOTEMPTY" || code === "EEXIST";
-}
-function existsSyncForEvidence(path) {
-  try {
-    statSync2(path);
-    return true;
-  } catch {
-    return false;
-  }
 }
 function createEvidenceWritePort() {
   return new FileEvidenceWritePort(true);
@@ -25304,14 +25283,11 @@ function resolveContained(base, candidate, label) {
   }
   return absolute2;
 }
-function digestRef2(base, path, evidence) {
+function digestRef2(base, path) {
   const absolute2 = resolveContained(base, path, "evidence path");
-  return { path, sha256: evidence ? evidence.digest(absolute2) : sha256File2(absolute2) };
+  return { path, sha256: sha256File2(absolute2) };
 }
-function writeEvidenceRecord(context, path, record5, write) {
-  if (write) {
-    return { path, sha256: write.evidence.write(write.absolutePath, jsonBytes(record5)) };
-  }
+function writeEvidenceRecord(context, path, record5) {
   const absolute2 = resolveContained(context.base, path, "action evidence path");
   mkdirSync3(dirname9(absolute2), { recursive: true, mode: 448 });
   writeFileSync5(absolute2, jsonBytes(record5), { encoding: "utf8", mode: 384, flag: "wx" });
@@ -25415,11 +25391,7 @@ function writeExclusive(path, value, operations = defaultExclusiveWriteOperation
   }
   throw failures[0];
 }
-function replaceJson(path, value, evidence) {
-  if (evidence) {
-    evidence.replace(path, jsonBytes(value));
-    return;
-  }
+function replaceJson(path, value) {
   const temporary = `${path}.tmp-${process.pid}-${randomUUID3()}`;
   writeFileSync5(temporary, jsonBytes(value), { encoding: "utf8", mode: 384, flag: "wx" });
   renameSync2(temporary, path);
@@ -25903,14 +25875,14 @@ function toolchainLocators(environment = process.env, operatorHome = environment
       continue;
     }
     const candidate = join12(operatorHome, conventional);
-    if (existsSync7(candidate)) locators[name] = candidate;
+    if (existsSync8(candidate)) locators[name] = candidate;
   }
   const rustup = environment.PATH === void 0 ? void 0 : resolveExecutable("rustup", environment.PATH);
   if (rustup !== void 0 && basename12(dirname10(rustup.resolved)) === "bin") {
     const cargoHome = dirname10(dirname10(rustup.resolved));
     if (locators.CARGO_HOME === void 0) locators.CARGO_HOME = cargoHome;
     if (locators.RUSTUP_HOME === void 0) {
-      const rustupHome = ["rustup", ".rustup"].map((name) => join12(dirname10(cargoHome), name)).find((candidate) => existsSync7(join12(candidate, "settings.toml")));
+      const rustupHome = ["rustup", ".rustup"].map((name) => join12(dirname10(cargoHome), name)).find((candidate) => existsSync8(join12(candidate, "settings.toml")));
       if (rustupHome !== void 0) locators.RUSTUP_HOME = rustupHome;
     }
   }
@@ -25982,7 +25954,7 @@ function materializeGateShims(home, gateExecutable) {
   for (const executable of gateToolchain()) entries2.set(basename12(executable.invoked), executable.resolved);
   if (gateExecutable) entries2.set(basename12(gateExecutable.invoked), gateExecutable.resolved);
   for (const [name, target] of entries2) {
-    if (!existsSync7(join12(directory, name))) symlinkSync2(target, join12(directory, name));
+    if (!existsSync8(join12(directory, name))) symlinkSync2(target, join12(directory, name));
   }
 }
 function scrubbedCargoHome(home) {
@@ -25994,7 +25966,7 @@ function materializeScrubbedCargoHome(home, operatorCargoHome = toolchainLocator
   mkdirSync4(target, { recursive: true, mode: 448 });
   for (const cache of ["registry", "git"]) {
     const source = join12(operatorCargoHome, cache);
-    if (existsSync7(source) && !existsSync7(join12(target, cache))) symlinkSync2(source, join12(target, cache), "dir");
+    if (existsSync8(source) && !existsSync8(join12(target, cache))) symlinkSync2(source, join12(target, cache), "dir");
   }
 }
 function scrubbedEnvironment(home, gateExecutable) {
@@ -26478,12 +26450,12 @@ async function runNativeGates(repository, discovery, evidenceDirectory, runOptio
       } : { source: "default", timeout_ms: timeoutMs };
     };
     evidence.mkdir(evidenceDirectory, { mode: 448 });
-    const evidenceRoot = evidence.realpath(resolve17(evidenceDirectory));
+    const evidenceRoot = realpathSync7(resolve17(evidenceDirectory));
     const relation = relative14(root, evidenceRoot);
     if (relation === "" || relation !== ".." && !relation.startsWith(`..${sep13}`) && !isAbsolute15(relation)) {
       throw new Error("native gate evidence directory must be outside the repository surface");
     }
-    const evidenceStat = evidence.lstat(evidenceRoot);
+    const evidenceStat = lstatSync11(evidenceRoot);
     if (!evidenceStat.isDirectory() || evidenceStat.isSymbolicLink()) {
       throw new Error("native gate evidence root must be a real directory");
     }
@@ -26531,7 +26503,7 @@ async function runNativeGates(repository, discovery, evidenceDirectory, runOptio
 
 // src/closeout/semantic-v2.ts
 import { verify as verify2 } from "crypto";
-import { existsSync as existsSync8, lstatSync as lstatSync12, readFileSync as readFileSync11, readdirSync as readdirSync7, realpathSync as realpathSync8 } from "fs";
+import { existsSync as existsSync9, lstatSync as lstatSync12, readFileSync as readFileSync11, readdirSync as readdirSync7, realpathSync as realpathSync8 } from "fs";
 import { isAbsolute as isAbsolute16, relative as relative15, resolve as resolve18, sep as sep14 } from "path";
 
 // src/closeout/trust-root.ts
@@ -26676,7 +26648,7 @@ function sourceRef2(repository, rawRef) {
     throw new Error(`semantic source reference is not repository-relative: ${rawRef}`);
   }
   const absolute2 = resolve18(repository, rawPath);
-  if (!isInside2(resolve18(repository), absolute2) || !existsSync8(absolute2) || !lstatSync12(absolute2).isFile() || lstatSync12(absolute2).isSymbolicLink()) {
+  if (!isInside2(resolve18(repository), absolute2) || !existsSync9(absolute2) || !lstatSync12(absolute2).isFile() || lstatSync12(absolute2).isSymbolicLink()) {
     throw new Error(`semantic source reference is missing, non-file, symlinked, or outside the repository: ${rawRef}`);
   }
   const lineMatch = /^line-(\d+)$/u.exec(fragment);
@@ -26759,7 +26731,7 @@ function verifyEvidenceRefs(evidenceRoot, refs) {
       continue;
     }
     const absolute2 = resolve18(root, ref.path);
-    if (!isInside2(root, absolute2) || !existsSync8(absolute2) || !lstatSync12(absolute2).isFile() || lstatSync12(absolute2).isSymbolicLink()) {
+    if (!isInside2(root, absolute2) || !existsSync9(absolute2) || !lstatSync12(absolute2).isFile() || lstatSync12(absolute2).isSymbolicLink()) {
       errors.push(`semantic evidence reference is missing, symlinked, or outside the evidence root: ${ref.path}`);
       continue;
     }
@@ -28636,12 +28608,12 @@ async function validateBundleFile(bundlePath, options = {}) {
 
 // src/closeout/prepare.ts
 import { createHash as createHash22 } from "crypto";
-import { existsSync as existsSync10, readFileSync as readFileSync13 } from "fs";
+import { existsSync as existsSync11, readFileSync as readFileSync13 } from "fs";
 import { dirname as dirname14, join as join15, resolve as resolve23 } from "path";
 
 // src/closeout/retirements.ts
 import { createHash as createHash21 } from "crypto";
-import { existsSync as existsSync9, readdirSync as readdirSync8, readFileSync as readFileSync12, statSync as statSync3 } from "fs";
+import { existsSync as existsSync10, readdirSync as readdirSync8, readFileSync as readFileSync12, statSync as statSync3 } from "fs";
 import { isAbsolute as isAbsolute20, join as join14, normalize as normalize2, resolve as resolve22, sep as sep16 } from "path";
 var RETIREMENT_RECORD_TYPE = "mister-clean.retirement";
 var RETIREMENT_SCHEMA_VERSION = "1.0";
@@ -28670,7 +28642,7 @@ function isUnder(subject, root) {
 }
 function censusInputPaths(repository, directory) {
   const absolute2 = join14(repository, directory);
-  if (!existsSync9(absolute2) || !statSync3(absolute2).isDirectory()) return [];
+  if (!existsSync10(absolute2) || !statSync3(absolute2).isDirectory()) return [];
   return readdirSync8(absolute2).filter((name) => name.endsWith(".json")).sort().map((name) => `${directory}/${name}`);
 }
 function readJsonRecord(repository, relativePath, refusals) {
@@ -28745,7 +28717,7 @@ function readRetirements(repository) {
       refusals.push(`${relativePath}: ruling.evidence.path escapes the repository`);
       continue;
     }
-    if (!existsSync9(evidenceAbsolute) || !statSync3(evidenceAbsolute).isFile()) {
+    if (!existsSync10(evidenceAbsolute) || !statSync3(evidenceAbsolute).isFile()) {
       refusals.push(`${relativePath}: ruling.evidence.path ${JSON.stringify(evidencePath)} does not exist`);
       continue;
     }
@@ -28962,7 +28934,7 @@ async function collectPrepareEvidence(options, mode) {
   let leaseTransferred = false;
   try {
     const bundleDirectory = join15(resolve23(options.evidenceHome), "mister-clean", options.runId);
-    if (existsSync10(bundleDirectory)) {
+    if (existsSync11(bundleDirectory)) {
       throw new Error(`refusing to overwrite existing run directory: ${bundleDirectory}`);
     }
     evidence.mkdir(bundleDirectory);
@@ -29395,7 +29367,7 @@ async function collectPrepareTopology(context) {
     sha256: evidence.digest(join15(bundleDirectory, "process-census.json"))
   };
   const currentCandidates = ["CURRENT-STATE.md", "docs/CURRENT-STATE.md", "_STATUS.md", "README.md"];
-  const currentPath = currentCandidates.find((candidate) => existsSync10(join15(repository, candidate)));
+  const currentPath = currentCandidates.find((candidate) => existsSync11(join15(repository, candidate)));
   let policyRef = null;
   let targetObservation;
   if (upstream) {
@@ -30532,8 +30504,9 @@ function auditRepositoryBoundaries(rootInput) {
 // src/closeout/action-lifecycle.ts
 import { randomUUID as randomUUID6 } from "crypto";
 import {
-  existsSync as existsSync11,
+  existsSync as existsSync12,
   mkdirSync as mkdirSync5,
+  realpathSync as realpathSync9,
   rmSync as rmSync5,
   writeFileSync as writeFileSync6
 } from "fs";
@@ -30723,12 +30696,6 @@ function actionCoordination(context, actionId2, debt, target, before, branch, op
     ]
   };
 }
-function writeActionEvidence(context, writer, path, record5) {
-  return writeEvidenceRecord(context, path, record5, {
-    evidence: writer.evidence,
-    absolutePath: writer.absolutePath(path)
-  });
-}
 function finishCoordination(manifest2, laneId, status) {
   const coordination = object6(manifest2.coordination, "$.manifest.coordination");
   let matched = false;
@@ -30794,7 +30761,7 @@ async function prepareSnapshot(context, evidenceHome, runId, runtimeAttestation,
   const prepared = port ? await port.runAsync("S17", prepare) : await prepare();
   const readSnapshot = () => {
     const readSnapshotJson = (path) => object6(JSON.parse(evidence.readText(path)), path);
-    const directory = evidence.realpath(prepared.bundleDirectory);
+    const directory = realpathSync9(prepared.bundleDirectory);
     const preparedSuffix = relative17(resolve25(evidenceHome), directory);
     const logical = logicalDirectory === void 0 ? directory : resolve25(logicalDirectory, preparedSuffix);
     const prefix = portablePath2(context.base, logical);
@@ -31154,7 +31121,7 @@ function ensureCleanWorkingTree(repository) {
 }
 function verifyLock(context, id) {
   const path = lockPath(context);
-  if (!existsSync11(path)) throw new Error("no open Mister Clean action lock exists");
+  if (!existsSync12(path)) throw new Error("no open Mister Clean action lock exists");
   const lock = readJson2(path);
   if (lock.action_id !== id) throw new Error(`action lock belongs to ${JSON.stringify(lock.action_id)}, not ${JSON.stringify(id)}`);
   return lock;
@@ -31248,7 +31215,7 @@ async function beginAction(options) {
     });
     await port.runAsync("S04", () => requireValidBundle(context, options.runtimeAttestation, true));
     port.run("S05", () => {
-      if (existsSync11(lockFile)) throw new Error("another Mister Clean action already owns this evidence home");
+      if (existsSync12(lockFile)) throw new Error("another Mister Clean action already owns this evidence home");
     });
     port.run("S06", () => {
       const actions = array4(context.manifest.actions, "$.manifest.actions").map((raw, index) => object6(raw, `$.manifest.actions[${index}]`));
@@ -31305,12 +31272,13 @@ async function beginAction(options) {
         throw new Error("repository object or named branch changed while capturing the action hygiene boundary");
       }
     });
-    const beforeHygieneRef = port.run("S15", () => writeActionEvidence(
-      context,
-      writer,
-      `action-evidence/${options.id}/hygiene/before.json`,
-      beforeHygiene
-    ));
+    const beforeHygieneRef = port.run("S15", () => {
+      const path = `action-evidence/${options.id}/hygiene/before.json`;
+      return {
+        path,
+        sha256: evidence.write(writer.absolutePath(path), jsonBytes(beforeHygiene))
+      };
+    });
     const frozenInputs = port.run("S16", () => ({
       publicSafety: originalInputPath(context, "public_safety", "public_safety_denylist"),
       semantic: originalInputPath(context, "semantic_boundary", "semantic_probe_manifest"),
@@ -31378,23 +31346,17 @@ async function beginAction(options) {
     });
     const { preInputs, ownerIdentity } = port.run("S22", () => ({
       preInputs: {
-        ...originalInputPath(context, "public_safety", "public_safety_denylist") === void 0 ? {} : {
-          public_safety: portablePath2(context.base, originalInputPath(context, "public_safety", "public_safety_denylist"))
+        ...frozenInputs.publicSafety === void 0 ? {} : {
+          public_safety: portablePath2(context.base, frozenInputs.publicSafety)
         },
-        ...originalInputPath(context, "semantic_boundary", "semantic_probe_manifest") === void 0 ? {} : {
-          semantic: portablePath2(context.base, originalInputPath(context, "semantic_boundary", "semantic_probe_manifest"))
+        ...frozenInputs.semantic === void 0 ? {} : {
+          semantic: portablePath2(context.base, frozenInputs.semantic)
         },
-        ...originalInputPath(context, "semantic_boundary", "semantic_evidence_package") === void 0 ? {} : {
-          semantic_evidence_package: portablePath2(
-            context.base,
-            originalInputPath(context, "semantic_boundary", "semantic_evidence_package")
-          )
+        ...frozenInputs.semanticEvidencePackage === void 0 ? {} : {
+          semantic_evidence_package: portablePath2(context.base, frozenInputs.semanticEvidencePackage)
         },
-        ...originalInputPath(context, "semantic_boundary", "semantic_trust_policy") === void 0 ? {} : {
-          semantic_trust_policy: portablePath2(
-            context.base,
-            originalInputPath(context, "semantic_boundary", "semantic_trust_policy")
-          )
+        ...frozenInputs.semanticTrustPolicy === void 0 ? {} : {
+          semantic_trust_policy: portablePath2(context.base, frozenInputs.semanticTrustPolicy)
         }
       },
       ownerIdentity: text2(object6(lock.owner, "action lock owner").identity, "action lock owner identity")
@@ -31410,14 +31372,12 @@ async function beginAction(options) {
       ownerIdentity
     ));
     port.run("S24", () => {
-      const record5 = assigned.records[0];
-      if (!record5) throw new Error("coordination domain evidence projection is missing");
-      writeActionEvidence(context, writer, record5.path, record5.record);
+      const [record5] = assigned.records;
+      evidence.write(writer.absolutePath(record5.path), jsonBytes(record5.record));
     });
     port.run("S25", () => {
-      const record5 = assigned.records[1];
-      if (!record5) throw new Error("coordination bootstrap evidence projection is missing");
-      writeActionEvidence(context, writer, record5.path, record5.record);
+      const [, record5] = assigned.records;
+      evidence.write(writer.absolutePath(record5.path), jsonBytes(record5.record));
     });
     const action = port.run("S26", () => ({
       id: options.id,
@@ -31448,13 +31408,8 @@ async function beginAction(options) {
       ...assigned.actionFields
     }));
     const lifecycle2 = port.run("S27", () => {
-      semanticExecutionEnabled(context);
       const bundlePath = `${pre.prefix}/closure-bundle.json`;
       const regressionPath = `${pre.prefix}/regression-delta.json`;
-      const priorBoundary = loadNativeControl(
-        context.base,
-        object6(context.bundle.successor_readiness, "$.successor_readiness").native_gate_control
-      );
       const record5 = {
         record_type: "mister-clean.action-lifecycle",
         schema_version: "1.0",
@@ -31489,9 +31444,9 @@ async function beginAction(options) {
           primary_branch: branch,
           before_ref: beforeHygieneRef
         },
-        prior_boundary_native_gate_control: clone(priorBoundary.control)
+        prior_boundary_native_gate_control: clone(priorControl.control)
       };
-      replaceJson(writer.absolutePath(lifecyclePath(context, options.id)), record5, evidence);
+      evidence.write(writer.absolutePath(lifecyclePath(context, options.id)), jsonBytes(record5));
       return record5;
     });
     const candidate = port.run("S28", () => {
@@ -31716,7 +31671,7 @@ ${catalogErrors.join("\n")}`);
     throw new Error(`closed action did not pay its targeted root debt ${String(lock.debt_key)}`);
   }
   const actionResult = writeActionResult(context, lifecycle2, afterObject, options.status, observedAt, hygieneEvidence);
-  const finalAction = { ...clone(action), ...clone(assigned.actionFields) };
+  const finalAction = clone(action);
   finalAction.status = options.status === "closed" ? "executed" : "failed";
   finalAction.after_object = afterObject.sha256;
   finalAction.action_hygiene = hygieneEvidence;
@@ -34277,12 +34232,12 @@ function decideCanary(inputs) {
 }
 
 // src/mister-clean-invocation-journal.ts
-import { appendFileSync, existsSync as existsSync13, mkdirSync as mkdirSync7, readFileSync as readFileSync18 } from "fs";
+import { appendFileSync, existsSync as existsSync14, mkdirSync as mkdirSync7, readFileSync as readFileSync18 } from "fs";
 import { createHash as createHash27, randomUUID as randomUUID7 } from "crypto";
 import { basename as basename16, dirname as dirname18, isAbsolute as isAbsolute23 } from "path";
 
 // src/sealed-segments.ts
-import { chmodSync as chmodSync3, existsSync as existsSync12, readFileSync as readFileSync17, renameSync as renameSync4, statSync as statSync6, writeFileSync as writeFileSync8 } from "fs";
+import { chmodSync as chmodSync3, existsSync as existsSync13, readFileSync as readFileSync17, renameSync as renameSync4, statSync as statSync6, writeFileSync as writeFileSync8 } from "fs";
 import { createHash as createHash26 } from "crypto";
 import { basename as basename15, dirname as dirname17, join as join19 } from "path";
 var SEGMENT_MANIFEST_RECORD_TYPE = "mister-clean.segment-manifest";
@@ -34340,7 +34295,7 @@ function emptyManifest() {
   return { record_type: SEGMENT_MANIFEST_RECORD_TYPE, schema_version: SEGMENT_MANIFEST_SCHEMA_VERSION, segments: [] };
 }
 function parseManifest2(layout) {
-  if (!existsSync12(layout.manifestPath)) return emptyManifest();
+  if (!existsSync13(layout.manifestPath)) return emptyManifest();
   let parsed;
   try {
     parsed = JSON.parse(utf83.decode(readSegmentFile(layout.manifestPath)));
@@ -34368,7 +34323,7 @@ function recordSealedSegment(layout, manifest2, ordinal, summarize, sealedAt) {
     const keyText = `${canonicalJson([...summary.keys].sort())}
 `;
     const keyPath = join19(layout.directory, keyFile);
-    if (existsSync12(keyPath)) chmodSync3(keyPath, 384);
+    if (existsSync13(keyPath)) chmodSync3(keyPath, 384);
     writeAtomically(keyPath, keyText, 384);
     chmodSync3(keyPath, 256);
     keyIndex = { file: keyFile, sha256: sha25613(new TextEncoder().encode(keyText)) };
@@ -34394,7 +34349,7 @@ function openSegments(layout, summarize, now = () => (/* @__PURE__ */ new Date()
   for (; ; ) {
     const ordinal = manifest2.segments.length + 1;
     const orphan = join19(layout.directory, layout.sealedFile(ordinal));
-    if (!existsSync12(orphan)) return manifest2;
+    if (!existsSync13(orphan)) return manifest2;
     chmodSync3(orphan, 256);
     manifest2 = recordSealedSegment(layout, manifest2, ordinal, summarize, now());
   }
@@ -34403,12 +34358,12 @@ function sealLiveSegmentIfFull(layout, input) {
   if (!Number.isInteger(input.maxSize) || input.maxSize <= 0) throw new SegmentStoreInvalidError("segment cap must be a positive integer number of bytes");
   const now = input.now ?? (() => (/* @__PURE__ */ new Date()).toISOString());
   const manifest2 = openSegments(layout, input.summarize, now);
-  if (!existsSync12(layout.livePath)) return false;
+  if (!existsSync13(layout.livePath)) return false;
   const size = statSync6(layout.livePath).size;
   if (size === 0 || size + input.incomingBytes <= input.maxSize) return false;
   const ordinal = manifest2.segments.length + 1;
   const sealedPath = join19(layout.directory, layout.sealedFile(ordinal));
-  if (existsSync12(sealedPath)) throw new SegmentStoreInvalidError(`refusing to overwrite sealed segment ${layout.sealedFile(ordinal)}`);
+  if (existsSync13(sealedPath)) throw new SegmentStoreInvalidError(`refusing to overwrite sealed segment ${layout.sealedFile(ordinal)}`);
   renameSync4(layout.livePath, sealedPath);
   chmodSync3(sealedPath, 256);
   input.betweenSealSteps?.();
@@ -34431,7 +34386,7 @@ function readSegmentKeys(layout, segment) {
   return keys;
 }
 function readLiveSegment(layout) {
-  return existsSync12(layout.livePath) ? utf83.decode(readSegmentFile(layout.livePath)) : "";
+  return existsSync13(layout.livePath) ? utf83.decode(readSegmentFile(layout.livePath)) : "";
 }
 
 // src/mister-clean-invocation-journal.ts
@@ -34551,7 +34506,7 @@ var AppendOnlyLocalMisterCleanInvocationJournal = class {
    * live segment only; whole-history checks belong to the reader. */
   #assertExistingIntegrity() {
     openSegments(this.#segments, summarizeJournalSegment);
-    const live = existsSync13(this.#path) ? readFileSync18(this.#path, "utf8") : "";
+    const live = existsSync14(this.#path) ? readFileSync18(this.#path, "utf8") : "";
     for (const { line, at } of journalSegmentLines(live, basename16(this.#path), true)) parseJournalLine(line, at);
   }
 };
@@ -34569,7 +34524,7 @@ function journalFromEnvironment(environment) {
 
 // src/closeout/finding-anchors.ts
 import { createHash as createHash28 } from "crypto";
-import { existsSync as existsSync14, readFileSync as readFileSync19, statSync as statSync7 } from "fs";
+import { existsSync as existsSync15, readFileSync as readFileSync19, statSync as statSync7 } from "fs";
 import { join as join20 } from "path";
 var RECEIPT_FAMILIES = PHASE_IDS;
 var ANCHOR_KINDS = ["line_content", "value_digest", "detail_digest", "whole_repo", "legacy", "file"];
@@ -34601,7 +34556,7 @@ function workingTreeBlobOids(repository, paths) {
   const regular = [...new Set(paths)].filter((path) => {
     const absolute2 = join20(repository, path);
     try {
-      return existsSync14(absolute2) && statSync7(absolute2).isFile();
+      return existsSync15(absolute2) && statSync7(absolute2).isFile();
     } catch {
       return false;
     }
@@ -34795,11 +34750,11 @@ function receiptFindingsFromAudit(family, audit, context) {
 }
 
 // src/closeout/second-pass.ts
-import { existsSync as existsSync16, readFileSync as readFileSync21, realpathSync as realpathSync12, statSync as statSync8 } from "fs";
+import { existsSync as existsSync17, readFileSync as readFileSync21, realpathSync as realpathSync12, statSync as statSync8 } from "fs";
 import { dirname as dirname20, join as join22, relative as relative20, resolve as resolve28, sep as sep20 } from "path";
 
 // src/run-receipt.ts
-import { appendFileSync as appendFileSync2, existsSync as existsSync15, mkdirSync as mkdirSync8, readFileSync as readFileSync20, realpathSync as realpathSync11, writeFileSync as writeFileSync9 } from "fs";
+import { appendFileSync as appendFileSync2, existsSync as existsSync16, mkdirSync as mkdirSync8, readFileSync as readFileSync20, realpathSync as realpathSync11, writeFileSync as writeFileSync9 } from "fs";
 import { createHash as createHash29, randomUUID as randomUUID8 } from "crypto";
 import { dirname as dirname19, isAbsolute as isAbsolute24, join as join21, relative as relative19, resolve as resolve27, sep as sep19 } from "path";
 var RUN_RECEIPT_RECORD_TYPE = "mister-clean.run-receipt";
@@ -35089,7 +35044,7 @@ var LocalRunReceiptStore = class {
   /** Read one receipt by id or by path; refuses anything that does not validate. */
   read(reference) {
     const path = reference.startsWith("mc-receipt:") ? this.#pathForId(reference) : resolve27(reference);
-    if (path === void 0 || !existsSync15(path)) throw new RunReceiptInvalidError([`receipt not found: ${reference}`]);
+    if (path === void 0 || !existsSync16(path)) throw new RunReceiptInvalidError([`receipt not found: ${reference}`]);
     let parsed;
     try {
       parsed = JSON.parse(readFileSync20(path, "utf8"));
@@ -35273,7 +35228,7 @@ function classifySecondPass(input) {
   return rows.sort((left, right) => left.family.localeCompare(right.family) || left.path.localeCompare(right.path) || left.fingerprint.localeCompare(right.fingerprint));
 }
 function captureReceiptSubject(root, options = {}) {
-  if (!existsSync16(resolve28(root)) || !statSync8(resolve28(root)).isDirectory()) return void 0;
+  if (!existsSync17(resolve28(root)) || !statSync8(resolve28(root)).isDirectory()) return void 0;
   const resolved = realpathSync12(resolve28(root));
   const toplevel = runGit2(resolved, ["rev-parse", "--show-toplevel"], [0, 128]);
   if (toplevel.status !== 0 || toplevel.stdout.length === 0) return void 0;
@@ -35340,10 +35295,10 @@ function runReadOnlyFamilies(capture, root, families, options = {}) {
 var LEGACY_BASELINE_FAMILIES = new Set(CLOSEOUT_PHASE_IDS);
 function legacyBaselineFromBundle(reference) {
   const path = resolve28(reference);
-  if (!existsSync16(path)) return void 0;
+  if (!existsSync17(path)) return void 0;
   const directory = statSync8(path).isDirectory() ? path : dirname20(path);
   const deltaPath = join22(directory, "regression-delta.json");
-  if (!existsSync16(deltaPath)) return void 0;
+  if (!existsSync17(deltaPath)) return void 0;
   const delta = JSON.parse(readFileSync21(deltaPath, "utf8"));
   const coverage = delta.detector_coverage;
   const executions = Array.isArray(coverage?.executions) ? coverage.executions : void 0;
@@ -35360,7 +35315,7 @@ function legacyBaselineFromBundle(reference) {
     const resultRef = execution.result_ref;
     const resultPath = typeof resultRef?.path === "string" ? join22(directory, resultRef.path) : void 0;
     let fingerprints;
-    if (resultPath !== void 0 && existsSync16(resultPath)) {
+    if (resultPath !== void 0 && existsSync17(resultPath)) {
       fingerprints = findingFingerprintsFromAudit(detectorId, JSON.parse(readFileSync21(resultPath, "utf8")));
     }
     fingerprints ??= Array.isArray(execution.finding_fingerprints) ? execution.finding_fingerprints : [];
@@ -35471,7 +35426,7 @@ function runSecondPass(input) {
 }
 
 // src/toolchain-pin.ts
-import { existsSync as existsSync17, readFileSync as readFileSync22 } from "fs";
+import { existsSync as existsSync18, readFileSync as readFileSync22 } from "fs";
 import { join as join23, resolve as resolve29 } from "path";
 var BUN_VERSION_FILE = ".bun-version";
 function runningBunVersion() {
@@ -35479,7 +35434,7 @@ function runningBunVersion() {
 }
 function readBunPin(root) {
   const path = join23(resolve29(root), BUN_VERSION_FILE);
-  if (!existsSync17(path)) return void 0;
+  if (!existsSync18(path)) return void 0;
   const version = readFileSync22(path, "utf8").trim();
   if (!/^\d+\.\d+\.\d+$/u.test(version)) throw new Error(`${BUN_VERSION_FILE} must hold one exact version, got ${JSON.stringify(version)}`);
   return version;
@@ -35531,8 +35486,8 @@ function inside2(root, candidate) {
   const rootPath = resolve30(root);
   const candidatePath = resolve30(candidate);
   const relation = relative21(
-    existsSync18(rootPath) ? realpathSync13(rootPath) : rootPath,
-    existsSync18(candidatePath) ? realpathSync13(candidatePath) : candidatePath
+    existsSync19(rootPath) ? realpathSync13(rootPath) : rootPath,
+    existsSync19(candidatePath) ? realpathSync13(candidatePath) : candidatePath
   );
   return relation === "" || !relation.startsWith(`..${sep21}`) && relation !== ".." && !relation.startsWith("/");
 }
@@ -35556,7 +35511,7 @@ async function runSemantic(args, io) {
     const json2 = removeFlag(args, "--json");
     assertNoArgs(args);
     if (inside2(repository, outputPath)) throw new UsageError("semantic v2 plan output must be outside the audited repository");
-    if (existsSync18(outputPath)) throw new UsageError("semantic v2 plan output already exists");
+    if (existsSync19(outputPath)) throw new UsageError("semantic v2 plan output already exists");
     const proposal = record4(readJson3(proposalsPath));
     const rawCases = record4(proposal?.cases);
     if (proposal?.record_type !== "mister-clean.semantic-case-proposals" || proposal.schema_version !== "1.0" || !rawCases) {
@@ -35736,7 +35691,7 @@ function runValidateRecordFile(kind, validate, summarize, path, args, io) {
     return 2;
   }
   const sidecarPath = sidecarOption ?? join24(dirname21(path), `${basename17(path, extname6(path))}.sha256`);
-  const sidecar = noSidecar || !existsSync18(sidecarPath) ? null : readFileSync23(sidecarPath, "utf8");
+  const sidecar = noSidecar || !existsSync19(sidecarPath) ? null : readFileSync23(sidecarPath, "utf8");
   const report = validate(bytes2, sidecar, { allowUnclosed: noSidecar });
   if (json) {
     io.stdout(JSON.stringify(report, null, 2));
@@ -35815,7 +35770,7 @@ async function runCustomerTestRun(args, io) {
   if (currentPath !== void 0 && !isRelativePath(currentPath)) throw new UsageError("--current-path must be a repository-relative path with no .. segment");
   try {
     const outPath = resolve30(out);
-    if (!existsSync18(dirname21(outPath))) throw new CustomerTestInputError(`${outPath}: the output directory does not exist`);
+    if (!existsSync19(dirname21(outPath))) throw new CustomerTestInputError(`${outPath}: the output directory does not exist`);
     const manifestPaths = focus !== void 0 ? discoverManifests(resolve30(consumer), focus) : [resolve30(manifest2)];
     const report = await runCustomerTests({
       consumer,
@@ -35969,7 +35924,7 @@ async function runDetect(args, io) {
   const listOnly = removeFlag(args, "--list");
   const json = removeFlag(args, "--json");
   assertNoArgs(args);
-  if (!existsSync18(root) || !statSync9(root).isDirectory()) {
+  if (!existsSync19(root) || !statSync9(root).isDirectory()) {
     io.stderr(`ERROR: not a directory: ${resolve30(root)}`);
     return 2;
   }
@@ -35985,7 +35940,7 @@ async function runDetect(args, io) {
   io.stdout(`detected: ${result.ecosystems.join(" ")}`);
   if (listOnly) return 0;
   const reference = join24(packageRoot(import.meta.url), "references", "stack-adapters.md");
-  if (!existsSync18(reference)) return 0;
+  if (!existsSync19(reference)) return 0;
   const text3 = readFileSync23(reference, "utf8");
   for (const ecosystem of result.ecosystems) {
     const header = `## ${ecosystem}`;
@@ -36156,7 +36111,7 @@ async function runManifest(args, io) {
   const result = packageSurface ? await nodeCloseoutEngine.generatePackageManifest(root) : await nodeCloseoutEngine.generateManifest(root);
   const path = join24(resolve30(root), "MANIFEST.sha256");
   if (check) {
-    if (!existsSync18(path) || readFileSync23(path, "utf8") !== result.content) {
+    if (!existsSync19(path) || readFileSync23(path, "utf8") !== result.content) {
       io.stderr("manifest: FAIL (MANIFEST.sha256 is stale)");
       return 1;
     }
@@ -36337,7 +36292,7 @@ function reportCanaryProblems(label, problems, io) {
 }
 function sidecarBeside(path) {
   const sidecarPath = join24(dirname21(path), `${basename17(path, extname6(path))}.sha256`);
-  return existsSync18(sidecarPath) ? readFileSync23(sidecarPath, "utf8") : null;
+  return existsSync19(sidecarPath) ? readFileSync23(sidecarPath, "utf8") : null;
 }
 function runCanaryCheck(args, io) {
   const policyPath = removeOption(args, "--policy", true);
@@ -36362,7 +36317,7 @@ function runCanaryCheck(args, io) {
     atlasBytes = readFileSync23(atlasPath);
     baselineSidecar = sidecarBeside(baselinePath);
     candidateSidecar = sidecarBeside(candidatePath);
-    ledgerText = existsSync18(ledgerPath) ? readFileSync23(ledgerPath, "utf8") : "";
+    ledgerText = existsSync19(ledgerPath) ? readFileSync23(ledgerPath, "utf8") : "";
   } catch (error) {
     io.stderr(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
     return 2;
@@ -36520,7 +36475,7 @@ async function runCli(argv2, io = defaultIO(), lifecycle2 = void 0, journal = vo
           });
           if (receipts !== void 0 && prepared !== void 0) {
             const bundle = prepared.bundleDirectory;
-            const results = CLOSEOUT_BUNDLE_FILES.filter((entry) => existsSync18(join24(bundle, entry.file))).map((entry) => ({ family: entry.family, result: readJson3(join24(bundle, entry.file)) }));
+            const results = CLOSEOUT_BUNDLE_FILES.filter((entry) => existsSync19(join24(bundle, entry.file))).map((entry) => ({ family: entry.family, result: readJson3(join24(bundle, entry.file)) }));
             const delta = record4(readJson3(join24(bundle, "regression-delta.json")));
             const baselineObject = record4(delta?.baseline_repository_object);
             const verdict = "NOT_CLEAN";
