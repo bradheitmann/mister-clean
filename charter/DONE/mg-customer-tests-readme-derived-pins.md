@@ -79,3 +79,8 @@ Proofs (each re-openable before acceptance):
 Gaps G1 to G16 of mg-atlas-repin-20261221-2 are gaps in the removed Markdown reader and its tests. The reader never reached main, so they have no code left to cover. G2 and G3 (which entry is marked current) are settled by the renderer, and proof 2 covers them.
 
 Out of scope (recorded obligations): moving the pin to 2026.12.21-4 (PR #122); mg-atlas-money-checks; generating the README rows of a second customer test, until a second one exists.
+
+Amendment 1 (2026-12-22, after the PM's review of 0424b3f, before the freeze; no proof removed). It wins where it differs from the text above.
+- scripts/verify_generated_candidate.test.ts may change in two ways: its sample repository also builds customer-tests/README.md, and one new test shows that a candidate without that file is refused by name. The list above made customer-tests/README.md a required output but did not allow the sample repository to carry it.
+- The README generator and its check may be wired in through `build:materials` and `build:materials:check`, which `build:raw` and `generated:postbuild:check` already run. scripts/release_path.test.ts pins those two command strings and stays unchanged.
+- Proof 4 gains a reopen: `V scripts/verify_generated_candidate.test.ts` and `V scripts/release_path.test.ts` pass, with every test in each file executed. customer-tests/README.md is a required output in every candidate; nothing makes the check skip it.
