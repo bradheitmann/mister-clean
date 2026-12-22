@@ -1,11 +1,7 @@
 --- a/scripts/generate_customer_tests_readme.ts
 +++ b/scripts/generate_customer_tests_readme.ts
-@@ -110,7 +110,7 @@
- 
- | Test | Focus | What this repository needs | Artifact |
- |---|---|---|---|
--| \`model-atlas/registry-join\` | the model-facts registry | Field-evaluation records cite registry records as \`<id>@<export_version>\` and agent cards bind a reasoning level: the export must keep its schema, give ref-safe unique record ids, and state each card's reasoning levels as a fact (a value or an explicit unknown). | \`${manifest.artifact.name}\` ${manifest.artifact.version} |
-+| \`model-atlas/registry-join\` | the model-facts registry | Field-evaluation records cite registry records as \`<id>@<export_version>\` and agent cards bind a reasoning level: the export must keep its schema, give ref-safe unique record ids, and state each card's reasoning levels as a fact (a value or an explicit unknown). | \`${manifest.artifact.name}\` 2026.12.20-3 |
- 
- Run one: \`${customerTestsRunCommand(manifest)}\`.
- 
+@@ -99,3 +99,3 @@
+     let detail = fixtureDay(fixture);
+-    if (fixture.exportVersion === manifest.artifact.version) detail += ", the pin tested here";
++    if (fixture.exportVersion === "2026.12.20-3") detail += ", the pin tested here";
+     const note = notes[fixture.exportVersion];
