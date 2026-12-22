@@ -28,7 +28,7 @@ export interface CustomerTestsReadmeFixture {
   readonly asOf: string;
 }
 
-export const CUSTOMER_TESTS_README_NOTES: Readonly<Record<string, string>> = Object.freeze({
+const CUSTOMER_TESTS_README_NOTES: Readonly<Record<string, string>> = Object.freeze({
   "2026.11.03-1": "deepseek-flash re-identified as deepseek-v4.1-flash",
   "2026.12.16-2": "2026.12.16-1 was an intermediate pin and is skipped",
   "2026.12.20-3": "schema `model-atlas.export/2`, which adds route tariff money; 2026.12.20-1 and 2026.12.20-2 were intermediate pins and are skipped",
