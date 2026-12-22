@@ -87,3 +87,8 @@ Proof 3 reads, replacing its text above:
    - mutant: a patch that moves one fallible step after the commit point makes the step-injection test for it leave visible evidence (RED).
 
 Proofs 1, 2 and 4 to 7 read as above. The finishAction failure paths stay out of scope except for the projection this amendment requires. Repair cycles: 1. QA attempts: 2. DEV seat: Factory Droid kimi-k3.1-pro high (the design seat); ABLATOR and QA as above, with QA's style verdict required for acceptance.
+
+Amendment 2 (2026-12-22, after the PM's review of 324f3a1, before the freeze; no proof removed).
+- charter/STATE.md may also differ, in its generated part only (between the two `charter: generated` markers). `charter check --strict` refuses a charter commit whose generated part is stale, so every dispatch and freeze commit refreshes it. The scope list above omitted it by the PM's mistake.
+- An action begun by an earlier release, whose planned row and active lane are already in the manifest, is refused by finishAction before anything is written, with an error that names the cause and says to finish it with that release. This is the only behaviour added to finishAction beyond Amendment 1.
+- "Their behaviour is otherwise unchanged" in Amendment 1 includes file modes, directory modes and write flags of prepare and native gate output when no journaled port is passed.
