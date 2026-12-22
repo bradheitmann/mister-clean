@@ -117,6 +117,23 @@ describe("derived readme", () => {
     expect(existsSync(outputPath)).toBe(true);
   });
 
+  it("derived readme: a fixture missing export_version reports the field and writes nothing", () => {
+    const root = mkdtempSync(join(tmpdir(), "derived-readme-invalid-fixture-"));
+    scratch.push(root);
+    cpSync(join(import.meta.dirname, "..", "customer-tests", "model-atlas"), join(root, "customer-tests", "model-atlas"), { recursive: true });
+    const fixtureRelative = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.12.16-2.json";
+    const fixturePath = join(root, fixtureRelative);
+    const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as { export_version?: string };
+    delete fixture.export_version;
+    writeFileSync(fixturePath, `${JSON.stringify(fixture, null, 2)}\n`);
+    const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
+    writeFileSync(outputPath, "keep these bytes\n");
+    const problems = generateCustomerTestsReadme(root, false);
+    expectProblem(problems, fixtureRelative, "export_version is <absent>", "expected a string");
+    expect(problems.join("\n")).not.toContain('"records"');
+    expect(readFileSync(outputPath, "utf8")).toBe("keep these bytes\n");
+  });
+
   it("derived readme: artifact.version must equal the pinned fixture export_version", () => {
     const manifest = withArtifact(manifestFor(baseFixture), { version: olderFixture.exportVersion });
     expectProblem(problemsFor(manifest, [baseFixture]), CUSTOMER_TESTS_MANIFEST_PATH, olderFixture.exportVersion, baseFixture.exportVersion);

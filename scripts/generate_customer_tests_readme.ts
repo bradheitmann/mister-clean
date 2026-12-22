@@ -11,7 +11,7 @@ import {
   validateManifestFile,
   type CustomerTestManifest,
 } from "../src/customer-test.js";
-import { isRecord } from "../src/eval-row.js";
+import { isRecord, typeName } from "../src/eval-row.js";
 
 export const CUSTOMER_TESTS_README_PATH = "customer-tests/README.md";
 export const CUSTOMER_TESTS_MANIFEST_PATH = "customer-tests/model-atlas/registry-join.json";
@@ -173,8 +173,17 @@ function readFixtures(rootPath: string): { readonly fixtures: readonly CustomerT
       problems.push(`${path}: ${error instanceof Error ? error.message : String(error)}; expected readable JSON`);
       continue;
     }
-    if (!isRecord(value) || typeof value.schema !== "string" || typeof value.export_version !== "string" || typeof value.as_of !== "string") {
-      problems.push(`${path}: expected string fields schema, export_version and as_of; found ${shown(value)}`);
+    if (!isRecord(value)) {
+      problems.push(`${path}: expected an object with string fields schema, export_version and as_of; found ${typeName(value)}`);
+      continue;
+    }
+    if (typeof value.schema !== "string" || typeof value.export_version !== "string" || typeof value.as_of !== "string") {
+      const fields = [["schema", value.schema], ["export_version", value.export_version], ["as_of", value.as_of]] as const;
+      for (const [field, fieldValue] of fields) {
+        if (typeof fieldValue !== "string") {
+          problems.push(`${path}: ${field} is ${fieldValue === undefined ? "<absent>" : typeName(fieldValue)}; expected a string`);
+        }
+      }
       continue;
     }
     fixtures.push({ path, schema: value.schema, exportVersion: value.export_version, asOf: value.as_of });
