@@ -1,7 +1,7 @@
 {
-  "base_commit": "c4b3e77bab6a818f4948520cfac28b45ae266eac",
-  "brief_sha256": "2ea91ea232cf1e3884f84bc09df062759909b8c3ecfa23142d573356dba1baca",
-  "done_sha256": "6df538c51aa71a1e478795d2c56892fc6b4aab3c4adb86213872662beb5d5a2b",
+  "base_commit": "e84b9e42398ad9e54aa870806195ede5207f17ab",
+  "brief_sha256": "36e087788d9fd3cc62f3576929ac92f6f928be1f804762a2562f6fb459f4434e",
+  "done_sha256": "d1002908ff7fb5b463c3b6a6c30307672abeb1a4291296052106e6eeab5e97a1",
   "owner": "PM-MISTER-CLEAN",
   "schema_version": "charter.dispatch/1",
   "slice": "mg-mcp-prompt-default-audit",
