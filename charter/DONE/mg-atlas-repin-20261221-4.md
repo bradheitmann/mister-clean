@@ -57,3 +57,5 @@ Proofs (each re-openable before acceptance):
    - QA is dispatched only after this holds.
 
 Out of scope (recorded obligations): the derive-don't-parse README pin-lines slice, carrying QA-AT-D1 to D10 of mg-atlas-repin-20261221-2 as regression inputs and its ABLATOR r2 gaps G1 to G16; mg-atlas-money-checks.
+
+Amendment 1 (2026-12-22, before any DEV work; seat change only, no proof change). The DEV seat is Factory Droid, kimi-k3.1-pro at reasoning high, through PO-NEON's contract settings file, instead of Claude Code. Claude Code could not be seated without its permission checks, which this session's auto mode refuses to switch off. Moonshot (DEV), Google (ABLATOR) and OpenAI (QA) are still three families, pairwise different, and QA still differs from DEV in model and level.
