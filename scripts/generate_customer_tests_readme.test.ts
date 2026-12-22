@@ -428,26 +428,33 @@ describe("derived readme repair", () => {
   });
 
   it("derived readme: an invalid byte that decodes as U+FFFD is refused with differing hex", () => {
-    const root = scratchModelAtlas("derived-readme-invalid-byte-");
-    const manifestPath = join(root, CUSTOMER_TESTS_MANIFEST_PATH);
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as { run: { argv: string[] } };
-    manifest.run.argv[1] = manifest.run.argv[1]!.replace("registry-join.ts", "registry\uFFFDjoin.ts");
-    writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+    const rendered = renderCustomerTestsReadme(manifestFor(baseFixture), [baseFixture], {
+      [baseFixture.exportVersion]: "a note with \uFFFD",
+    });
+    const expected = Buffer.from(rendered, "utf8");
+    const offset = expected.indexOf(Buffer.from("\uFFFD", "utf8"));
+    expect(offset).toBeGreaterThanOrEqual(0);
+    const actual = Buffer.concat([
+      expected.subarray(0, offset),
+      Buffer.from([0xff]),
+      expected.subarray(offset + 3),
+    ]);
+    const difference = customerTestsReadmeDifference(actual, expected);
+    expect(difference).toContain(`${CUSTOMER_TESTS_README_PATH}:15:`);
+    expect(difference).toContain("expected differing bytes efbfbd, found differing bytes ff");
+  });
+
+  it("derived readme: check mode refuses one committed README byte changed to FF", () => {
+    const root = scratchModelAtlas("derived-readme-file-invalid-byte-");
     expect(writeCustomerTestsReadme(root)).toEqual([]);
     const outputPath = join(root, CUSTOMER_TESTS_README_PATH);
     const bytes = readFileSync(outputPath);
-    const offset = bytes.indexOf(Buffer.from("\uFFFD", "utf8"));
-    expect(offset).toBeGreaterThanOrEqual(0);
-    writeFileSync(outputPath, Buffer.concat([
-      bytes.subarray(0, offset),
-      Buffer.from([0xff]),
-      bytes.subarray(offset + 3),
-    ]));
+    bytes[0] = 0xff;
+    writeFileSync(outputPath, bytes);
     const problems = checkCustomerTestsReadme(root);
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toContain(`${CUSTOMER_TESTS_README_PATH}:11:`);
-    expect(problems[0]).toContain("efbfbd");
-    expect(problems[0]).toContain("ff");
+    expect(problems[0]).toContain(`${CUSTOMER_TESTS_README_PATH}:1:`);
+    expect(problems[0]).toContain(CUSTOMER_TESTS_README_COMMAND);
   });
 
   it("derived readme: an unreadable manifest and two bad fixtures are all reported", () => {
@@ -526,7 +533,7 @@ describe("derived readme repair", () => {
       fixture.as_of = "2026-02-30T00:00:00Z";
     });
     const versionNeed = "expected YYYY.MM.DD-N with a real calendar day and N from 1 to 999999999 with no leading zero";
-    const dayNeed = "expected a real calendar day in YYYY-MM-DD form at the start";
+    const dayNeed = "expected a whole timestamp accepted by the record profile; its first ten characters are a real calendar day in YYYY-MM-DD form";
     expect(writeCustomerTestsReadme(root)).toEqual([
       `${first}: export_version is "2026.02.30-01"; ${versionNeed}`,
       `${first}: file name is "model-atlas.export-2026.11.02-3.json"; expected "model-atlas.export-2026.02.30-01.json" to carry its export_version`,
@@ -590,5 +597,77 @@ describe("derived readme repair", () => {
     const packageJson = JSON.parse(readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8")) as { scripts: Record<string, string> };
     expect(packageJson.scripts["build:customer-tests-readme"]).toBe(CUSTOMER_TESTS_README_COMMAND);
     expect(packageJson.scripts["build:customer-tests-readme:check"]).toBe(`${CUSTOMER_TESTS_README_COMMAND} --check`);
+  });
+});
+
+describe("derived readme follow-up exactness", () => {
+  it.each([
+    "2026/11/03",
+    "2026x11y03",
+    "2026-11-0399",
+    "2026-11-03",
+  ])("derived readme: as_of %s must be a whole record timestamp", (asOf) => {
+    const root = scratchModelAtlas("derived-readme-whole-as-of-");
+    const relative = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.11.03-1.json";
+    changeFixture(root, relative, (fixture) => {
+      fixture.as_of = asOf;
+    });
+    const problems = writeCustomerTestsReadme(root);
+    expectProblem(problems, relative, `as_of is ${JSON.stringify(asOf)}`, "record profile");
+  });
+
+  it.each([
+    { name: "no-break space", value: "registry join.ts" },
+    { name: "line separator", value: "registry join.ts" },
+    { name: "right-to-left override", value: "registry‮join.ts" },
+  ])("derived readme: argument $name is not an ASCII display word", ({ value }) => {
+    const manifest = manifestFor(baseFixture);
+    const changed = {
+      ...manifest,
+      run: { ...manifest.run, argv: ["bun", value, PLACEHOLDER_ARTIFACT, PLACEHOLDER_SHA256] },
+    };
+    const problems = customerTestsReadmeProblems(changed, fixtureReadFor([baseFixture]), {});
+    expectProblem(problems, CUSTOMER_TESTS_MANIFEST_PATH, "run.argv[1]", "ASCII letters, digits and _@%+=:,./-");
+  });
+
+  it.each([
+    { name: "pipe and backtick", value: "a|b`c" },
+    { name: "newline", value: "a\nb" },
+    { name: "non-ASCII", value: "model-atlas.export/ü" },
+    { name: "empty", value: "" },
+  ])("derived readme: schema $name is refused by fixture path and value", ({ value }) => {
+    const decoded = decodeCustomerTestsReadmeFixture(baseFixture.path, {
+      schema: value,
+      export_version: baseFixture.exportVersion,
+      as_of: "2027-01-02T00:00:00Z",
+    });
+    expect(decoded.fixture).toBeNull();
+    expectProblem(decoded.problems, baseFixture.path, `schema is ${JSON.stringify(value)}`, "ASCII letters, digits and _@%+=:,./-");
+  });
+
+  it("derived readme: an invalid UTF-8 byte after fixture JSON is named as UTF-8", () => {
+    const root = scratchModelAtlas("derived-readme-utf8-after-json-");
+    const relative = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.11.03-1.json";
+    const path = join(root, relative);
+    writeFileSync(path, Buffer.concat([readFileSync(path), Buffer.from([0xff])]));
+    const problems = writeCustomerTestsReadme(root);
+    expectProblem(problems, relative, "valid UTF-8", "valid UTF-8");
+  });
+
+  it("derived readme: an invalid UTF-8 byte inside a fixture string is named as UTF-8", () => {
+    const root = scratchModelAtlas("derived-readme-utf8-inside-string-");
+    const relative = "customer-tests/model-atlas/fixtures/model-atlas.export-2026.11.03-1.json";
+    const path = join(root, relative);
+    const bytes = readFileSync(path);
+    const offset = bytes.indexOf(Buffer.from("model-atlas.export/1", "ascii"));
+    expect(offset).toBeGreaterThanOrEqual(0);
+    const changed = Buffer.concat([
+      bytes.subarray(0, offset + "model-atlas.export/".length),
+      Buffer.from([0xff]),
+      bytes.subarray(offset + "model-atlas.export/1".length),
+    ]);
+    writeFileSync(path, changed);
+    const problems = writeCustomerTestsReadme(root);
+    expectProblem(problems, relative, "valid UTF-8", "valid UTF-8");
   });
 });

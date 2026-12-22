@@ -22,9 +22,11 @@ export const CUSTOMER_TESTS_README_MAX_SEQUENCE = 999999999;
 const FIXTURES_PATH = "customer-tests/model-atlas/fixtures";
 const FIXTURE_PREFIX = "model-atlas.export-";
 const VERSION_PATTERN = /^(\d{4})\.(\d{2})\.(\d{2})-(\d+)$/u;
-const SHELL_WORD_PATTERN = /^[A-Za-z0-9_@%+=:,./\u0080-\u{10FFFF}-]+$/u;
+const README_DISPLAY_WORD_PATTERN = /^[A-Za-z0-9_@%+=:,./-]+$/u;
+const README_DISPLAY_WORD_NEED = "one README display word using ASCII letters, digits and _@%+=:,./-";
+const FIXTURE_UTF8_DECODER = new TextDecoder("utf-8", { fatal: true });
 const VERSION_NEED = `expected YYYY.MM.DD-N with a real calendar day and N from 1 to ${CUSTOMER_TESTS_README_MAX_SEQUENCE} with no leading zero`;
-const DAY_NEED = "expected a real calendar day in YYYY-MM-DD form at the start";
+const DAY_NEED = "expected a whole timestamp accepted by the record profile; its first ten characters are a real calendar day in YYYY-MM-DD form";
 
 interface CalendarDay {
   readonly year: number;
@@ -88,8 +90,14 @@ function parseVersion(version: string): ParsedVersion | undefined {
 }
 
 function parseAsOfDay(asOf: string): CalendarDay | undefined {
+  if (!isTimestamp(asOf, "record")) return undefined;
   const text = asOf.slice(0, 10);
-  return calendarDay(text.slice(0, 4), text.slice(5, 7), text.slice(8, 10));
+  return {
+    year: Number(text.slice(0, 4)),
+    month: Number(text.slice(5, 7)),
+    day: Number(text.slice(8, 10)),
+    text,
+  };
 }
 
 function compareVersions(left: ParsedVersion, right: ParsedVersion): number {
@@ -122,6 +130,9 @@ export function decodeCustomerTestsReadmeFixture(path: string, value: unknown): 
   const schema = typeof value.schema === "string" ? value.schema : undefined;
   const declaredVersion = typeof value.export_version === "string" ? value.export_version : null;
   const asOf = typeof value.as_of === "string" ? value.as_of : undefined;
+  if (schema !== undefined && !README_DISPLAY_WORD_PATTERN.test(schema)) {
+    problems.push(`${path}: schema is ${shown(schema)}; expected ${README_DISPLAY_WORD_NEED}`);
+  }
   let version: ParsedVersion | undefined;
   if (declaredVersion !== null) {
     version = parseVersion(declaredVersion);
@@ -146,9 +157,9 @@ function customerTestsRunCommandProblems(manifest: CustomerTestManifest): string
     if (argument === PLACEHOLDER_SHA256) return;
     const resolved = argument === PLACEHOLDER_ARTIFACT ? manifest.fixture : argument;
     if (resolved === null) return;
-    if (!SHELL_WORD_PATTERN.test(resolved)) {
+    if (!README_DISPLAY_WORD_PATTERN.test(resolved)) {
       const seen = argument === PLACEHOLDER_ARTIFACT ? `${shown(argument)} as ${shown(resolved)}` : shown(argument);
-      problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: run.argv[${index}] is ${seen}; expected one shell word without whitespace or shell metacharacters`);
+      problems.push(`${CUSTOMER_TESTS_MANIFEST_PATH}: run.argv[${index}] is ${seen}; expected one shell word, ${README_DISPLAY_WORD_NEED}`);
     }
   });
   return problems;
@@ -321,9 +332,25 @@ function readFixtures(rootPath: string): CustomerTestsReadmeFixtureRead {
   }
   for (const name of names.sort()) {
     const path = `${FIXTURES_PATH}/${name}`;
+    let bytes: Buffer;
+    try {
+      bytes = readFileSync(join(rootPath, path));
+    } catch (error) {
+      problems.push(`${path}: ${error instanceof Error ? error.message : String(error)}; expected readable JSON`);
+      presence.push({ path, declaredVersion: null });
+      continue;
+    }
+    let text: string;
+    try {
+      text = FIXTURE_UTF8_DECODER.decode(bytes);
+    } catch (error) {
+      problems.push(`${path}: ${error instanceof Error ? error.message : String(error)}; expected valid UTF-8`);
+      presence.push({ path, declaredVersion: null });
+      continue;
+    }
     let value: unknown;
     try {
-      value = JSON.parse(readFileSync(join(rootPath, path), "utf8"));
+      value = JSON.parse(text);
     } catch (error) {
       problems.push(`${path}: ${error instanceof Error ? error.message : String(error)}; expected readable JSON`);
       presence.push({ path, declaredVersion: null });

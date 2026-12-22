@@ -1,6 +1,6 @@
 --- a/scripts/generate_customer_tests_readme.ts
 +++ b/scripts/generate_customer_tests_readme.ts
-@@ -224,17 +224,11 @@
+@@ -235,17 +235,11 @@
      const comparisons = [
        ["artifact.version", manifest.artifact.version, pinned.exportVersion],
        ["artifact.name", manifest.artifact.name, pinned.schema],
