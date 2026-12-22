@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -25,11 +26,13 @@ import { copyIsolatedPnpmTree } from "./release_capsule.ts";
 
 export type GeneratedCandidateKind = "worktree" | "staged";
 
+const CUSTOMER_TESTS_README = "customer-tests/README.md";
+const CUSTOMER_TESTS_README_GENERATOR = "scripts/generate_customer_tests_readme.ts";
 const GENERATED_OUTPUTS = Object.freeze([
   "assets/codebase-state-dashboard/model-scorecard-interactions.js",
   "assets/codebase-state-dashboard/model-scorecard.html",
   "bin/mister-clean.js",
-  "customer-tests/README.md",
+  CUSTOMER_TESTS_README,
   "MANIFEST.sha256",
 ]);
 
@@ -128,7 +131,7 @@ function initializeCandidateGit(destination: string): void {
 }
 
 function outputSignatures(root: string): readonly OutputSignature[] {
-  return GENERATED_OUTPUTS.map((path) => {
+  return GENERATED_OUTPUTS.filter((path) => path !== CUSTOMER_TESTS_README || existsSync(join(root, CUSTOMER_TESTS_README_GENERATOR))).map((path) => {
     const absolute = join(root, path);
     const metadata = lstatSync(absolute);
     if (!metadata.isFile() || metadata.isSymbolicLink()) {
