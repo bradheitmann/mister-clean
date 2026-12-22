@@ -1,6 +1,7 @@
 /** Atomic bundle storage, digest-bound evidence, and lifecycle lock custody. */
 import { createHash, randomUUID } from "node:crypto";
 import {
+  type Stats,
   closeSync,
   copyFileSync,
   existsSync,
@@ -53,6 +54,7 @@ export interface EvidenceDirectoryOptions {
 
 export interface EvidenceWritePort {
   readonly stagingDirectory: string | undefined;
+  recordLock(entry: EvidenceJournalEntry): void;
   createStaging(actionRoot: string): string;
   mkdir(path: string, options?: EvidenceDirectoryOptions): void;
   open(path: string, options?: EvidenceFileOptions): EvidenceOpenFile;
@@ -72,16 +74,52 @@ export interface ActionBeginPort {
   runAsync<T>(step: BeginActionStep, operation: () => Promise<T>): Promise<T>;
 }
 
-interface EvidenceJournalFile {
+export interface EvidenceJournalEntry {
   readonly path: string;
   readonly dev: number;
   readonly ino: number;
+  readonly kind: "file" | "directory" | "lock";
   sha256?: string;
 }
 
+
+function journalEntry(path: string, kind: EvidenceJournalEntry["kind"], identity: Stats = lstatSync(path)): EvidenceJournalEntry {
+  return { path, dev: identity.dev, ino: identity.ino, kind };
+}
+
+function isMissing(error: unknown): boolean {
+  return Boolean(error && typeof error === "object" && "code" in error && error.code === "ENOENT");
+}
+
+function checkJournalEntry(entry: EvidenceJournalEntry, action: string, allowMissing = false): boolean {
+  let identity: Stats;
+  try {
+    identity = lstatSync(entry.path);
+  } catch (error) {
+    if (allowMissing && isMissing(error)) return false;
+    throw error;
+  }
+  const kindMatches = entry.kind === "directory" ? identity.isDirectory() : identity.isFile();
+  if (!kindMatches || identity.dev !== entry.dev || identity.ino !== entry.ino) {
+    throw new Error(`${action} refuses a changed journal ${entry.kind}: ${entry.path}`);
+  }
+  return true;
+}
+
+function pathPresent(path: string): boolean {
+  try {
+    lstatSync(path);
+    return true;
+  } catch (error) {
+    if (isMissing(error)) return false;
+    throw error;
+  }
+}
+
 class FileEvidenceWritePort implements EvidenceWritePort {
-  private readonly files: EvidenceJournalFile[] = [];
-  private readonly directories: string[] = [];
+  private readonly files: EvidenceJournalEntry[] = [];
+  private readonly directories: EvidenceJournalEntry[] = [];
+  private lock: EvidenceJournalEntry | undefined;
   private staging?: string;
   private stagingParent?: string;
   private published = false;
@@ -92,6 +130,10 @@ class FileEvidenceWritePort implements EvidenceWritePort {
     return this.staging;
   }
 
+  recordLock(entry: EvidenceJournalEntry): void {
+    if (this.journaled) this.lock = entry;
+  }
+
   createStaging(actionRoot: string): string {
     if (this.staging) throw new Error(`evidence staging already exists: ${this.staging}`);
     const parent = dirname(actionRoot);
@@ -99,7 +141,7 @@ class FileEvidenceWritePort implements EvidenceWritePort {
     this.mkdir(parent);
     const staging = mkdtempSync(join(parent, `.${basename(actionRoot)}.staging-`));
     this.staging = staging;
-    if (this.journaled) this.directories.push(staging);
+    if (this.journaled) this.directories.push(journalEntry(staging, "directory"));
     chmodSync(staging, 0o700);
     return staging;
   }
@@ -118,12 +160,8 @@ class FileEvidenceWritePort implements EvidenceWritePort {
       current = parent;
     }
     for (const directory of missing) {
-      try {
-        mkdirSync(directory, { mode: 0o700 });
-        this.directories.push(directory);
-      } catch (error) {
-        if (!statSync(directory).isDirectory()) throw error;
-      }
+      mkdirSync(directory, { mode: 0o700 });
+      this.directories.push(journalEntry(directory, "directory"));
     }
   }
 
@@ -134,7 +172,7 @@ class FileEvidenceWritePort implements EvidenceWritePort {
       ? openSync(path, "wx", 0o600)
       : openSync(path, options?.flag ?? "w", options?.mode ?? 0o666);
     const identity = fstatSync(descriptor);
-    const entry: EvidenceJournalFile = { path, dev: identity.dev, ino: identity.ino };
+    const entry = journalEntry(path, "file", identity);
     if (this.journaled) this.files.push(entry);
     let open = true;
     return {
@@ -187,6 +225,9 @@ class FileEvidenceWritePort implements EvidenceWritePort {
 
   publish(actionRoot: string): void {
     if (!this.staging) throw new Error("evidence staging has not been created");
+    const entry = this.directories.find((candidate) => candidate.path === this.staging);
+    if (!entry) throw new Error(`evidence staging has no recorded identity: ${this.staging}`);
+    checkJournalEntry(entry, "evidence publication");
     symlinkSync(relative(dirname(actionRoot), this.staging), actionRoot);
     this.published = true;
   }
@@ -194,32 +235,44 @@ class FileEvidenceWritePort implements EvidenceWritePort {
   cleanup(): void {
     if (this.published || (!this.staging && !this.stagingParent)) return;
     const errors: unknown[] = [];
+    const unowned = new Set<string>();
     for (const file of [...this.files].reverse()) {
+      let owned = false;
       try {
-        const identity = lstatSync(file.path);
-        if (!identity.isFile() || identity.dev !== file.dev || identity.ino !== file.ino) {
-          throw new Error(`evidence cleanup refuses a changed journal file: ${file.path}`);
-        }
+        checkJournalEntry(file, "evidence cleanup");
         if (file.sha256 !== undefined && this.digest(file.path) !== file.sha256) {
           throw new Error(`evidence cleanup refuses a digest-changed journal file: ${file.path}`);
         }
+        owned = true;
         this.unlink(file.path);
       } catch (error) {
+        if (!owned) unowned.add(file.path);
         errors.push(error);
       }
     }
-    for (const directory of [...this.directories].sort((left, right) => right.length - left.length)) {
+    for (const directory of [...this.directories].sort((left, right) => right.path.length - left.path.length)) {
+      let owned = false;
       try {
-        this.rmdir(directory);
+        checkJournalEntry(directory, "evidence cleanup");
+        owned = true;
+        this.rmdir(directory.path);
       } catch (error) {
-        if (directory === this.stagingParent && isDirectoryNotEmpty(error)) continue;
+        if (!owned) unowned.add(directory.path);
+        if (directory.path === this.stagingParent && isDirectoryNotEmpty(error)) continue;
         errors.push(error);
       }
     }
     if (errors.length > 0) {
-      const message = this.staging
-        ? `evidence cleanup left unremoved staging at ${this.staging}`
-        : `evidence cleanup failed at ${this.stagingParent ?? "unknown"}`;
+      const remaining: string[] = [];
+      for (const entry of [...this.files, ...this.directories]) {
+        try {
+          if (pathPresent(entry.path)) remaining.push(entry.path);
+        } catch (error) {
+          errors.push(error);
+          remaining.push(`${entry.path} (status unknown)`);
+        }
+      }
+      const message = `evidence cleanup remaining paths: ${remaining.join(", ") || "none"}; paths no longer owned: ${[...unowned].join(", ") || "none"}`;
       throw new AggregateError(errors, message);
     }
   }
@@ -233,7 +286,13 @@ class FileEvidenceWritePort implements EvidenceWritePort {
   }
 
   releaseLock(path: string): void {
-    rmSync(path, { force: true });
+    if (!this.journaled) {
+      rmSync(path, { force: true });
+      return;
+    }
+    if (!this.lock || this.lock.path !== path) throw new Error(`action lock has no recorded identity: ${path}`);
+    if (checkJournalEntry(this.lock, "action lock release", true)) unlinkSync(path);
+    this.lock = undefined;
   }
 
   private requireWritablePath(path: string): void {
@@ -457,9 +516,10 @@ export function writeExclusive(
   path: string,
   value: unknown,
   operations: ExclusiveWriteOperations = defaultExclusiveWriteOperations,
-): void {
+): EvidenceJournalEntry {
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   const descriptor = openSync(path, "wx", 0o600);
+  const entry = journalEntry(path, "lock", fstatSync(descriptor));
   const failures: unknown[] = [];
   try {
     operations.write(descriptor, jsonBytes(value));
@@ -471,9 +531,9 @@ export function writeExclusive(
   } catch (error) {
     failures.push(error);
   }
-  if (failures.length === 0) return;
+  if (failures.length === 0) return entry;
   try {
-    unlinkSync(path);
+    if (checkJournalEntry(entry, "action lock cleanup", true)) unlinkSync(path);
   } catch (error) {
     throw new AggregateError([...failures, error], `action lock cleanup failed: ${path}`);
   }

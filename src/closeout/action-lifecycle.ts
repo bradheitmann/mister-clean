@@ -1028,7 +1028,7 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
       acquired_at: openedAt,
     }));
     port.run("S10", () => {
-      writeExclusive(lockFile as string, lock);
+      evidence.recordLock(writeExclusive(lockFile as string, lock));
       lockAcquired = true;
     });
     staging = port.run("S11", () => evidence.createStaging(actionRoot));
