@@ -1190,8 +1190,7 @@ describe("public action evidence lifecycle", () => {
       now: () => new Date("2026-08-26T13:00:00.000Z"),
     });
     const key = debtKey(prepared.bundleDirectory);
-    const canonicalPaths = ["closeout-report.json", "action-manifest.json", "closure-bundle.json"];
-    const before = new Map(canonicalPaths.map((name) => [name, readFileSync(join(prepared.bundleDirectory, name))]));
+    const before = canonicalBytes(prepared.bundleDirectory);
 
     await beginAction({
       bundleDirectory: prepared.bundleDirectory,
@@ -1204,9 +1203,7 @@ describe("public action evidence lifecycle", () => {
       now: () => new Date("2026-08-26T13:05:00.000Z"),
     });
 
-    for (const name of canonicalPaths) {
-      expect(readFileSync(join(prepared.bundleDirectory, name))).toEqual(before.get(name));
-    }
+    expectCanonicalUnchanged(prepared.bundleDirectory, before);
     const actionRoot = join(prepared.bundleDirectory, "action-evidence", "pay-planning");
     expect(lstatSync(actionRoot).isSymbolicLink()).toBe(true);
     const link = readlinkSync(actionRoot);
@@ -1250,7 +1247,7 @@ describe("public action evidence lifecycle", () => {
       }
       for (const child of Object.values(record)) visit(child);
     };
-    for (const name of [...canonicalPaths, "regression-delta.json", "action-evidence/pay-planning/lifecycle.json"]) {
+    for (const name of [...CANONICAL_OUTPUTS, "regression-delta.json", "action-evidence/pay-planning/lifecycle.json"]) {
       visit(json(join(prepared.bundleDirectory, name)));
     }
     expect(checked.length).toBeGreaterThan(0);
