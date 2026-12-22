@@ -12,6 +12,7 @@ import {
   type CustomerTestManifest,
 } from "../src/customer-test.js";
 import { isRecord, typeName } from "../src/eval-row.js";
+import { isTimestamp } from "../src/timestamp.js";
 
 export const CUSTOMER_TESTS_README_PATH = "customer-tests/README.md";
 export const CUSTOMER_TESTS_MANIFEST_PATH = "customer-tests/model-atlas/registry-join.json";
@@ -21,7 +22,6 @@ export const CUSTOMER_TESTS_README_MAX_SEQUENCE = 999999999;
 const FIXTURES_PATH = "customer-tests/model-atlas/fixtures";
 const FIXTURE_PREFIX = "model-atlas.export-";
 const VERSION_PATTERN = /^(\d{4})\.(\d{2})\.(\d{2})-(\d+)$/u;
-const AS_OF_DAY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})/u;
 const SHELL_WORD_PATTERN = /^[A-Za-z0-9_@%+=:,./\u0080-\u{10FFFF}-]+$/u;
 const VERSION_NEED = `expected YYYY.MM.DD-N with a real calendar day and N from 1 to ${CUSTOMER_TESTS_README_MAX_SEQUENCE} with no leading zero`;
 const DAY_NEED = "expected a real calendar day in YYYY-MM-DD form at the start";
@@ -70,13 +70,9 @@ function shown(value: string | null | undefined): string {
 }
 
 function calendarDay(yearText: string, monthText: string, dayText: string): CalendarDay | undefined {
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  const lengths = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-  if (month < 1 || month > 12 || day < 1 || day > lengths[month - 1]!) return undefined;
-  return { year, month, day, text: `${yearText}-${monthText}-${dayText}` };
+  const text = `${yearText}-${monthText}-${dayText}`;
+  if (!isTimestamp(`${text}T00:00:00Z`, "record")) return undefined;
+  return { year: Number(yearText), month: Number(monthText), day: Number(dayText), text };
 }
 
 function parseVersion(version: string): ParsedVersion | undefined {
@@ -92,8 +88,8 @@ function parseVersion(version: string): ParsedVersion | undefined {
 }
 
 function parseAsOfDay(asOf: string): CalendarDay | undefined {
-  const match = AS_OF_DAY_PATTERN.exec(asOf);
-  return match === null ? undefined : calendarDay(match[1]!, match[2]!, match[3]!);
+  const text = asOf.slice(0, 10);
+  return calendarDay(text.slice(0, 4), text.slice(5, 7), text.slice(8, 10));
 }
 
 function compareVersions(left: ParsedVersion, right: ParsedVersion): number {

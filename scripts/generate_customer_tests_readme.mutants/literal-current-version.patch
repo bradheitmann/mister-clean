@@ -1,6 +1,6 @@
 --- a/scripts/generate_customer_tests_readme.ts
 +++ b/scripts/generate_customer_tests_readme.ts
-@@ -172,12 +172,12 @@
+@@ -168,12 +168,12 @@
    manifest: CustomerTestManifest,
    fixtures: readonly CustomerTestsReadmeFixture[],
    notes: Readonly<Record<string, string>> = CUSTOMER_TESTS_README_NOTES,
