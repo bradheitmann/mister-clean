@@ -355,18 +355,6 @@ function actionCoordination(
   };
 }
 
-function writeActionEvidence(
-  context: BundleContext,
-  writer: ActionEvidenceWriter,
-  path: string,
-  record: JsonObject,
-): JsonObject {
-  return writeEvidenceRecord(context, path, record, {
-    evidence: writer.evidence,
-    absolutePath: writer.absolutePath(path),
-  });
-}
-
 function finishCoordination(
   manifest: JsonObject,
   laneId: string,
@@ -1066,12 +1054,13 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
         throw new Error("repository object or named branch changed while capturing the action hygiene boundary");
       }
     });
-    const beforeHygieneRef = port.run("S15", () => writeActionEvidence(
-      context,
-      writer as ActionEvidenceWriter,
-      `action-evidence/${options.id}/hygiene/before.json`,
-      beforeHygiene as unknown as JsonObject,
-    ));
+    const beforeHygieneRef = port.run("S15", () => {
+      const path = `action-evidence/${options.id}/hygiene/before.json`;
+      return {
+        path,
+        sha256: evidence.write((writer as ActionEvidenceWriter).absolutePath(path), jsonBytes(beforeHygiene)),
+      };
+    });
     const frozenInputs = port.run("S16", () => ({
       publicSafety: originalInputPath(context, "public_safety", "public_safety_denylist"),
       semantic: originalInputPath(context, "semantic_boundary", "semantic_probe_manifest"),
@@ -1171,11 +1160,11 @@ export async function beginAction(options: ActionBeginOptions): Promise<ActionLi
     ));
     port.run("S24", () => {
       const [record] = assigned.records;
-      writeActionEvidence(context, writer as ActionEvidenceWriter, record.path, record.record);
+      evidence.write((writer as ActionEvidenceWriter).absolutePath(record.path), jsonBytes(record.record));
     });
     port.run("S25", () => {
       const [, record] = assigned.records;
-      writeActionEvidence(context, writer as ActionEvidenceWriter, record.path, record.record);
+      evidence.write((writer as ActionEvidenceWriter).absolutePath(record.path), jsonBytes(record.record));
     });
     const action: JsonObject = port.run("S26", () => ({
       id: options.id,

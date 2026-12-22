@@ -355,11 +355,7 @@ export function writeEvidenceRecord(
   context: BundleContext,
   path: string,
   record: JsonObject,
-  write?: { readonly evidence: EvidenceWritePort; readonly absolutePath: string },
 ): JsonObject {
-  if (write) {
-    return { path, sha256: write.evidence.write(write.absolutePath, jsonBytes(record)) };
-  }
   const absolute = resolveContained(context.base, path, "action evidence path");
   mkdirSync(dirname(absolute), { recursive: true, mode: 0o700 });
   writeFileSync(absolute, jsonBytes(record), { encoding: "utf8", mode: 0o600, flag: "wx" });
