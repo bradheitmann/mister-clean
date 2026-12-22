@@ -1,5 +1,5 @@
 {
-  "commit": "a539a10f158506153329f52cde089eb663d6f842",
+  "commit": "da1f626455d0744be23eaa678d34e71f84960484",
   "entries": [
     {
       "mode": "100644",
@@ -479,16 +479,16 @@
     },
     {
       "mode": "100644",
-      "object": "bd34ca8a62b3897b9413f66d3944fb2ace213f7c",
+      "object": "c4f7425d7e3a80804f70ed55c3882c1ee7b92c52",
       "path": "charter/.dispatch/mg-customer-tests-readme-derived-pins.json",
-      "sha256": "06c73fb616916b17dd724851f15b8622b4bd64f6b63c34c5bd854bb8c2d84d6f",
+      "sha256": "2b60d169418c67a336e2d7f2095826616bd3f854e953ca5a5316814806130f6c",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "5a4db96b06806c9367bb010f90409696fbf7bc25",
+      "object": "20116256c8562062ad15f2906d43f78e2521527f",
       "path": "charter/.dispatch/mg-customer-tests-readme-derived-pins.sha256",
-      "sha256": "fa92e7d2a4acc2945d5424dff7ff375e1b12ac37a9e2fb2f7cf70de5edb5671f",
+      "sha256": "01ffa39f1f1ba992ce0f18aa6dc5e3e2902c0369664e9837577dca6946c075d8",
       "type": "blob"
     },
     {
@@ -864,9 +864,9 @@
     },
     {
       "mode": "100644",
-      "object": "edce7728f6baefab553d82481ecd3d0e9c000eff",
+      "object": "8499c108f8b44dddb4e421276c536d93701dba55",
       "path": "charter/DONE/mg-customer-tests-readme-derived-pins.md",
-      "sha256": "f2b5f799885537612166849608f6d0f70c716ac2df4ed1442542f9eab2fa42f8",
+      "sha256": "972101a35511bb5241d1a99d6d2e1b8d850e1f9bb386c4c46b0c0c5b2e05b3ae",
       "type": "blob"
     },
     {
@@ -1130,9 +1130,9 @@
     },
     {
       "mode": "100644",
-      "object": "94b35c4ffad14390c32a5748433093972f75ce94",
+      "object": "f9a2889ad6f4c4bcb0f2a91b370262a6b3d73577",
       "path": "charter/STATE.md",
-      "sha256": "503668b15170033a4e06fa410e7fc7528a897a0808eb476876f8521b5fda5076",
+      "sha256": "c8886d565f57583be470f512bc7d25aa36bb5e9556f681d8c76f6a314fb2cf85",
       "type": "blob"
     },
     {
@@ -2817,16 +2817,16 @@
     },
     {
       "mode": "100644",
-      "object": "bb42e1e38ed193f5ec41e12b4733546aba9a4723",
+      "object": "f35327fa35f5eb62b606dfa7aca24ef3c9c80012",
       "path": "scripts/generate_customer_tests_readme.test.ts",
-      "sha256": "53466e559fe2ace352c205fb3f495e1e4db4652b89cabccb913485ee1bc710b0",
+      "sha256": "b8cd1e79911bbe9a45512b061871fedf3f0bbcc32db7e2fda4cbc4d13e1576d5",
       "type": "blob"
     },
     {
       "mode": "100644",
-      "object": "9e0be8d5e2f195d383d52d46b11245849330f70f",
+      "object": "792ca1687f3a7a0f07ca0a25dada65153fee8b07",
       "path": "scripts/generate_customer_tests_readme.ts",
-      "sha256": "4c03fdf94facf04ef19f31f31d75597cf624f00a43e5195f47442a8f43f1a427",
+      "sha256": "84b963b6c2b9e6f2a14283af1c941a0d2d69c9ff0cb735d0d21a74fe5b8d23e4",
       "type": "blob"
     },
     {
@@ -5470,11 +5470,11 @@
     }
   ],
   "entry_count": 781,
-  "head": "a539a10f158506153329f52cde089eb663d6f842",
+  "head": "da1f626455d0744be23eaa678d34e71f84960484",
   "kind": "git-commit-tree",
-  "manifest_sha256": "ca8dbf467d64f56aa560d84722f769b9cb1814d2644d3c82237a8e3ae14f16f6",
+  "manifest_sha256": "830e238a491c136fb1de860d875ec8dcf8f93b7d8247efc56f478f2ae1acad5f",
   "schema_version": "charter.freeze/2",
   "selector": "git-ls-tree:HEAD",
   "slice": "mg-customer-tests-readme-derived-pins",
-  "tree": "c44cf01ae45a00a55f668719352e3b42289d8c69"
+  "tree": "72af011a6b86b80d87f4f3794321bd4717c87f24"
 }
