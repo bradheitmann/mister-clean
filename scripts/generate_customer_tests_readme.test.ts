@@ -51,9 +51,6 @@ function fixtureReadFor(fixtures: readonly CustomerTestsReadmeFixture[]): Custom
   };
 }
 
-function day(fixture: CustomerTestsReadmeFixture): string {
-  return fixture.day.text;
-}
 
 function manifestFor(fixture: CustomerTestsReadmeFixture): CustomerTestManifest {
   return {
@@ -66,7 +63,7 @@ function manifestFor(fixture: CustomerTestsReadmeFixture): CustomerTestManifest 
       fetch: `exports/${basename(fixture.path)}`,
     },
     fixture: fixture.path,
-    updated: day(fixture),
+    updated: fixture.day.text,
     run: {
       argv: ["bun", "customer-tests/model-atlas/registry-join.ts", PLACEHOLDER_ARTIFACT, PLACEHOLDER_SHA256],
       cwd: ".",
@@ -120,7 +117,7 @@ describe("derived readme", () => {
     const rendered = renderCustomerTestsReadme(manifest, [laterFixture], {});
     expect(rendered).toContain(`| \`${laterFixture.schema}\` ${laterFixture.exportVersion} |`);
     expect(rendered).toContain(`Run one: \`bun customer-tests/model-atlas/registry-join.ts ${laterFixture.path} <sha256>\`.`);
-    expect(rendered).toContain(`${laterFixture.exportVersion} (${day(laterFixture)}, the pin tested here)`);
+    expect(rendered).toContain(`${laterFixture.exportVersion} (${laterFixture.day.text}, the pin tested here)`);
   });
 
   it("derived readme: history sorts version dates and sequence numbers numerically", () => {
@@ -181,12 +178,12 @@ describe("derived readme", () => {
 
   it("derived readme: an absent updated value is refused", () => {
     const manifest = { ...manifestFor(baseFixture), updated: null };
-    expectProblem(customerTestsReadmeProblems(manifest, fixtureReadFor([baseFixture]), {}), CUSTOMER_TESTS_MANIFEST_PATH, "updated is <absent>", day(baseFixture));
+    expectProblem(customerTestsReadmeProblems(manifest, fixtureReadFor([baseFixture]), {}), CUSTOMER_TESTS_MANIFEST_PATH, "updated is <absent>", baseFixture.day.text);
   });
 
   it("derived readme: updated must equal the pinned fixture as_of day", () => {
-    const manifest = { ...manifestFor(baseFixture), updated: day(olderFixture) };
-    expectProblem(customerTestsReadmeProblems(manifest, fixtureReadFor([baseFixture]), {}), CUSTOMER_TESTS_MANIFEST_PATH, day(olderFixture), day(baseFixture));
+    const manifest = { ...manifestFor(baseFixture), updated: olderFixture.day.text };
+    expectProblem(customerTestsReadmeProblems(manifest, fixtureReadFor([baseFixture]), {}), CUSTOMER_TESTS_MANIFEST_PATH, olderFixture.day.text, baseFixture.day.text);
   });
 
   it("derived readme: the pinned fixture must be the newest vendored fixture", () => {
@@ -255,8 +252,8 @@ describe("derived readme", () => {
       [baseFixture, olderFixture],
       { [olderFixture.exportVersion]: note },
     );
-    const olderEntry = `${olderFixture.exportVersion} (${day(olderFixture)}; ${note})`;
-    const currentEntry = `${baseFixture.exportVersion} (${day(baseFixture)}, the pin tested here)`;
+    const olderEntry = `${olderFixture.exportVersion} (${olderFixture.day.text}; ${note})`;
+    const currentEntry = `${baseFixture.exportVersion} (${baseFixture.day.text}, the pin tested here)`;
     expect(rendered).toContain(`Pin history: ${olderEntry} → ${currentEntry}.`);
     expect(rendered.indexOf(note)).toBe(rendered.lastIndexOf(note));
   });
@@ -316,8 +313,8 @@ describe("derived readme QA refusals", () => {
   const valid = renderCustomerTestsReadme(manifest, [baseFixture], {});
   const command = `bun customer-tests/model-atlas/registry-join.ts ${baseFixture.path} <sha256>`;
   const runLine = `Run one: \`${command}\`.`;
-  const currentEntry = `${baseFixture.exportVersion} (${day(baseFixture)}, the pin tested here)`;
-  const laterEntry = `${laterFixture.exportVersion} (${day(laterFixture)})`;
+  const currentEntry = `${baseFixture.exportVersion} (${baseFixture.day.text}, the pin tested here)`;
+  const laterEntry = `${laterFixture.exportVersion} (${laterFixture.day.text})`;
   const cases: readonly { readonly name: string; readonly edit: (text: string) => string }[] = [
     {
       name: "QA-AT-D1 stale Run one command with the right command only in later prose",
@@ -355,7 +352,7 @@ describe("derived readme QA refusals", () => {
     },
     {
       name: "QA-AT-D6 one-space indented duplicate history paragraph",
-      edit: (text) => text.replace("The publisher cleared", ` Pin history: ${olderFixture.exportVersion} (${day(olderFixture)}).\n\nThe publisher cleared`),
+      edit: (text) => text.replace("The publisher cleared", ` Pin history: ${olderFixture.exportVersion} (${olderFixture.day.text}).\n\nThe publisher cleared`),
     },
     {
       name: "QA-AT-D7 later entry separated by an arrow entity",
