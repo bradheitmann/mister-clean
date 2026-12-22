@@ -9,11 +9,9 @@ import { bindRuntimeAttestation } from "./attestation.js";
 import { validateEvalRowFile } from "./eval-row.js";
 import { MATERIALS, MATERIALS_SHA256, PACKAGE_VERSION } from "./generated-materials.js";
 import { mintServerAttestationBinding } from "./runtime-binding.js";
-import { createMisterCleanServer } from "./server.js";
+import { createMisterCleanServer, PROMPT_MODES } from "./server.js";
 
 const repositoryRoot = dirname(dirname(fileURLToPath(import.meta.url)));
-
-const PROMPT_MODES = ["CLOSE", "CLEAN", "CONFORM", "GUARD", "AUDIT"] as const;
 
 type PromptName = "mister_clean_closeout" | "mister_clean_orchestration_goal";
 
@@ -321,34 +319,19 @@ describe("Mister Clean MCP server", () => {
   });
 
   it("produces a closeout prompt that preserves authority and boundaries", async () => {
-    const prompt = await client.getPrompt({
-      name: "mister_clean_closeout",
-      arguments: { repository: "example-repository", mode: "CLOSE" },
-    });
-    const content = prompt.messages[0]?.content;
-    expect(content?.type).toBe("text");
-    expect(content?.type === "text" ? content.text : "").toContain("standing authorization");
-    expect(content?.type === "text" ? content.text : "").toContain("hard safety");
+    const text = await promptText("mister_clean_closeout", { repository: "example-repository", mode: "CLOSE" });
+    expect(text).toContain("standing authorization");
+    expect(text).toContain("hard safety");
   });
 
   it("exposes GUARD as an executable prompt mode", async () => {
-    const prompt = await client.getPrompt({
-      name: "mister_clean_closeout",
-      arguments: { repository: "example-repository", mode: "GUARD" },
-    });
-    const content = prompt.messages[0]?.content;
-    const text = content?.type === "text" ? content.text : "";
+    const text = await promptText("mister_clean_closeout", { repository: "example-repository", mode: "GUARD" });
     expect(text).toContain("in GUARD mode");
     expect(text).toContain("standing authorization");
   });
 
   it("instantiates the optional persistent goal without making it evidence", async () => {
-    const prompt = await client.getPrompt({
-      name: "mister_clean_orchestration_goal",
-      arguments: { repository: "example-repository", mode: "CLOSE" },
-    });
-    const content = prompt.messages[0]?.content;
-    const text = content?.type === "text" ? content.text : "";
+    const text = await promptText("mister_clean_orchestration_goal", { repository: "example-repository", mode: "CLOSE" });
     expect(text).toContain("$mister-clean");
     expect(text).toContain("example-repository");
     expect(text).toContain("zero cleanup-introduced debt");
@@ -359,11 +342,16 @@ describe("Mister Clean MCP server", () => {
 
   async function promptText(name: PromptName, args: Record<string, string>): Promise<string> {
     const prompt = await client.getPrompt({ name, arguments: args });
+    const contentTypes = prompt.messages.map((message) => message.content.type);
+    expect(
+      contentTypes,
+      `${name} returned ${prompt.messages.length} messages with content types [${contentTypes.join(", ")}]; expected exactly one text message`,
+    ).toEqual(["text"]);
     const content = prompt.messages[0]?.content;
     return content?.type === "text" ? content.text : "";
   }
 
-  it("prompt default: mister_clean_closeout without a mode reads in AUDIT mode, never CLOSE", async () => {
+  it("prompt default: mister_clean_closeout without a mode reads in AUDIT mode, not in CLOSE mode", async () => {
     const text = await promptText("mister_clean_closeout", { repository: "example-repository" });
     expect(text).toContain("in AUDIT mode");
     expect(text).not.toContain("in CLOSE mode");
@@ -374,7 +362,7 @@ describe("Mister Clean MCP server", () => {
     expect(text, `mister_clean_closeout given ${mode}`).toContain(`in ${mode} mode`);
   });
 
-  it("prompt default: mister_clean_orchestration_goal without a mode reads in AUDIT mode, never CLOSE", async () => {
+  it("prompt default: mister_clean_orchestration_goal without a mode reads in AUDIT mode, not in CLOSE mode", async () => {
     const text = await promptText("mister_clean_orchestration_goal", { repository: "example-repository" });
     expect(text).toContain("in `AUDIT` mode");
     expect(text).not.toContain("in `CLOSE` mode");

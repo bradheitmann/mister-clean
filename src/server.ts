@@ -14,6 +14,8 @@ import {
   readMaterialLines,
 } from "./materials.js";
 
+export const PROMPT_MODES = ["CLOSE", "CLEAN", "CONFORM", "GUARD", "AUDIT"] as const;
+
 const ResponseFormatSchema = z.enum(["markdown", "json"]);
 const MaterialCategorySchema = z.enum(MATERIAL_CATEGORIES);
 
@@ -456,7 +458,7 @@ export function createMisterCleanServer(options: MisterCleanServerOptions = {}):
             .min(1)
             .max(500)
             .describe("Local repository path or unambiguous repository name."),
-          mode: z.enum(["CLOSE", "CLEAN", "CONFORM", "GUARD", "AUDIT"]).default("AUDIT"),
+          mode: z.enum(PROMPT_MODES).default("AUDIT"),
         })
         .strict(),
     },
@@ -486,7 +488,7 @@ export function createMisterCleanServer(options: MisterCleanServerOptions = {}):
       argsSchema: z
         .object({
           repository: z.string().min(1).max(500).describe("Local repository path or unambiguous repository name."),
-          mode: z.enum(["CLOSE", "CLEAN", "CONFORM", "GUARD", "AUDIT"]).default("AUDIT"),
+          mode: z.enum(PROMPT_MODES).default("AUDIT"),
         })
         .strict(),
     },
