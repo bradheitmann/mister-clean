@@ -63,3 +63,27 @@ Proofs (each re-openable before acceptance):
    - QA is dispatched only after this holds.
 
 Out of scope (recorded obligations): finishAction's own failure paths (src/closeout/action-lifecycle.ts:1163). If the design finds the same defect there, the note names it for the next slice. Also out of scope: the CLI `prepare` fallback to CLOSE (src/cli.ts:280 and 292).
+
+Amendment 1 (2026-12-22, after the design review and the owner's ruling; before any code). This amendment holds wherever it differs from the text above. Phase 2 (code) starts under it.
+
+The owner's ruling B.5 (charter/owner-decisions/2026-12-22-evidence-commit-last.md) approved 1a and 2a:
+- 1a: beginAction writes only the action lock and the action's evidence. Report, manifest and bundle stay byte-identical through begin, on success and on failure. finishAction records the action and its result in its one terminal transaction, deriving begin's coordination projection from the lifecycle record.
+- 2a: action-evidence/<id> is a relative symlink to a private sibling directory in the same evidence home, created by mkdtemp. Creating the symlink is begin's commit point and last fallible step; it refuses any existing occupant.
+
+The design is ~/.local/share/agent-private/mister-clean/action-evidence-commit-last/dev/DESIGN.md as reviewed by the PM (LIFECYCLE.txt, 2026-12-22). Any departure from it needs the PM's approval, recorded in LIFECYCLE.txt, before it is built. Its fallible-step list S01 to S31 is the list proof 2 injects at, as the design amends it (S11 becomes exclusive staging creation, S29 the final in-memory check, S30 the symlink publication, S31 journaled cleanup and unconditional lock release).
+
+What changes, replacing the phase 2 list above:
+- src/closeout/action-lifecycle.ts: beginAction per the design; finishAction only as far as it must project begin's action into its terminal transaction; `actionCoordination` split into a pure projection and staged evidence writes.
+- src/closeout/action-lifecycle-runtime.ts: the evidence write port and its journal, staging creation, symlink publication and journaled cleanup.
+- src/closeout/prepare.ts and src/closeout/native-gate-runner.ts: the write port threaded through as a value, so a partial snapshot is cleaned only from what was recorded at write time. Their behaviour is otherwise unchanged; the default port is the plain filesystem.
+- src/closeout/action-lifecycle.test.ts: the "evidence commit:" tests, and the existing tests whose expectations after begin change because of 1a (no planned row in the manifest after begin; finish records the action). The report names each changed expectation with file:line.
+- Other existing test files only where 1a changes an expectation after begin, each named in the report with the reason.
+- src/closeout/action-lifecycle.mutants/: the patches the design lists.
+- Generated outputs that the build regenerates (bin/mister-clean.js, MANIFEST.sha256, src/generated-materials.ts), when they change.
+
+Proof 3 reads, replacing its text above:
+3. A successful begin publishes evidence and persists nothing early; finish then references only visible evidence.
+   - reopen: an "evidence commit:" test runs a successful begin and checks that action-evidence/<id> is a relative symlink to a sibling directory inside the evidence home and that report, manifest and bundle are byte-identical to before begin. It then runs finish through the existing lifecycle and checks every evidence reference in the final bundle against the bytes at its visible path, through the symlink. Live bundle validation accepts the result.
+   - mutant: a patch that moves one fallible step after the commit point makes the step-injection test for it leave visible evidence (RED).
+
+Proofs 1, 2 and 4 to 7 read as above. The finishAction failure paths stay out of scope except for the projection this amendment requires. Repair cycles: 1. QA attempts: 2. DEV seat: Factory Droid kimi-k3.1-pro high (the design seat); ABLATOR and QA as above, with QA's style verdict required for acceptance.
