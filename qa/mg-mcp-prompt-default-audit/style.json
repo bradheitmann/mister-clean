@@ -1,0 +1,490 @@
+{
+  "schema": "charter.style-verdict/1",
+  "version": 1,
+  "rubric_sha256": "6324c7fda2dce6961332c1637c31636123535cf48a7f2c80519bc1ac8cc07b98",
+  "candidate": "07e838d72e667a16529d6833060ab4f89f1f5cd6",
+  "verdict": "pass",
+  "overall_score": 0.8913043478260871,
+  "principles": [
+    {
+      "id": "C03",
+      "status": "n/a",
+      "reason": "No external implementer has to add or change a member. Both handlers already belong to this server."
+    },
+    {
+      "id": "C02",
+      "status": "n/a",
+      "reason": "The two prompts already support all five modes. No new input source, entry point, mode or front end appears."
+    },
+    {
+      "id": "C08",
+      "status": "n/a",
+      "reason": "The product uses the SDK to register its own existing prompts. This change does not use a product extension point shared with third-party implementations."
+    },
+    {
+      "id": "C13",
+      "status": "n/a",
+      "reason": "The MCP handshake, keys, response shape and text format are unchanged. Omission selects an existing response. The optional goal is returned as text and this change neither persists it nor changes its format. The manifest and Charter formats stay fixed."
+    },
+    {
+      "id": "C07",
+      "status": "n/a",
+      "reason": "The added tests use a local, linked SDK pair. No candidate code launches a child or runs a foreign program. The separate stdio driver belongs to QA."
+    },
+    {
+      "id": "C09",
+      "status": "n/a",
+      "reason": "The helper is private to a test suite and calls the SDK. No product convenience API is added over a lower layer."
+    },
+    {
+      "id": "C06",
+      "status": "n/a",
+      "reason": "The server factory and its host contract predate this change. No embeddable execution loop or reusable host-facing core is written."
+    },
+    {
+      "id": "C19",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "C19.1",
+          "answer": "yes",
+          "citation": "src/server.ts:17,461,491 and src/server.test.ts:12,358,369 refer to the same declaration. In trials.log:214-265 the tuple rename fails strict compilation at both schemas and the import. Renaming the mode fields fails on both callbacks."
+        },
+        {
+          "id": "C19.2",
+          "answer": "yes",
+          "citation": "src/server.ts:454-463,488-493 are the runtime schemas. The SDK derives discovery from argsSchema and validates through the same schema in proof2.log:107-122. frozen.jsonl:2 advertises both optional arguments. The test cases import the runtime tuple at src/server.test.ts:12."
+        },
+        {
+          "id": "C19.3",
+          "answer": "yes",
+          "citation": "src/server.ts:17 is the only prompt-mode list. The two enumerations and both parameterized tests consume it. src/server.test.ts:352-367 independently checks both default literals. The shared list can itself lose a value, as seen in A08, but no handwritten test copy remains."
+        },
+        {
+          "id": "C19.4",
+          "answer": "yes",
+          "citation": "src/server.ts:448-463,482-493 keeps the registrations separate. Each supplies an explicit repository description and mode default. The sibling callbacks remain independent at lines 465 and 495."
+        }
+      ]
+    },
+    {
+      "id": "C20",
+      "status": "n/a",
+      "reason": "No new variant, representation or anomaly is introduced. Both handlers receive an existing string member."
+    },
+    {
+      "id": "C17",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "C17.1",
+          "answer": "yes",
+          "citation": "src/server.ts:17,461,491 use string members. An explicit empty string never selects the first member. frozen.jsonl:10,19 show invalid parameters. Absence alone selects the owner-approved AUDIT policy in b568c5a."
+        },
+        {
+          "id": "C17.2",
+          "answer": "yes",
+          "citation": "frozen.jsonl:3,8,10,12,17,19 show that absence equals explicit AUDIT for each prompt and that the empty value fails. The reverse-default trial in proof1.log fails both omission checks."
+        },
+        {
+          "id": "C17.3",
+          "answer": "yes",
+          "citation": "src/server.ts:461-465,491-495 resolves an absent argument once before either callback. There is no collaborator to check for nil at each use."
+        },
+        {
+          "id": "C17.4",
+          "answer": "yes",
+          "citation": "src/server.ts:17 initializes the readonly tuple eagerly. Both defaults are built in createMisterCleanServer at lines 243,461,491. No exported mutable field holds lazy state."
+        }
+      ]
+    },
+    {
+      "id": "C18",
+      "status": "n/a",
+      "reason": "An optional prompt argument is resolved in one schema per request. There are no layered settings or multiple configuration sources."
+    },
+    {
+      "id": "C33",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "C33.1",
+          "answer": "no",
+          "citation": "src/server.ts:455-463,488-493 opts into strictness separately on each object. Both reject unknown keys in arguments.jsonl:4,8, but there is no shared policy helper setting strictness once."
+        },
+        {
+          "id": "C33.2",
+          "answer": "yes",
+          "citation": "arguments.jsonl:3,7 and proof2.log:83-90 show two errors in a single reply per prompt. Each identifies both repository and mode."
+        },
+        {
+          "id": "C33.3",
+          "answer": "yes",
+          "citation": "src/server.ts:454-465,488-495 and the SDK validation branch in proof2.log:115-122 validate before calling either renderer. An invalid request creates no repository or goal and changes no file."
+        },
+        {
+          "id": "C33.4",
+          "answer": "yes",
+          "citation": "arguments.jsonl:3-10 shows per-request errors followed by a successful request on the same connection for each prompt. There are no warnings folded into errors and no startup configuration file on this path."
+        }
+      ]
+    },
+    {
+      "id": "C34",
+      "status": "n/a",
+      "reason": "Invalid arguments retain the SDK error path. The added diagnostic is a local test expectation on a controlled fixture. It changes no product error boundary."
+    },
+    {
+      "id": "C12",
+      "status": "n/a",
+      "reason": "Changing the default and naming the existing string tuple leaves the data representation and ownership model intact."
+    },
+    {
+      "id": "C11",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "C11.1",
+          "answer": "yes",
+          "citation": "At b568c5a, src/server.test.ts:319-354 already had three direct getPrompt and first-content reads. Commit 983a852 added four more uses through a helper."
+        },
+        {
+          "id": "C11.2",
+          "answer": "no",
+          "citation": "All seven sites use promptText at src/server.test.ts:319-372. The extraction was not isolated. Commit 983a852 added the helper with the new cases and 89dfafb converted the older cases alongside the production tuple, diagnostics and title edits."
+        },
+        {
+          "id": "C11.3",
+          "answer": "yes",
+          "citation": "src/server.test.ts:341-350 takes the prompt name and arguments as values. It branches only on returned content type. Each caller owns the assertion about its rendered text."
+        },
+        {
+          "id": "C11.4",
+          "answer": "yes",
+          "citation": "trials.log:1333-1392 and inlined.patch preserve the shape check, diagnostic and narrowing at all seven sites. Inlining increases src/server.test.ts from 373 to 411 lines and from 18,050 to 20,585 bytes with strict compilation and 29 passing cases."
+        }
+      ]
+    },
+    {
+      "id": "C25",
+      "status": "n/a",
+      "reason": "The prompt registrations already exist. There is no added registration, optional capability or hot-structure sizing parameter."
+    },
+    {
+      "id": "C26",
+      "status": "n/a",
+      "reason": "No optimization, hot-path work or speed dependency is introduced by extracting the literal values and checking test responses."
+    },
+    {
+      "id": "C36",
+      "status": "n/a",
+      "reason": "No product primitive replaces another mechanism. Local consolidation of existing test reads is covered by C11."
+    },
+    {
+      "id": "C28",
+      "status": "n/a",
+      "reason": "The SDK still implements MCP. The owner chose the missing-argument policy in b568c5a, with no incumbent implementation to match."
+    },
+    {
+      "id": "C16",
+      "status": "n/a",
+      "reason": "The constant is a fixed vocabulary. There is no hot primitive or new borrowed reference to consume after a call."
+    },
+    {
+      "id": "C14",
+      "status": "n/a",
+      "reason": "The tuple and test strings have no inline queue, per-cell or external C layout requirement."
+    },
+    {
+      "id": "C15",
+      "status": "n/a",
+      "reason": "No Zig or C binding or export is involved."
+    },
+    {
+      "id": "C22",
+      "status": "n/a",
+      "reason": "The edit neither shares configuration across threads nor performs work under a lock."
+    },
+    {
+      "id": "C24",
+      "status": "n/a",
+      "reason": "The tests use an in-process client pair. Neither an inter-thread message nor a mailbox is added."
+    },
+    {
+      "id": "C21",
+      "status": "n/a",
+      "reason": "CLOSE was a valid string and the former choice was a policy decision. This adds no variant and repairs no representation bug."
+    },
+    {
+      "id": "C23",
+      "status": "n/a",
+      "reason": "No dirty bit, cache or skip-work flag was added."
+    },
+    {
+      "id": "C01",
+      "status": "n/a",
+      "reason": "The default picks an existing mode. It adds no sequence, multi-step operation or presentation mode."
+    },
+    {
+      "id": "C10",
+      "status": "n/a",
+      "reason": "There are two distinct prompts in one implementation. There is no provider choice or second implementation of either one."
+    },
+    {
+      "id": "C37",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "C37.1",
+          "answer": "yes",
+          "citation": "src/server.ts:217-223,465-478,495-504 render the actual product text. src/server.test.ts:341-371 checks that text and a single type list. It builds no test-only rendering of a large object."
+        },
+        {
+          "id": "C37.2",
+          "answer": "yes",
+          "citation": "src/server.test.ts:20-28 uses the real SDK client and linked transports for a text operation with no file or socket effect. The independent OS exercise in stdio.rs:30-77 and frozen.jsonl:1-20 uses a real child and pipes."
+        },
+        {
+          "id": "C37.3",
+          "answer": "yes",
+          "citation": "src/server.test.ts:320,326,332,353,359,364,370 supplies a fixed repository label. src/server.ts:217-222,472,501 uses that value and bundled materials. Prompt rendering reads no developer repository or home directory."
+        },
+        {
+          "id": "C37.4",
+          "answer": "yes",
+          "citation": "scope.log:4-11 and 89dfafb show TypeScript and no C header export. No strict C consumer is required by this change."
+        },
+        {
+          "id": "C37.5",
+          "answer": "yes",
+          "citation": "src/server.test.ts:20-25,341-347 uses the actual Client, createMisterCleanServer and getPrompt. There is no mock handler or substitute renderer."
+        }
+      ]
+    },
+    {
+      "id": "C35",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "C35.1",
+          "answer": "no",
+          "citation": "src/server.test.ts:341-350 states the one-text-message requirement and reports the observed shape. It does not say why a multi-message reply is unsupported or what would justify broadening the helper. The diagnostic fixes the silent omission but leaves those two details unstated."
+        },
+        {
+          "id": "C35.2",
+          "answer": "yes",
+          "citation": "trials.log:279-455 records second.patch adding a second closeout message and empty.patch removing the goal message. Each fails all six relevant cases in the assertion at src/server.test.ts:343-347. The errors report the prompt, count and content types."
+        },
+        {
+          "id": "C35.3",
+          "answer": "yes",
+          "citation": "src/server.test.ts:352-367 names the exact mode phrases checked. The claim about rendering ends there. Commit 89dfafb explicitly records the remaining mutating wording in templates/orchestration-goal.md:11-19,44-46. These tests make no downstream execution guarantee."
+        }
+      ]
+    },
+    {
+      "id": "C27",
+      "status": "n/a",
+      "reason": "No dependency was added, replaced or reimplemented. The schema and test libraries remain in place."
+    },
+    {
+      "id": "C31",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "C31.1",
+          "answer": "yes",
+          "citation": "src/server.test.ts:341-349 awaits each required request and checks the full array of content types before extraction. An SDK error or unexpected shape fails that case. No catch silently skips an invariant."
+        },
+        {
+          "id": "C31.2",
+          "answer": "yes",
+          "citation": "src/server.test.ts:20-24 creates the ordinary server without optional bindings and exercises its prompts in proof2.log:2-12. The diff adds no fallible optional initialization to disable."
+        },
+        {
+          "id": "C31.3",
+          "answer": "yes",
+          "citation": "src/server.test.ts:20-29 registers per-case teardown during suite definition before the async setup runs. The new reader at lines 341-350 creates no worker, pipe or separate drain loop."
+        },
+        {
+          "id": "C31.4",
+          "answer": "yes",
+          "citation": "src/server.test.ts:341-371 confines assertions and errors to the test runner. The production change in 89dfafb adds no crash transport or upload."
+        },
+        {
+          "id": "C31.5",
+          "answer": "yes",
+          "citation": "src/server.test.ts:341-350 stores only per-call values. There is no partial shared insert. arguments.jsonl:3-10 shows valid responses following invalid requests, and proof1.log records all cases green after reversal."
+        }
+      ]
+    },
+    {
+      "id": "C32",
+      "status": "n/a",
+      "reason": "No intricate cross-field aggregate is built and no third-party structure definition is consumed. The helper checks a simple list of text types."
+    },
+    {
+      "id": "N01",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "N01.1",
+          "answer": "yes",
+          "citation": "frozen.jsonl:3,12 returns AUDIT for both repository-only requests without a mode setting."
+        },
+        {
+          "id": "N01.2",
+          "answer": "yes",
+          "citation": "src/server.ts:17,461,491 accepts only five named strings. frozen.jsonl:9-11,18-20 shows errors for INVALID, empty and lowercase input. Nothing supplied is guessed."
+        },
+        {
+          "id": "N01.3",
+          "answer": "yes",
+          "citation": "frozen.jsonl:3-4,12-13 shows explicit CLOSE overriding the omitted AUDIT choice. The explicit.patch trial in proof2.log exposes the four lost overrides when the callback ignores mode."
+        },
+        {
+          "id": "N01.4",
+          "answer": "yes",
+          "citation": "src/server.test.ts:358-361,369-372 and frozen.jsonl:4-8,13-17 exercise the same mode argument for each override. There is no second vocabulary."
+        },
+        {
+          "id": "N01.5",
+          "answer": "yes",
+          "citation": "src/server.ts:465-478,495-504 only returns text. The default performs no persistence or timing decision. Selecting the mutating mode requires explicit CLOSE, as observed in frozen.jsonl:3-4,12-13."
+        }
+      ]
+    },
+    {
+      "id": "C05",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "C05.1",
+          "answer": "yes",
+          "citation": "src/server.ts:461,491 resolves the choice at the argument schemas where presence is known. Both callbacks receive the selected mode."
+        },
+        {
+          "id": "C05.2",
+          "answer": "yes",
+          "citation": "src/stdio.ts:21, src/public.ts:6,22-24 and src/worker.ts:23 share the server. No host duplicates the table at src/server.ts:17."
+        },
+        {
+          "id": "C05.3",
+          "answer": "yes",
+          "citation": "src/server.ts:17,461,491 keeps the default and all overriding options together in the core. Both prompts accept explicit CLOSE in frozen.jsonl:4,13."
+        },
+        {
+          "id": "C05.4",
+          "answer": "yes",
+          "citation": "src/server.ts:243-250,448-508 confines registration to the factory. src/stdio.ts:21-25 owns process I/O. This change sets no signal, environment or log handler in the library."
+        },
+        {
+          "id": "C05.5",
+          "answer": "yes",
+          "citation": "src/server.ts:243,448-508 supplies the shared implementation used by src/stdio.ts:21 and src/worker.ts:23. No new requirement is delegated to each host. This question is unscored."
+        }
+      ]
+    },
+    {
+      "id": "C39",
+      "status": "n/a",
+      "reason": "The suite already owns the connected pair. Reading one response introduces no operation acquiring multiple resources."
+    },
+    {
+      "id": "C41",
+      "status": "n/a",
+      "reason": "No in-process implementation moves to a different process. The independent QA probe calls an existing executable."
+    },
+    {
+      "id": "C44",
+      "status": "n/a",
+      "reason": "Only the argument or literal determines the mode. No mutable shared state is combined with host facts."
+    },
+    {
+      "id": "C46",
+      "status": "n/a",
+      "reason": "The operation is a request to a specific registered prompt. No binding, conditional dispatch or fall-through decision is added."
+    },
+    {
+      "id": "C51",
+      "status": "n/a",
+      "reason": "The candidate tests pass an inert repository label to local renderers. They cannot charge a service or change real infrastructure."
+    },
+    {
+      "id": "C29",
+      "status": "n/a",
+      "reason": "The edit has no peer receiver, frame parser or wire conversion of its own. The SDK still decodes MCP and hands the existing schemas a decoded argument object. The only new response reader consumes the local test server. I assessed the shared schema vocabulary under C33 and tested continued service in arguments.jsonl:3-10."
+    },
+    {
+      "id": "C40",
+      "status": "n/a",
+      "reason": "The new work adds no long-running operation with its own teardown resource. The test helper uses the pair already managed by the suite."
+    },
+    {
+      "id": "N02",
+      "status": "n/a",
+      "reason": "A tuple and a suite-local text reader introduce no structural engine or reuse across product boundaries."
+    },
+    {
+      "id": "C42",
+      "status": "n/a",
+      "reason": "No released name or key is removed or renamed. CLOSE remains an explicit option. The deleted alias was private to a test file."
+    },
+    {
+      "id": "C43",
+      "status": "n/a",
+      "reason": "The SDK, renderer and parser are unchanged mechanisms. Sharing the tuple and extracting a test read introduce no replacement engine."
+    },
+    {
+      "id": "C45",
+      "status": "n/a",
+      "reason": "The server has direct access to the decoded arguments. No unobservable foreign state is inferred."
+    },
+    {
+      "id": "C30",
+      "status": "n/a",
+      "reason": "No authentication control, remote access path or exposure of operator data is added. Only the existing response for a particular argument is selected."
+    },
+    {
+      "id": "C38",
+      "status": "applicable",
+      "questions": [
+        {
+          "id": "C38.1",
+          "answer": "yes",
+          "citation": "SKILL.md:55-61 describes the existing behavior names. src/server.ts:17,461,491 uses AUDIT for the review selection and leaves CLOSE available by name. No implementation identifier becomes a user setting."
+        },
+        {
+          "id": "C38.2",
+          "answer": "no",
+          "citation": "edc76ba explains the risk and new default. The body of 89dfafb adds the mechanism and unresolved template wording but describes the old choice without explaining why mutation was originally wanted. It also attributes both introductions to d21dc085. That commit adds closeout alone. 159688bf adds the goal. The old bare-invocation policy is explicit in d21dc085:SKILL.md:155-160. See trials.log:1-35 and scope.log."
+        },
+        {
+          "id": "C38.3",
+          "answer": "yes",
+          "citation": "983a852 specifies behavior, 40d49ba and 43f80bc regenerate the manifest, and 87aca5d and 1f016d5 change only the mutant. a4fc625, 408bf05 and 07e838d each remove one test detail. Subjects and any explanatory bodies are specific to those purposes."
+        }
+      ]
+    },
+    {
+      "id": "C47",
+      "status": "n/a",
+      "reason": "The repository argument is rendered as supplied. No home, locale, shell or directory lookup is introduced."
+    },
+    {
+      "id": "C48",
+      "status": "n/a",
+      "reason": "No new object uses a process-global OS setting."
+    },
+    {
+      "id": "C49",
+      "status": "n/a",
+      "reason": "The default implements an owner decision for both prompts. There is no platform or vendor workaround."
+    },
+    {
+      "id": "K01",
+      "status": "n/a",
+      "reason": "No mechanism, contract, library or format is introduced or replaced. Both the SDK prompts and the test transport were already working."
+    }
+  ]
+}
