@@ -30,18 +30,18 @@ export interface CustomerTestsReadmeFixture {
 
 export const CUSTOMER_TESTS_README_NOTES: Readonly<Record<string, string>> = Object.freeze({
   "2026.11.03-1": "deepseek-flash re-identified as deepseek-v4.1-flash",
-  "2026.12.16-2": "{previous} was an intermediate pin and is skipped",
-  "2026.12.20-3": "schema `{schema}`, which adds route tariff money; {intermediates} were intermediate pins and are skipped",
+  "2026.12.16-2": "2026.12.16-1 was an intermediate pin and is skipped",
+  "2026.12.20-3": "schema `model-atlas.export/2`, which adds route tariff money; 2026.12.20-1 and 2026.12.20-2 were intermediate pins and are skipped",
 });
 
 function shown(value: unknown): string {
   return value === undefined ? "<absent>" : JSON.stringify(value) ?? String(value);
 }
 
-function versionParts(version: string): { readonly date: readonly number[]; readonly sequence: bigint } | undefined {
+function versionParts(version: string): { readonly date: readonly number[]; readonly sequence: number } | undefined {
   const match = VERSION_PATTERN.exec(version);
   if (match === null) return undefined;
-  return { date: match.slice(1, 4).map(Number), sequence: BigInt(match[4]!) };
+  return { date: match.slice(1, 4).map(Number), sequence: Number(match[4]) };
 }
 
 function compareVersions(left: string, right: string): number {
@@ -52,7 +52,7 @@ function compareVersions(left: string, right: string): number {
     const difference = a.date[index]! - b.date[index]!;
     if (difference !== 0) return difference;
   }
-  return a.sequence < b.sequence ? -1 : a.sequence > b.sequence ? 1 : 0;
+  return a.sequence - b.sequence;
 }
 
 function orderedFixtures(fixtures: readonly CustomerTestsReadmeFixture[]): CustomerTestsReadmeFixture[] {
@@ -61,25 +61,6 @@ function orderedFixtures(fixtures: readonly CustomerTestsReadmeFixture[]): Custo
 
 function fixtureDay(fixture: CustomerTestsReadmeFixture): string {
   return fixture.asOf.slice(0, 10);
-}
-
-function versionWithSequence(version: string, sequence: bigint): string {
-  const match = VERSION_PATTERN.exec(version);
-  if (match === null) return version;
-  return `${match[1]}.${match[2]}.${match[3]}-${sequence}`;
-}
-
-function noteText(note: string, fixture: CustomerTestsReadmeFixture): string {
-  const parts = versionParts(fixture.exportVersion);
-  if (parts === undefined) return note;
-  const intermediates: string[] = [];
-  for (let sequence = 1n; sequence < parts.sequence; sequence += 1n) {
-    intermediates.push(versionWithSequence(fixture.exportVersion, sequence));
-  }
-  return note
-    .replaceAll("{previous}", versionWithSequence(fixture.exportVersion, parts.sequence - 1n))
-    .replaceAll("{intermediates}", intermediates.join(" and "))
-    .replaceAll("{schema}", fixture.schema);
 }
 
 export function customerTestsRunCommand(manifest: CustomerTestManifest): string {
@@ -99,7 +80,7 @@ export function renderCustomerTestsReadme(
     let detail = fixtureDay(fixture);
     if (fixture.exportVersion === manifest.artifact.version) detail += ", the pin tested here";
     const note = notes[fixture.exportVersion];
-    if (note !== undefined) detail += `; ${noteText(note, fixture)}`;
+    if (note !== undefined) detail += `; ${note}`;
     return `${fixture.exportVersion} (${detail})`;
   }).join(" → ");
   return `# Customer tests

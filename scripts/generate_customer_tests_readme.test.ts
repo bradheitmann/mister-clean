@@ -100,13 +100,6 @@ describe("derived readme", () => {
     expect(tenIndex).toBeGreaterThan(twoIndex);
   });
 
-  it("derived readme: note placeholders come from the fixture and note key", () => {
-    const fixture = fixtureFor("2027.01.02-3");
-    const note = { [fixture.exportVersion]: "schema {schema}; {previous}; {intermediates}" };
-    const rendered = renderCustomerTestsReadme(manifestFor(fixture), [fixture], note);
-    expect(rendered).toContain(`schema ${fixture.schema}; 2027.01.02-2; 2027.01.02-1 and 2027.01.02-2`);
-  });
-
   it("derived readme: a schema-invalid manifest is refused without replacing the README", () => {
     const root = mkdtempSync(join(tmpdir(), "derived-readme-invalid-manifest-"));
     scratch.push(root);
