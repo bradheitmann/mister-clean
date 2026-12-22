@@ -1,13 +1,13 @@
 diff --git a/src/closeout/action-lifecycle-runtime.ts b/src/closeout/action-lifecycle-runtime.ts
-index 5e18875..3bb7414 100644
+index 29e1d3f..b786cfb 100644
 --- a/src/closeout/action-lifecycle-runtime.ts
 +++ b/src/closeout/action-lifecycle-runtime.ts
-@@ -200,7 +200,7 @@ class FileEvidenceWritePort implements EvidenceWritePort {
+@@ -209,7 +209,7 @@ class FileEvidenceWritePort implements EvidenceWritePort {
    cleanup(): void {
-     if (!this.staging || this.published) return;
+     if (this.published || (!this.staging && !this.stagingParent)) return;
      const errors: unknown[] = [];
 -    for (const file of [...this.files].reverse()) {
 +    for (const file of [...this.files].reverse().slice(1)) {
        try {
-         this.unlink(file.path);
-       } catch (error) {
+         const identity = lstatSync(file.path);
+         if (!identity.isFile() || identity.dev !== file.dev || identity.ino !== file.ino) {
