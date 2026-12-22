@@ -25070,6 +25070,7 @@ var FileEvidenceWritePort = class {
   files = [];
   directories = [];
   staging;
+  stagingParent;
   published = false;
   get stagingDirectory() {
     return this.staging;
@@ -25077,6 +25078,7 @@ var FileEvidenceWritePort = class {
   createStaging(actionRoot) {
     if (this.staging) throw new Error(`evidence staging already exists: ${this.staging}`);
     const parent = dirname9(actionRoot);
+    this.stagingParent = parent;
     this.mkdir(parent);
     const staging = mkdtempSync3(join11(parent, `.${basename11(actionRoot)}.staging-`));
     this.staging = staging;
@@ -25086,7 +25088,7 @@ var FileEvidenceWritePort = class {
   }
   mkdir(path) {
     if (!this.journaled) {
-      mkdirSync3(path, { recursive: true, mode: 448 });
+      mkdirSync3(path, { recursive: true });
       return;
     }
     const missing = [];
@@ -25106,10 +25108,10 @@ var FileEvidenceWritePort = class {
       }
     }
   }
-  open(path) {
+  open(path, options) {
     this.requireWritablePath(path);
     this.mkdir(dirname9(path));
-    const descriptor = openSync4(path, "wx", 384);
+    const descriptor = this.journaled ? openSync4(path, "wx", 384) : openSync4(path, options?.flag ?? "w", options?.mode ?? 438);
     const identity4 = fstatSync2(descriptor);
     const entry = { path, dev: identity4.dev, ino: identity4.ino };
     if (this.journaled) this.files.push(entry);
@@ -25129,8 +25131,8 @@ var FileEvidenceWritePort = class {
       }
     };
   }
-  write(path, bytes2) {
-    const file = this.open(path);
+  write(path, bytes2, options) {
+    const file = this.open(path, options);
     let writeFailure;
     try {
       file.write(bytes2);
@@ -25178,10 +25180,17 @@ var FileEvidenceWritePort = class {
     this.published = true;
   }
   cleanup() {
-    if (!this.staging || this.published) return;
+    if (this.published || !this.staging && !this.stagingParent) return;
     const errors = [];
     for (const file of [...this.files].reverse()) {
       try {
+        const identity4 = lstatSync10(file.path);
+        if (!identity4.isFile() || identity4.dev !== file.dev || identity4.ino !== file.ino) {
+          throw new Error(`evidence cleanup refuses a changed journal file: ${file.path}`);
+        }
+        if (file.sha256 !== void 0 && this.digest(file.path) !== file.sha256) {
+          throw new Error(`evidence cleanup refuses a digest-changed journal file: ${file.path}`);
+        }
         this.unlink(file.path);
       } catch (error) {
         errors.push(error);
@@ -25191,11 +25200,13 @@ var FileEvidenceWritePort = class {
       try {
         this.rmdir(directory);
       } catch (error) {
+        if (directory === this.stagingParent && isDirectoryNotEmpty(error)) continue;
         errors.push(error);
       }
     }
     if (errors.length > 0) {
-      throw new AggregateError(errors, `evidence cleanup left unremoved staging at ${this.staging}`);
+      const message = this.staging ? `evidence cleanup left unremoved staging at ${this.staging}` : `evidence cleanup failed at ${this.stagingParent ?? "unknown"}`;
+      throw new AggregateError(errors, message);
     }
   }
   unlink(path) {
@@ -25216,6 +25227,11 @@ var FileEvidenceWritePort = class {
     }
   }
 };
+function isDirectoryNotEmpty(error) {
+  if (!error || typeof error !== "object") return false;
+  const code = error.code;
+  return code === "ENOTEMPTY" || code === "EEXIST";
+}
 function existsSyncForEvidence(path) {
   try {
     statSync2(path);
@@ -25370,14 +25386,34 @@ function lockPath(context) {
 function lifecyclePath(context, id) {
   return join11(context.base, "action-evidence", id, "lifecycle.json");
 }
-function writeExclusive(path, value) {
+var defaultExclusiveWriteOperations = {
+  write: (descriptor, bytes2) => writeFileSync5(descriptor, bytes2, "utf8"),
+  close: closeSync4
+};
+function writeExclusive(path, value, operations = defaultExclusiveWriteOperations) {
   mkdirSync3(dirname9(path), { recursive: true, mode: 448 });
   const descriptor = openSync4(path, "wx", 384);
+  const failures = [];
   try {
-    writeFileSync5(descriptor, jsonBytes(value), "utf8");
-  } finally {
-    closeSync4(descriptor);
+    operations.write(descriptor, jsonBytes(value));
+  } catch (error) {
+    failures.push(error);
   }
+  try {
+    operations.close(descriptor);
+  } catch (error) {
+    failures.push(error);
+  }
+  if (failures.length === 0) return;
+  try {
+    unlinkSync(path);
+  } catch (error) {
+    throw new AggregateError([...failures, error], `action lock cleanup failed: ${path}`);
+  }
+  if (failures.length === 2) {
+    throw new AggregateError(failures, `action lock write and close both failed: ${path}`);
+  }
+  throw failures[0];
 }
 function replaceJson(path, value, evidence) {
   if (evidence) {
@@ -25820,7 +25856,7 @@ function evidenceOutputName(gateId, stream) {
 }
 async function writeOutput(evidenceRoot, gateId, stream, bytes2, complete, evidence = plainEvidenceWritePort) {
   const path = evidenceOutputName(gateId, stream);
-  const writtenSha256 = evidence.write(join12(evidenceRoot, path), bytes2);
+  const writtenSha256 = evidence.write(join12(evidenceRoot, path), bytes2, { flag: "wx", mode: 384 });
   return { path, sha256: writtenSha256, byte_count: bytes2.length, complete };
 }
 function executableCandidates(name, pathValue) {
@@ -31518,6 +31554,13 @@ async function beginAction(options) {
 async function finishAction(options) {
   if (!ACTION_ID.test(options.id)) throw new Error("--id must match [A-Za-z0-9][A-Za-z0-9._-]{0,127}");
   const context = loadContext(options.bundleDirectory);
+  const earlierRelease = array4(context.manifest.actions, "$.manifest.actions").some((raw, index) => {
+    const action2 = object6(raw, `$.manifest.actions[${index}]`);
+    return action2.id === options.id && action2.status === "planned";
+  });
+  if (earlierRelease) {
+    throw new Error(`action ${options.id} was begun by an earlier release and must be finished with that release`);
+  }
   const lock = verifyLock(context, options.id);
   if (lock.bundle_sha256 !== sha256File2(context.bundlePath)) {
     throw new Error("the locked evidence home changed after action begin; finish refuses an unowned bundle mutation");
