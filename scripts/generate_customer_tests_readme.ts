@@ -34,8 +34,8 @@ const CUSTOMER_TESTS_README_NOTES: Readonly<Record<string, string>> = Object.fre
   "2026.12.20-3": "schema `model-atlas.export/2`, which adds route tariff money; 2026.12.20-1 and 2026.12.20-2 were intermediate pins and are skipped",
 });
 
-function shown(value: unknown): string {
-  return value === undefined ? "<absent>" : JSON.stringify(value) ?? String(value);
+function shown(value: string | null | undefined): string {
+  return value === undefined ? "<absent>" : JSON.stringify(value);
 }
 
 function versionParts(version: string): { readonly date: readonly number[]; readonly sequence: number } | undefined {
