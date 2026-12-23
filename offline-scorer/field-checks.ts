@@ -278,7 +278,8 @@ export function checkRepository(repository: string, main: string): Finding[] {
   }
   for (const branch of branches(repository, `--merged=${base}`).filter((name) => name !== main)) {
     const holder = entries.findIndex((entry) => entry.includes(`branch refs/heads/${branch}`));
-    const release = holder < 0 ? "" : holder === 0 ? `git switch ${quoted(main)}, then ` : `git worktree remove ${quoted(worktrees[holder] ?? "")}, then `;
+    const isMainTaken = entries.some((entry) => entry.includes(`branch ${base}`));
+    const release = holder < 0 ? "" : holder === 0 ? `git switch ${isMainTaken ? "--detach" : quoted(main)}, then ` : `git worktree remove ${quoted(worktrees[holder] ?? "")}, then `;
     findings.push(found(branch, `${main} already contains it`, `${release}git branch -d ${quoted(branch)}`));
   }
   for (const worktree of worktrees) {
@@ -289,7 +290,7 @@ export function checkRepository(repository: string, main: string): Finding[] {
     const tracked = records(git(worktree, "ls-tree", "-r", "-z", "--name-only", "HEAD")).length;
     const unstaged = records(git(worktree, "diff", "--cached", "--no-renames", "--name-only", "--diff-filter=D", "-z")).length;
     const gone = records(git(worktree, "ls-files", "-z", "--deleted")).length;
-    if (Math.max(unstaged, gone) * 2 > tracked) {
+    if ((unstaged + gone) * 2 > tracked) {
       findings.push(found(worktree, `of ${tracked} files in HEAD, ${unstaged} left the index and ${gone} left the disk`, "do not commit here; save the real changes as a patch, then rebuild the index from HEAD"));
     }
   }

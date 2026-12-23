@@ -231,6 +231,12 @@ describe("repository", () => {
     fixtureGit(directory, ["rm", "-q", "--cached", "file-4"]);
     expect(problems(checkRepository(directory, "main"))).toEqual(["of 9 files in HEAD, 5 left the index and 0 left the disk"]);
     fixtureGit(directory, ["reset", "-q"]);
+    fixtureGit(directory, ["rm", "-q", "--cached", "file-0", "file-1"]);
+    ["file-0", "file-2", "file-3"].forEach((path) => rmSync(join(directory, path)));
+    expect(checkRepository(directory, "main")).toEqual([]);
+    rmSync(join(directory, "file-4"));
+    expect(problems(checkRepository(directory, "main"))).toEqual(["of 9 files in HEAD, 2 left the index and 3 left the disk"]);
+    fixtureGit(directory, ["reset", "-q", "--hard"]);
     Object.keys(files).slice(0, 5).forEach((path) => rmSync(join(directory, path)));
     expect(problems(checkRepository(directory, "main"))).toEqual(["of 9 files in HEAD, 0 left the index and 5 left the disk"]);
   });
@@ -274,6 +280,12 @@ describe("advice", () => {
     const directory = repository();
     fixtureGit(directory, ["checkout", "-qb", "it's;done"]);
     expect(checkRepository(directory, "main").map((finding) => finding.act)).toEqual(["git switch main, then git branch -d 'it'\\''s;done'"]);
+    fixtureGit(directory, ["worktree", "add", "-q", join(directory, "..", "main"), "main"]);
+    const [act = ""] = checkRepository(directory, "main").map((finding) => finding.act);
+    expect(act).toBe("git switch --detach, then git branch -d 'it'\\''s;done'");
+    fixtureGit(directory, ["switch", "-q", "--detach"]);
+    fixtureGit(directory, ["branch", "-q", "-d", "it's;done"]);
+    expect(checkRepository(directory, "main")).toEqual([]);
   });
 });
 
