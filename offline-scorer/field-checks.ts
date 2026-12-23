@@ -143,22 +143,22 @@ function git(directory: string, ...args: string[]): string {
   });
 }
 
-const records = (output: string): string[] => output.split("\0").filter((entry) => entry.length > 0);
+const records = (output: string): string[] => output.split("\0").filter(Boolean);
 
 function branches(repository: string, ...filter: string[]): string[] {
-  return git(repository, "for-each-ref", "--format=%(refname:short)", ...filter).split("\n").filter(Boolean);
+  return git(repository, "for-each-ref", "--format=%(refname:short)", ...filter, "refs/heads").split("\n").filter(Boolean);
 }
 
 export function checkPending(repository: string, main: string, branch: string, report: string): Finding[] {
   const changed = (tip: string): string[] => records(git(repository, "diff", "--name-only", "-z", `${main}...${tip}`));
   const mine = new Set(changed(branch));
-  return branches(repository, `--no-merged=${main}`, "refs/heads")
+  return branches(repository, `--no-merged=${main}`)
     .filter((other) => other !== branch && !report.includes(other))
     .flatMap((other) => {
       const shared = changed(other).filter((path) => mine.has(path));
       return shared.length === 0 ? [] : [{
         check: "pending" as const, at: other,
-        problem: `it also changes ${shared.slice(0, 3).join(", ")}${shared.length > 3 ? ` and ${shared.length - 3} more` : ""}, and the report does not name it`,
+        problem: `it also changes ${shared.join(", ")}, and the report does not name it`,
         act: "say which change lands first and what that does to this one"
       }];
     });
@@ -173,11 +173,11 @@ export function checkRepository(repository: string, main: string): Finding[] {
   if (worktrees.length - 1 > LINKED_WORKTREE_LIMIT) {
     findings.push(found("worktrees", `${worktrees.length - 1} linked worktrees; the limit is ${LINKED_WORKTREE_LIMIT}`, "finish or hand off a lane, then git worktree remove"));
   }
-  const local = branches(repository, "refs/heads");
+  const local = branches(repository);
   if (local.length > LOCAL_BRANCH_LIMIT) {
     findings.push(found("branches", `${local.length} local branches; the limit is ${LOCAL_BRANCH_LIMIT}`, "delete the merged ones and push or hand off the rest"));
   }
-  for (const branch of branches(repository, `--merged=${main}`, "refs/heads").filter((name) => name !== main)) {
+  for (const branch of branches(repository, `--merged=${main}`).filter((name) => name !== main)) {
     findings.push(found(branch, `${main} already contains it`, `git branch -d ${branch}`));
   }
   for (const worktree of worktrees) {
@@ -237,9 +237,10 @@ export function run(argv: readonly string[], now: number): Finding[] {
     const path = options.get(name);
     return path === undefined ? "" : readFileSync(path, "utf8");
   };
+  const branch = options.get("--branch");
   const fromCommit = (path: string): string | null => {
     try {
-      return git(repository, "show", `${options.get("--branch") ?? "HEAD"}:${path}`);
+      return git(repository, "show", `${branch ?? "HEAD"}:${path}`);
     } catch {
       return null;
     }
@@ -248,7 +249,6 @@ export function run(argv: readonly string[], now: number): Finding[] {
     const file = isAbsolute(path) ? path : join(repository, path);
     return existsSync(file) ? readFileSync(file, "utf8") : null;
   };
-  const branch = options.get("--branch");
   return [
     ...checkRepository(repository, main),
     ...(options.has("--claims") ? checkClaims(parseClaims(input("--claims")), fromDisk) : []),
