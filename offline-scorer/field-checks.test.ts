@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createFixtureRepository, fixtureCommit, fixtureGit } from "../src/test-support/fixture-repo.js";
-import { checkChronology, checkCitations, checkClaims, checkRepository, FIELD_CASES, LINKED_WORKTREE_LIMIT, LOCAL_BRANCH_LIMIT, run, type Claim, type Finding } from "./field-checks.js";
+import { checkChronology, checkCitations, checkClaims, checkLimits, checkRepository, FIELD_CASES, LINKED_WORKTREE_LIMIT, LOCAL_BRANCH_LIMIT, parseClaims, run, type Claim, type Finding } from "./field-checks.js";
 
 const roots: string[] = [];
 const NOW = Date.parse("2026-12-22T12:00:00Z");
@@ -81,21 +81,50 @@ describe("claims", () => {
     expect(check(green, { sha256: "0".repeat(64) })).toEqual(["its log suite.log is not the one the claim names"]);
     expect(check("0 pass\nexit=2\n", { exit: 1, passed: 0 })).toEqual(["it claims exit 1, and the log records 2"]);
     expect(check("0 pass\nexit=2\n", { exit: 2, passed: 0 })).toEqual([]);
+    expect(check("  2 pass\n  1 fail\nexit=0\n")).toEqual(["it claims success, and the log says \"1 fail\""]);
   });
 
-  it("CS-007: ignores failure words that a log only quotes", () => {
+  it("CS-007: counts one real limit banner among the words that a screen or a log only quotes", () => {
     const quoted = "rule: report `test result: FAILED` as red\n> error: test failed, to rerun pass\n+ (fail) example\nabout 3 passed; exit=1 means red\n";
     expect(check(quoted + green)).toEqual([]);
+    const echoes = [
+      "On a 429 or a rate limit, report the exact banner.", "429|rate.?limit|quota|too many requests", "\"Rate limit exceeded\"", "'429 Too Many Requests',",
+      "Rate limit exceeded means the seat must stop", "sha256 429ab17f0c", "R429M tokens", "fix: count the quota exceeded case", "+ 429 Too Many Requests",
+      "> usage limit reached", "Input exceeds the maximum length of 1048576 characters", "Error: Upstream idle timeout exceeded", "```", "Rate limit exceeded", "```"
+    ];
+    expect(checkLimits(echoes.join("\n"))).toEqual([]);
+    for (const banner of ["429 Too Many Requests", "  ⎿ API Error: Rate limit reached", "■ You've hit your usage limit.", "Error: insufficient credits", "Claude usage limit reached".slice(7)]) {
+      expect(checkLimits([...echoes, banner, ...echoes].join("\n")).map((finding) => finding.at)).toEqual([`line ${echoes.length + 1}`]);
+    }
   });
 
   it("CS-016: refuses a command that overrides a guard hook", () => {
-    for (const word of ["--no-verify", "core.hooksPath=/dev/null", "GIT_CONFIG_KEY_0=hook.guard.command", "hook.guard.command=true"]) {
-      expect(check(green, { command: ["git", word, "commit"] })).toEqual([`the command overrides a guard with ${word}`]);
+    const bash = (script: string): string[] => ["/bin/bash", "-lc", script];
+    const overrides: Array<[string[], string]> = [
+      [["env", "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=hook.guard.command", "GIT_CONFIG_VALUE_0=true", "pnpm", "test"], "GIT_CONFIG_KEY_0=hook.guard.command"],
+      [["GIT_CONFIG_PARAMETERS='core.hooksPath=/dev/null'", "git", "push"], "GIT_CONFIG_PARAMETERS='core.hooksPath=/dev/null'"],
+      [["git", "-c", "core.hookspath=/dev/null", "commit"], "core.hookspath=/dev/null"],
+      [["git", "-C", "app", "-c", "hook.guard.command=true", "push"], "hook.guard.command=true"],
+      [["git", "--config-env=core.hooksPath=NONE", "commit"], "--config-env=core.hooksPath=NONE"],
+      [["git", "config", "core.hooksPath", "/dev/null"], "core.hooksPath"],
+      [["git", "config", "--unset", "core.hooksPath"], "core.hooksPath"],
+      [["git", "commit", "--no-verify"], "--no-verify"],
+      [["git", "commit", "-an", "-m", "x"], "-an"],
+      [["git", "push", "--no-verify", "origin"], "--no-verify"],
+      [bash("git commit --no-verify"), "--no-verify"],
+      [bash("cd app && (git -c core.hooksPath=/dev/null commit)"), "core.hooksPath=/dev/null"],
+      [bash("if git diff --quiet; then :; else git commit -n -m 'a; b'; fi"), "-n"]
+    ];
+    for (const [command, word] of overrides) {
+      expect(check(green, { command })).toEqual([`the command overrides a guard with ${word}`]);
     }
-    for (const script of ["git commit --no-verify", "cd app && (git -c core.hooksPath=/dev/null commit)"]) {
-      expect(check(green, { command: ["/bin/bash", "-lc", script] })).toHaveLength(1);
+    for (const command of [
+      ["grep", "never use --no-verify", "AGENTS.md"], ["git", "grep", "-n", "--", "--no-verify", "a.ts"], ["git", "grep", "-e", "--no-verify"],
+      ["git", "log", "-n", "3"], ["git", "commit", "-m", "--no-verify"], ["git", "commit", "-mn"], ["git", "merge", "-n", "lane"], ["git", "commit", "--", "-n"],
+      ["git", "config", "core.hooksPath"], ["git", "config", "--get", "core.hooksPath"], bash("echo 'git commit --no-verify'; git commit -m 'drop -n'")
+    ]) {
+      expect(check(green, { command })).toEqual([]);
     }
-    expect(check(green, { command: ["grep", "never use --no-verify", "AGENTS.md"] })).toEqual([]);
   });
 });
 
@@ -105,6 +134,7 @@ describe("citations", () => {
 
   it("accepts a cited line that holds the claimed text", () => {
     expect(check("The limit is 2 (src/gate.ts:1). `reject()` at src/gate.ts:2-4. See src/gate.ts:4.")).toEqual([]);
+    expect(check("`other` is wrong; see `src/gate.ts:3` and `more`. The limit is **2** ([src/gate.ts:1](src/gate.ts#L1)).")).toEqual([]);
   });
 
   it("CS-003: refuses a citation that contradicts its claim", () => {
@@ -112,6 +142,9 @@ describe("citations", () => {
     expect(check("`accept()` at src/gate.ts:3")).toEqual(["the claim says accept(), and the line says \"reject();\""]);
     expect(check("See src/gate.ts:5 and src/gate.ts:3-2 and src/gone.ts:1.")).toEqual(["the file has 4 lines", "the file has 4 lines", "the cited file does not exist at this commit"]);
     expect(check("See src/gate.ts:0.")).toEqual(["the file has 4 lines"]);
+    for (const claim of ["is 3 (`src/gate.ts:2`)", "is **3** (src/gate.ts:2)", "is 3 ([src/gate.ts:2](src/gate.ts#L2))"]) {
+      expect(check(`The threshold ${claim}.`)).toEqual(["the claim says 3, and the line says \"if (count > 2) {\""]);
+    }
   });
 });
 
@@ -124,6 +157,8 @@ describe("chronology", () => {
     expect(checkChronology("2026-12-22T12:03:00Z early\n2026-13-01T00:00:00Z never\n", NOW)).toHaveLength(2);
     const drift = ["08:10:00", "08:08:30", "08:07:00"].map((time) => `2026-12-22T${time}Z step\n`).join("");
     expect(checkChronology(drift, NOW).map((finding) => finding.at)).toEqual(["line 3"]);
+    expect(checkChronology("2026-12-21T12:00:00+00:00 DONE\n2026-12-21T06:00:00+00:00 ACCEPT\n", NOW).map((finding) => finding.at)).toEqual(["line 2"]);
+    expect(checkChronology("2026-12-21T12:00:00Z DONE\n2026-12-21T06:00:00-06:00 ACCEPT\n", NOW)).toEqual([]);
   });
 });
 
@@ -138,7 +173,22 @@ describe("repository", () => {
     }
     expect(checkRepository(directory, "main")).toEqual([]);
     fixtureGit(directory, ["worktree", "add", "-q", "-b", "extra", join(directory, "..", "extra"), "main"]);
-    expect(problems(checkRepository(directory, "main"))).toEqual(["3 linked worktrees; the limit is 2", "6 local branches; the limit is 5", "main already contains it"]);
+    const findings = checkRepository(directory, "main");
+    expect(problems(findings)).toEqual(["3 linked worktrees; the limit is 2", "6 local branches; the limit is 5", "main already contains it"]);
+    expect(findings[1]?.act).toContain("git branch --no-merged main");
+    expect(findings[2]?.act).toMatch(/^git worktree remove \S+extra, then git branch -d extra$/);
+  });
+
+  it("reads the local branch and not a tag of the same name", () => {
+    const directory = repository();
+    fixtureGit(directory, ["checkout", "-qb", "lane"]);
+    write(directory, { lane: "x\n" });
+    fixtureCommit(directory, "lane");
+    fixtureGit(directory, ["tag", "main"]);
+    expect(checkRepository(directory, "main").map((finding) => [finding.at, finding.act])).toEqual([]);
+    fixtureGit(directory, ["branch", "-qf", "refused", "lane"]);
+    fixtureGit(directory, ["branch", "-qD", "main"]);
+    expect(() => checkRepository(directory, "main")).toThrow("has no local branch main");
   });
 
   it("names a registered worktree that is gone from disk", () => {
@@ -181,7 +231,43 @@ describe("pending changes", () => {
   });
 });
 
+describe("a moved file", () => {
+  it("counts as a change of the file it left", () => {
+    const directory = repository({ "old.ts": "1\n2\n3\n" });
+    fixtureGit(directory, ["checkout", "-qb", "moving"]);
+    fixtureGit(directory, ["mv", "old.ts", "new.ts"]);
+    fixtureCommit(directory, "moving");
+    fixtureGit(directory, ["checkout", "-q", "main"]);
+    branchWith(directory, "editing", { "old.ts": "1\n2\n4\n" });
+    const report = join(directory, "..", "report.md");
+    writeFileSync(report, "Changed new.ts:1.\n");
+    expect(run([directory, "--branch", "moving", "--report", report], NOW)).toMatchObject([{ check: "pending", at: "editing", problem: "it also changes old.ts, and the report does not name it" }]);
+  });
+});
+
 describe("input", () => {
+  it("names every fault of a claim by row and field", () => {
+    const claim = { name: "suite", command: ["cargo", "test"], exit: 0, passed: 1, log: "a.log", sha256: "0".repeat(64) };
+    expect(parseClaims(JSON.stringify([claim]))).toEqual([claim]);
+    const faults = (value: unknown): string => {
+      try {
+        parseClaims(typeof value === "string" ? value : JSON.stringify(value));
+        return "";
+      } catch (error) {
+        return String((error as Error).message);
+      }
+    };
+    expect(faults([claim, { ...claim, command: [" "], exit: "0", note: 1 }])).toBe([
+      "claims[1].note: unknown field",
+      "claims[1].command: expected a list of words that starts with the program, received [\" \"]",
+      "claims[1].exit: expected a whole number, received \"0\""
+    ].join("\n"));
+    expect(faults([null, { ...claim, command: [""], sha256: undefined, passed: -1 }]).split("\n")).toHaveLength(4);
+    expect(faults(JSON.stringify([claim]).replace("\"exit\":0", "\"exit\":101,\"exit\":0"))).toContain("repeats a field");
+    expect(parseClaims(JSON.stringify([{ ...claim, name: "\"exit\": 1" }]))).toHaveLength(1);
+  });
+
+
   it("refuses what it cannot check", () => {
     const directory = repository();
     const claims = join(directory, "..", "claims.json");
@@ -189,7 +275,7 @@ describe("input", () => {
     expect(() => run([], NOW)).toThrow("usage:");
     expect(() => run([directory, "--strict", "yes"], NOW)).toThrow("--strict is unknown");
     expect(() => run([directory, "--branch", "main"], NOW)).toThrow("--branch needs the --report");
-    expect(() => run([directory, "--main", "absent"], NOW)).toThrow();
-    expect(() => run([directory, "--claims", claims], NOW)).toThrow("--claims must be a non-empty list");
+    expect(() => run([directory, "--main", "absent"], NOW)).toThrow("has no local branch absent");
+    expect(() => run([directory, "--claims", claims], NOW)).toThrow("--claims: expected a non-empty list");
   });
 });

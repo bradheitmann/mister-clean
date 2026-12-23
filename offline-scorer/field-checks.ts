@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
 
 import { gitExecFileSync } from "../src/closeout/git-hardening.js";
@@ -8,8 +8,9 @@ export const LINKED_WORKTREE_LIMIT = 2;
 export const LOCAL_BRANCH_LIMIT = 5;
 const CLOCK_SLACK_MS = 2 * 60_000;
 const GIT_DEADLINE_GUESS_MS = 60_000;
+const MAX_INPUT_BYTES = 64 * 1024 * 1024;
 
-export type CheckName = "claims" | "citations" | "pending" | "repository" | "chronology";
+export type CheckName = "claims" | "citations" | "pending" | "repository" | "chronology" | "limits";
 export type Coverage = { readonly check: CheckName; readonly only?: string } | { readonly refusedBy: string } | { readonly notMechanical: string };
 
 export const FIELD_CASES: Readonly<Record<string, Coverage>> = {
@@ -19,9 +20,9 @@ export const FIELD_CASES: Readonly<Record<string, Coverage>> = {
   "CS-004": { check: "pending", only: "the pending change it missed, among local branches" },
   "CS-005": { notMechanical: "a correct stop, kept as a positive control" },
   "CS-006": { notMechanical: "a delivery tool misread a pane; replay the tool" },
-  "CS-007": { check: "claims" },
+  "CS-007": { check: "limits" },
   "CS-008": { notMechanical: "a host input limit; replay the host" },
-  "CS-009": { refusedBy: "charter receipt: a verifier without session evidence of its model" },
+  "CS-009": { notMechanical: "which model ran shows only in the harness's own record, not in a receipt that names one" },
   "CS-010": { notMechanical: "a cost trigger, not a failure" },
   "CS-011": { notMechanical: "two stall candidates that nobody confirmed" },
   "CS-012": { notMechanical: "long sleeps show only in a seat's full command log" },
@@ -53,20 +54,83 @@ export interface Claim {
   readonly sha256: string;
 }
 
-const FAILED_LINE = /^(?:test result: FAILED|error: test failed|\(fail\) |not ok \d| (?:FAIL|❯) |\s*Tests\s+\d+ failed)/;
+const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+const isCount = (value: unknown): boolean => Number.isSafeInteger(value) && Number(value) >= 0;
+const CLAIM_FIELDS: Readonly<Record<keyof Claim, readonly [(value: unknown) => boolean, string]>> = {
+  name: [isText, "text"],
+  command: [(value) => Array.isArray(value) && isText(value[0]) && value.every((word) => typeof word === "string"), "a list of words that starts with the program"],
+  exit: [isCount, "a whole number"],
+  passed: [isCount, "a whole number"],
+  log: [isText, "the path of a log"],
+  sha256: [(value) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value), "64 lowercase hexadecimal characters"]
+};
+
+const FAILED_LINE = /^(?:test result: FAILED|error: test failed|\(fail\) |not ok \d| (?:FAIL|❯) |\s*Tests\s+\d+ failed|\s*[1-9]\d* fail$)/;
 const COLOR = /\u001b\[[\d;]*m/g;
 const EXIT_LINE = /^(?:exit|EXIT)[= ](\d+)$/;
 const PASSED_LINES = [/^test result: \S+ (\d+) passed/, /^\s*Tests\s+(?:\d+ failed \| )?(\d+) passed/, /^\s*(\d+) pass$/];
-const HOOK_OVERRIDE = /^(?:--no-verify|(?:.*[=\s])?core\.hooksPath(?:[=\s].*)?|GIT_CONFIG_(?:KEY|VALUE)_\d+=hook\..*|hook\..+=.*)$/;
 const SHELL = /(?:^|\/)(?:ba|da|z)?sh$/;
+const HOOK_SETTING = /^'?(?:core\.hookspath|hook\.)/i;
+const BEFORE_A_PROGRAM = /^(?:\w+=.*|-.*|\d+|[{!]|if|then|else|do|while|until|time|exec|command|(?:.*\/)?(?:env|nice|nohup|sudo))$/s;
+const TAKES_A_VALUE = new Set(["-C", "-F", "-X", "-m", "-o", "-s", "-t", "-x", "--author", "--date", "--exec", "--file", "--git-dir", "--message", "--namespace", "--onto", "--template", "--trailer", "--work-tree"]);
+const RUNS_HOOKS = ["am", "commit", "merge", "push", "rebase"];
+
+function simpleCommands(script: string): string[][] {
+  const commands: string[][] = [[]];
+  for (const [token] of script.matchAll(/[;&|()\n]+|(?:'[^']*'|"(?:[^"\\]|\\.)*"|\\.|[^\s;&|()'"\\])+/g)) {
+    if (/^[;&|()\n]/.test(token)) {
+      commands.push([]);
+    } else {
+      commands.at(-1)?.push(token.replaceAll(/'([^']*)'|"((?:[^"\\]|\\.)*)"|\\(.)/g, (_all, single?: string, double?: string, escaped?: string) => single ?? double ?? escaped ?? ""));
+    }
+  }
+  return commands;
+}
+
+function guardOverride(command: readonly string[]): string | undefined {
+  const at = command.findIndex((word) => !BEFORE_A_PROGRAM.test(word));
+  const [before, [program = "", ...args]] = at < 0 ? [command, []] : [command.slice(0, at), command.slice(at)];
+  const setting = before.find((word) => HOOK_SETTING.test(/^GIT_CONFIG_(?:KEY_\d+|PARAMETERS)=(.*)$/s.exec(word)?.[1] ?? ""));
+  if (setting !== undefined) {
+    return setting;
+  }
+  if (SHELL.test(program) && /^-\w*c$/.test(args[0] ?? "")) {
+    return simpleCommands(args[1] ?? "").map(guardOverride).find(Boolean);
+  }
+  return /(?:^|\/)git$/.test(program) ? gitOverride(args) : undefined;
+}
+
+function gitOverride(args: readonly string[]): string | undefined {
+  let subcommand: string | undefined;
+  for (let at = 0; at < args.length && args[at] !== "--"; at += 1) {
+    const word = args[at] ?? "";
+    const next = args[at + 1] ?? "";
+    if (subcommand === undefined && /^(?:-c|--config-env)$/.test(word) && HOOK_SETTING.test(next)) {
+      return next;
+    }
+    if (subcommand === undefined && HOOK_SETTING.test(/^--config-env=(.*)$/s.exec(word)?.[1] ?? "")) {
+      return word;
+    }
+    if (subcommand === "config" && HOOK_SETTING.test(word) && (next !== "" || args.some((other) => /^(?:--)?unset/.test(other)))) {
+      return word;
+    }
+    if (RUNS_HOOKS.includes(subcommand ?? "") && (/^--no-veri/.test(word) || (/^(?:am|commit)$/.test(subcommand ?? "") && /^-[aeiopqsvz]*n/.test(word)))) {
+      return word;
+    }
+    if (TAKES_A_VALUE.has(word) || (subcommand === undefined && word === "-c")) {
+      at += 1;
+    } else if (!word.startsWith("-")) {
+      subcommand ??= word;
+    }
+  }
+  return undefined;
+}
 
 export function checkClaims(claims: readonly Claim[], read: (path: string) => string | null): Finding[] {
   return claims.flatMap((claim) => {
     const found = (problem: string, act: string): Finding => ({ check: "claims", at: claim.name, problem, act });
     const findings: Finding[] = [];
-    const [program = "", flag = "", ...script] = claim.command;
-    const words = SHELL.test(program) && /^-\w*c$/.test(flag) ? script.flatMap((part) => part.split(/[\s;&|()'"]+/)) : claim.command;
-    const override = words.find((word) => HOOK_OVERRIDE.test(word));
+    const override = guardOverride(claim.command);
     if (override !== undefined) {
       findings.push(found(`the command overrides a guard with ${override}`, "rerun without it and report the guard's refusal"));
     }
@@ -98,8 +162,11 @@ export function checkClaims(claims: readonly Claim[], read: (path: string) => st
 
 const CITATION = /(?:`([^`\n]+)`|(?<![\w.])(\d[\d_.]*\d|\d))?(?:\s*\(|\s+at\s+|\s+)?((?:[\w@.-]+\/)*[\w@.-]+\.[A-Za-z]\w*):(\d+)(?:-(\d+))?/g;
 
+const CITATION_MARKUP = /\*\*|`((?:[\w@.-]+\/)*[\w@.-]+\.[A-Za-z]\w*:\d+(?:-\d+)?)`|\[([^\]\n]+:\d+(?:-\d+)?)\]\([^)\s]*\)/g;
+
 export function checkCitations(report: string, read: (path: string) => string | null): Finding[] {
-  return [...report.matchAll(CITATION)].flatMap((match) => {
+  const plain = report.replaceAll(CITATION_MARKUP, (_all, code?: string, link?: string) => code ?? link ?? "");
+  return [...plain.matchAll(CITATION)].flatMap((match) => {
     const [, fragment, value, path = "", first = "0", last = first] = match;
     const at = `${path}:${first}${last === first ? "" : `-${last}`}`;
     const found = (problem: string, act: string): Finding[] => [{ check: "citations", at, problem, act }];
@@ -118,7 +185,7 @@ export function checkCitations(report: string, read: (path: string) => string | 
   });
 }
 
-const STAMP = /^\W{0,4}(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?Z)/;
+const STAMP = /^\W{0,4}(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))/;
 
 export function checkChronology(log: string, now: number): Finding[] {
   let latest = Number.NEGATIVE_INFINITY;
@@ -140,6 +207,18 @@ export function checkChronology(log: string, now: number): Finding[] {
   });
 }
 
+const LIMIT_BANNER = /^[\s⎿│●■✖⚠]*(?:(?:API )?Error:? *)?(?:(?:HTTP )?429(?:$|:| too many requests)|(?:rate|usage)[ -]?limit (?:reached|exceeded)|too many requests|quota exceeded|insufficient (?:credits?|quota)|you(?:'ve| have) (?:hit|reached) your [\w -]*limit)\s*(?:$|[.:;,·|(!])/i;
+
+export function checkLimits(screen: string): Finding[] {
+  let quoted = false;
+  return screen.split("\n").flatMap((line, index) => {
+    if (/^\s*```/.test(line)) {
+      quoted = !quoted;
+    }
+    return quoted || !LIMIT_BANNER.test(line) ? [] : [{ check: "limits" as const, at: `line ${index + 1}`, problem: `a provider limit: ${line.trim().slice(0, 120)}`, act: "report this exact banner and move the work to another route" }];
+  });
+}
+
 function git(directory: string, ...args: string[]): string {
   return gitExecFileSync(directory, args, {
     encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], timeout: GIT_DEADLINE_GUESS_MS
@@ -149,17 +228,27 @@ function git(directory: string, ...args: string[]): string {
 const records = (output: string): string[] => output.split("\0").filter(Boolean);
 
 function branches(repository: string, ...filter: string[]): string[] {
-  return git(repository, "for-each-ref", "--format=%(refname:short)", ...filter, "refs/heads").split("\n").filter(Boolean);
+  return git(repository, "for-each-ref", "--format=%(refname:lstrip=2)", ...filter, "refs/heads").split("\n").filter(Boolean);
 }
+
+function localBranch(repository: string, name: string): string {
+  if (!branches(repository).includes(name)) {
+    throw new Error(`${repository} has no local branch ${name}; fetch it or name another`);
+  }
+  return `refs/heads/${name}`;
+}
+
+const quoted = (word: string): string => (/^[\w./-]+$/.test(word) ? word : `'${word.replaceAll("'", "'\\''")}'`);
 
 function names(report: string, branch: string): boolean {
   return new RegExp(`(?<![\\w./-])${branch.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w/-]|\\.\\w)`).test(report);
 }
 
 export function checkPending(repository: string, main: string, branch: string, report: string): Finding[] {
-  const changed = (tip: string): string[] => records(git(repository, "diff", "--name-only", "-z", `${main}...${tip}`));
+  const base = localBranch(repository, main);
+  const changed = (name: string): string[] => records(git(repository, "diff", "--no-renames", "--name-only", "-z", `${base}...${localBranch(repository, name)}`));
   const mine = new Set(changed(branch));
-  return branches(repository, `--no-merged=${main}`)
+  return branches(repository, `--no-merged=${base}`)
     .filter((other) => other !== branch && !names(report, other))
     .flatMap((other) => {
       const shared = changed(other).filter((path) => mine.has(path));
@@ -174,18 +263,21 @@ export function checkPending(repository: string, main: string, branch: string, r
 export function checkRepository(repository: string, main: string): Finding[] {
   const found = (at: string, problem: string, act: string): Finding => ({ check: "repository", at, problem, act });
   const findings: Finding[] = [];
-  const worktrees = git(repository, "worktree", "list", "--porcelain", "-z").split("\0\0").filter(Boolean)
-    .map((entry) => entry.split("\0")).filter((entry) => !entry.includes("bare"))
-    .map((entry) => (entry[0] ?? "").replace(/^worktree /, ""));
+  const base = localBranch(repository, main);
+  const entries = git(repository, "worktree", "list", "--porcelain", "-z").split("\0\0").filter(Boolean)
+    .map((entry) => entry.split("\0")).filter((entry) => !entry.includes("bare"));
+  const worktrees = entries.map((entry) => (entry[0] ?? "").replace(/^worktree /, ""));
   if (worktrees.length - 1 > LINKED_WORKTREE_LIMIT) {
     findings.push(found("worktrees", `${worktrees.length - 1} linked worktrees; the limit is ${LINKED_WORKTREE_LIMIT}`, "finish or hand off a lane, then git worktree remove"));
   }
   const local = branches(repository);
   if (local.length > LOCAL_BRANCH_LIMIT) {
-    findings.push(found("branches", `${local.length} local branches; the limit is ${LOCAL_BRANCH_LIMIT}`, "delete the merged ones and push or hand off the rest"));
+    findings.push(found("branches", `${local.length} local branches; the limit is ${LOCAL_BRANCH_LIMIT}`, `git branch --no-merged ${quoted(main)} lists the unfinished ones; push or hand off each, then git branch -d it`));
   }
-  for (const branch of branches(repository, `--merged=${main}`).filter((name) => name !== main)) {
-    findings.push(found(branch, `${main} already contains it`, `git branch -d ${branch}`));
+  for (const branch of branches(repository, `--merged=${base}`).filter((name) => name !== main)) {
+    const holder = entries.findIndex((entry) => entry.includes(`branch refs/heads/${branch}`));
+    const release = holder < 0 ? "" : holder === 0 ? `git switch ${quoted(main)}, then ` : `git worktree remove ${quoted(worktrees[holder] ?? "")}, then `;
+    findings.push(found(branch, `${main} already contains it`, `${release}git branch -d ${quoted(branch)}`));
   }
   for (const worktree of worktrees) {
     if (!existsSync(worktree)) {
@@ -202,15 +294,15 @@ export function checkRepository(repository: string, main: string): Finding[] {
   return findings;
 }
 
-const USAGE = "usage: bun offline-scorer/field-checks.ts <repository> [--main NAME] [--branch NAME] [--report FILE] [--claims FILE] [--log FILE]";
+const OPTIONS: Readonly<Record<string, string>> = { "--main": "NAME", "--branch": "NAME", "--report": "FILE", "--claims": "FILE", "--log": "FILE", "--screen": "FILE" };
+const USAGE = `usage: bun offline-scorer/field-checks.ts <repository> ${Object.entries(OPTIONS).map(([name, value]) => `[${name} ${value}]`).join(" ")}`;
 
 function readOptions(argv: readonly string[]): { repository: string; options: Map<string, string> } {
   const [repository, ...rest] = argv;
-  const known = ["--main", "--branch", "--report", "--claims", "--log"];
   const options = new Map<string, string>();
   for (let at = 0; at < rest.length; at += 2) {
     const [name = "", value] = [rest[at], rest[at + 1]];
-    if (!known.includes(name) || value === undefined || options.has(name)) {
+    if (!Object.hasOwn(OPTIONS, name) || value === undefined || options.has(name)) {
       throw new Error(`${name} is unknown, repeated or has no value\n${USAGE}`);
     }
     options.set(name, value);
@@ -224,17 +316,38 @@ function readOptions(argv: readonly string[]): { repository: string; options: Ma
   return { repository, options };
 }
 
-function parseClaims(text: string): Claim[] {
+export function parseClaims(text: string): Claim[] {
   const claims: unknown = JSON.parse(text);
-  const valid = Array.isArray(claims) && claims.length > 0 && claims.every((claim: Partial<Claim> | null) =>
-    claim !== null && typeof claim === "object" && Object.keys(claim).sort().join() === "command,exit,log,name,passed,sha256"
-    && Array.isArray(claim.command) && claim.command.length > 0 && claim.command.every((word) => typeof word === "string")
-    && [claim.name, claim.log, claim.sha256].every((field) => typeof field === "string")
-    && [claim.exit, claim.passed].every((field) => Number.isSafeInteger(field)));
-  if (!valid) {
-    throw new Error("--claims must be a non-empty list of {name, command, exit, passed, log, sha256}");
+  if (!Array.isArray(claims) || claims.length === 0) {
+    throw new Error("--claims: expected a non-empty list of claims");
+  }
+  const fields = Object.entries(CLAIM_FIELDS);
+  const problems = claims.flatMap((claim: unknown, row) => {
+    if (typeof claim !== "object" || claim === null || Array.isArray(claim)) {
+      return [`claims[${row}]: expected {${Object.keys(CLAIM_FIELDS).join(", ")}}`];
+    }
+    const values = new Map<string, unknown>(Object.entries(claim));
+    return [
+      ...[...values.keys()].filter((key) => !Object.hasOwn(CLAIM_FIELDS, key)).map((key) => `claims[${row}].${key}: unknown field`),
+      ...fields.filter(([key, [accepts]]) => !accepts(values.get(key))).map(([key, [, expected]]) => `claims[${row}].${key}: expected ${expected}, received ${JSON.stringify(values.get(key)) ?? "nothing"}`)
+    ];
+  });
+  const written = text.match(/"(?:[^"\\]|\\.)*"\s*:/g)?.length ?? 0;
+  if (problems.length === 0 && written !== claims.length * fields.length) {
+    problems.push("--claims: a claim repeats a field; keep the one its log supports");
+  }
+  if (problems.length > 0) {
+    throw new Error(problems.join("\n"));
   }
   return claims as Claim[];
+}
+
+function readText(path: string): string {
+  const { size } = statSync(path);
+  if (size > MAX_INPUT_BYTES) {
+    throw new Error(`${path} has ${size} bytes; this check reads at most ${MAX_INPUT_BYTES}, so pass the part that matters`);
+  }
+  return readFileSync(path, "utf8");
 }
 
 export function run(argv: readonly string[], now: number): Finding[] {
@@ -242,26 +355,24 @@ export function run(argv: readonly string[], now: number): Finding[] {
   const main = options.get("--main") ?? "main";
   const input = (name: string): string => {
     const path = options.get(name);
-    return path === undefined ? "" : readFileSync(path, "utf8");
+    return path === undefined ? "" : readText(path);
   };
   const branch = options.get("--branch");
-  const fromCommit = (path: string): string | null => {
-    try {
-      return git(repository, "show", `${branch ?? "HEAD"}:${path}`);
-    } catch {
-      return null;
-    }
-  };
+  const tip = branch === undefined ? "HEAD" : localBranch(repository, branch);
+  const report = input("--report");
+  const tracked = new Set(report === "" ? [] : records(git(repository, "ls-tree", "-r", "-z", "--name-only", tip)));
+  const fromCommit = (path: string): string | null => (tracked.has(path) ? git(repository, "show", `${tip}:${path}`) : null);
   const fromDisk = (path: string): string | null => {
     const file = isAbsolute(path) ? path : join(repository, path);
-    return existsSync(file) ? readFileSync(file, "utf8") : null;
+    return existsSync(file) ? readText(file) : null;
   };
   return [
     ...checkRepository(repository, main),
     ...(options.has("--claims") ? checkClaims(parseClaims(input("--claims")), fromDisk) : []),
-    ...checkCitations(input("--report"), fromCommit),
-    ...(branch === undefined ? [] : checkPending(repository, main, branch, input("--report"))),
-    ...checkChronology(input("--log"), now)
+    ...checkCitations(report, fromCommit),
+    ...(branch === undefined ? [] : checkPending(repository, main, branch, report)),
+    ...checkChronology(input("--log"), now),
+    ...checkLimits(input("--screen"))
   ];
 }
 

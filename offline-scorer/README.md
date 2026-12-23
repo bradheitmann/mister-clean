@@ -72,10 +72,11 @@ A case set of kind `label` is refused when answering one label every time would 
 
 | Input | What it finds |
 |---|---|
-| the repository | more than two linked worktrees or five local branches, branches main already contains, a worktree whose index or files no longer match HEAD |
-| `--claims FILE` | claims of success that their own log does not support, and commands that override a guard hook. Each claim is `{name, command, exit, passed, log, sha256}` |
-| `--report FILE` | `path:line` citations that do not resolve, or whose line does not hold the number or quoted text beside them |
-| `--branch NAME --report FILE` | local unmerged branches that change the same files and that the report does not name |
-| `--log FILE` | lines stamped earlier than the line before them, or in the future |
+| the repository | more than two linked worktrees or five local branches, branches main already contains, a worktree where more than half the files of HEAD left the index or the disk |
+| `--claims FILE` | claims that their own log does not support, and commands that override a guard hook. Counts come from the output of `cargo test`, Vitest and Bun; any other runner counts as zero passed. The command is read as Git and the shell read it, and a script it calls is not opened. Each claim is `{name, command, exit, passed, log, sha256}` |
+| `--report FILE` | `path:line` citations that do not resolve, or whose line does not hold the number or the quoted code written directly before them |
+| `--branch NAME --report FILE` | local unmerged branches that change the same files, moved files included, and that the report does not name |
+| `--log FILE` | lines that start with an ISO 8601 time, ending in Z or an offset, more than two minutes earlier than a line above them or in the future. Other times are not read |
+| `--screen FILE` | provider limit banners at the start of a line, outside code blocks, quotes and diffs |
 
 Exit codes: 0 nothing found, 1 findings on stdout, 2 an input was refused.
