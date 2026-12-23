@@ -95,7 +95,8 @@ describe("claims", () => {
     const echoes = [
       "On a 429 or a rate limit, report the exact banner.", "429|rate.?limit|quota|too many requests", "\"Rate limit exceeded\"", "'429 Too Many Requests',",
       "Rate limit exceeded means the seat must stop", "sha256 429ab17f0c", "R429M tokens", "fix: count the quota exceeded case", "+ 429 Too Many Requests",
-      "> usage limit reached", "Input exceeds the maximum length of 1048576 characters", "Error: Upstream idle timeout exceeded", "```", "Rate limit exceeded", "```"
+      "> usage limit reached", "Input exceeds the maximum length of 1048576 characters", "Error: Upstream idle timeout exceeded", "```", "Rate limit exceeded", "~~~", "Rate limit exceeded", "```", "~~~text", "Rate limit exceeded", "~~~",
+      "    Rate limit exceeded", "\tRate limit exceeded", "@@ -1,3 +1,3 @@ fn a", " Rate limit exceeded", "-Rate limit exceeded", "+Rate limit exceeded", "\\ No newline at end of file", "done"
     ];
     expect(checkLimits(echoes.join("\n"))).toEqual([]);
     const banners = [
@@ -181,8 +182,12 @@ describe("chronology", () => {
     expect(checkChronology("2026-12-22T12:03:00Z early\n2026-13-01T00:00:00Z never\n", NOW)).toHaveLength(2);
     const drift = ["08:10:00", "08:08:30", "08:07:00"].map((time) => `2026-12-22T${time}Z step\n`).join("");
     expect(checkChronology(drift, NOW).map((finding) => finding.at)).toEqual(["line 3"]);
-    expect(checkChronology("2026-12-21T12:00:00+00:00 DONE\n2026-12-21T06:00:00+00:00 ACCEPT\n", NOW).map((finding) => finding.at)).toEqual(["line 2"]);
-    expect(checkChronology("2026-12-21T12:00:00Z DONE\n2026-12-21T06:00:00-06:00 ACCEPT\n", NOW)).toEqual([]);
+    for (const zone of ["Z", "+00:00", "+0000", "+00", "-0700", "-07"]) {
+      expect(checkChronology(`2026-12-21T12:00:00${zone} DONE\n2026-12-21T06:00:00${zone} ACCEPT\n`, NOW).map((finding) => finding.at)).toEqual(["line 2"]);
+    }
+    for (const zone of ["-06:00", "-0600", "-06"]) {
+      expect(checkChronology(`2026-12-21T12:00:00Z DONE\n2026-12-21T06:00:00${zone} ACCEPT\n`, NOW)).toEqual([]);
+    }
   });
 });
 

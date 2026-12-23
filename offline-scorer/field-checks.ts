@@ -187,7 +187,7 @@ export function checkCitations(report: string, read: (path: string) => string | 
   });
 }
 
-const STAMP = /^\W{0,4}(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))/;
+const STAMP = /^\W{0,4}(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?))(?!\d)/;
 
 export function checkChronology(log: string, now: number): Finding[] {
   let latest = Number.NEGATIVE_INFINITY;
@@ -196,7 +196,7 @@ export function checkChronology(log: string, now: number): Finding[] {
     if (stamp === undefined) {
       return [];
     }
-    const time = Date.parse(stamp);
+    const time = Date.parse(stamp.replace(/([+-]\d{2}):?(\d{2})?$/, (_all, hours: string, minutes = "00") => `${hours}:${minutes}`));
     const found = (problem: string): Finding[] => [{ check: "chronology", at: `line ${index + 1}`, problem, act: "let the log tool stamp the line in UTC" }];
     if (Number.isNaN(time) || time > now + CLOCK_SLACK_MS) {
       return found(`${stamp} is not a time that has happened`);
@@ -212,11 +212,15 @@ export function checkChronology(log: string, now: number): Finding[] {
 const LIMIT_BANNER = /^[\s⎿■]*(?:(?:API )?Error: *)?(?:429(?:$|:.*| too many requests)|(?:[\w-]+ )?(?:rate|usage|\d+-hour) limit (?:reached|exceeded)|too many requests|quota exceeded|insufficient (?:credits?|quota)|you've (?:hit|reached) your [\w -]*limit)\s*(?:$|[.·∙|])/i;
 
 export function checkLimits(screen: string): Finding[] {
-  let quoted = false;
+  let fence = "";
+  let isDiff = false;
   return screen.split("\n").flatMap((line, index) => {
-    if (/^\s*```/.test(line)) {
-      quoted = !quoted;
+    const mark = /^ {0,3}(```|~~~)/.exec(line)?.[1] ?? "";
+    if (mark !== "" && (fence === "" || fence === mark)) {
+      fence = fence === "" ? mark : "";
     }
+    isDiff = /^@@ .* @@/.test(line) || (isDiff && /^[ +\\-]/.test(line));
+    const quoted = fence !== "" || isDiff || /^(?: {4}|\t)/.test(line);
     return quoted || !LIMIT_BANNER.test(line) ? [] : [{ check: "limits" as const, at: `line ${index + 1}`, problem: `a provider limit: ${line.trim().slice(0, 120)}`, act: "report this exact banner and move the work to another route" }];
   });
 }
