@@ -71,7 +71,7 @@ const EXIT_LINE = /^(?:exit|EXIT)[= ](\d+)$/;
 const PASSED_LINES = [/^test result: \S+ (\d+) passed/, /^\s*Tests\s+(?:\d+ failed \| )?(\d+) passed/, /^\s*(\d+) pass$/];
 const SHELL = /(?:^|\/)(?:ba|da|z)?sh$/;
 const HOOK_SETTING = /^'?(?:core\.hookspath|hook\.)/i;
-const BEFORE_A_PROGRAM = /^(?:\w+=.*|if|then|else|env)$/;
+const BEFORE_A_PROGRAM = /^(?:\w+=.*|-.*|\d+|[{!]|if|then|else|do|while|until|time|exec|command|env|nice|nohup|sudo)$/s;
 const TAKES_A_VALUE = new Set(["-C", "-m", "--git-dir", "--work-tree"]);
 const RUNS_HOOKS = ["am", "commit", "merge", "push", "rebase"];
 
@@ -207,7 +207,7 @@ export function checkChronology(log: string, now: number): Finding[] {
   });
 }
 
-const LIMIT_BANNER = /^[\s⎿■]*(?:(?:API )?Error: *)?(?:429(?:$|:| too many requests)|(?:rate|usage) limit (?:reached|exceeded)|too many requests|quota exceeded|insufficient (?:credits?|quota)|you've hit your [\w -]*limit)\s*(?:$|\.)/i;
+const LIMIT_BANNER = /^[\s⎿■]*(?:(?:API )?Error: *)?(?:429(?:$|:.*| too many requests)|(?:[\w-]+ )?(?:rate|usage|\d+-hour) limit (?:reached|exceeded)|too many requests|quota exceeded|insufficient (?:credits?|quota)|you've (?:hit|reached) your [\w -]*limit)\s*(?:$|[.·∙|])/i;
 
 export function checkLimits(screen: string): Finding[] {
   let quoted = false;
