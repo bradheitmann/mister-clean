@@ -163,15 +163,16 @@ export function checkClaims(claims: readonly Claim[], read: (path: string) => st
 
 const CITATION = /(?:`([^`\n]+)`|(?<![\w.])(\d[\d_.]*\d|\d))?(?:\s*\(|\s+at\s+|\s+)?((?:[\w@.-]+\/)*[\w@.-]+\.[A-Za-z]\w*):(\d+)(?:-(\d+))?/g;
 
-const CITATION_MARKUP = /\*\*|`((?:[\w@.-]+\/)*[\w@.-]+\.[A-Za-z]\w*:\d+(?:-\d+)?)`|\[([^\]\n]+:\d+(?:-\d+)?)\]\([^)\s]*\)/g;
+const CODE_CITATION = /^(?:[\w@.-]+\/)*[\w@.-]+\.[A-Za-z]\w*:\d+(?:-\d+)?$/;
+const CITATION_MARKUP = /`([^`\n]*)`|\*\*|\[([^\]\n]+:\d+(?:-\d+)?)\]\([^)\s]*\)/g;
 
 export function checkCitations(report: string, read: (path: string) => string | null): Finding[] {
-  const plain = report.replaceAll(CITATION_MARKUP, (_all, code?: string, link?: string) => code ?? link ?? "");
+  const plain = report.replaceAll(CITATION_MARKUP, (all, code?: string, link?: string) => (code === undefined ? link ?? "" : CODE_CITATION.test(code) ? code : all));
   return [...plain.matchAll(CITATION)].flatMap((match) => {
     const [, fragment, value, path = "", first = "0", last = first] = match;
     const at = `${path}:${first}${last === first ? "" : `-${last}`}`;
     const found = (problem: string, act: string): Finding[] => [{ check: "citations", at, problem, act }];
-    const text = read(path);
+    const text = read(path.replace(/^(?:\.\/)+/, ""));
     if (text === null) {
       return found("the cited file does not exist at this commit", "open the file and cite its real path");
     }

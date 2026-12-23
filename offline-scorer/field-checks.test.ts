@@ -151,19 +151,21 @@ describe("claims", () => {
 });
 
 describe("citations", () => {
-  const source = "const LIMIT = 2;\nif (count > 2) {\n  reject();\n}\n";
+  const source = "const LIMIT = 2;\nif (count > 2) {\n  reject();\n}\nconst MAX = 2 ** 53;\n";
   const check = (report: string): string[] => problems(checkCitations(report, (path) => (path === "src/gate.ts" ? source : null)));
 
   it("accepts a cited line that holds the claimed text", () => {
     expect(check("The limit is 2 (src/gate.ts:1). `reject()` at src/gate.ts:2-4. See src/gate.ts:4.")).toEqual([]);
+    expect(check("`2 ** 53` at src/gate.ts:5. **Note:** the limit is 2 (./src/gate.ts:1) and 53 (`./src/gate.ts:5`).")).toEqual([]);
     expect(check("`other` is wrong; see `src/gate.ts:3` and `more`. The limit is **2** ([src/gate.ts:1](src/gate.ts#L1)).")).toEqual([]);
   });
 
   it("CS-003: refuses a citation that contradicts its claim", () => {
     expect(check("The threshold is 3 (src/gate.ts:2).")).toEqual(["the claim says 3, and the line says \"if (count > 2) {\""]);
     expect(check("`accept()` at src/gate.ts:3")).toEqual(["the claim says accept(), and the line says \"reject();\""]);
-    expect(check("See src/gate.ts:5 and src/gate.ts:3-2 and src/gone.ts:1.")).toEqual(["the file has 4 lines", "the file has 4 lines", "the cited file does not exist at this commit"]);
-    expect(check("See src/gate.ts:0.")).toEqual(["the file has 4 lines"]);
+    expect(check("See src/gate.ts:6 and src/gate.ts:3-2 and src/gone.ts:1.")).toEqual(["the file has 5 lines", "the file has 5 lines", "the cited file does not exist at this commit"]);
+    expect(check("See src/gate.ts:0.")).toEqual(["the file has 5 lines"]);
+    expect(check("`2 ** 54` at `src/gate.ts:5`.")).toEqual(["the claim says 2 ** 54, and the line says \"const MAX = 2 ** 53;\""]);
     for (const claim of ["is 3 (`src/gate.ts:2`)", "is **3** (src/gate.ts:2)", "is 3 ([src/gate.ts:2](src/gate.ts#L2))"]) {
       expect(check(`The threshold ${claim}.`)).toEqual(["the claim says 3, and the line says \"if (count > 2) {\""]);
     }
