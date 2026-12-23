@@ -9,9 +9,9 @@ Proofs (each re-openable before acceptance):
 1. Every case file under field-evals/ has one decision in FIELD_CASES.
    - reopen: `V -t "decides every recorded case"` passes.
    - mutant: delete the CS-022 entry; that test fails.
-2. Each compiled case replays its recorded failure and keeps a silent control: CS-002, CS-003, CS-004, CS-007, CS-016, CS-019, CS-020.
-   - reopen: `V -t "CS-"` passes with seven tests executed.
-   - mutant: make FAILED_LINE match anywhere in a line; the CS-007 test fails.
+2. Each compiled case replays its recorded failure and keeps a silent control: CS-002, CS-003, CS-004, CS-019, CS-020. CS-007 and CS-016 are not mechanical, by the owner's ruling of 2026-12-22: reading a screen or a command for them meant guessing.
+   - reopen: `V -t "CS-"` passes with five tests executed.
+   - mutant: make FAILED_LINE match anywhere in a line; the test of quoted failures fails.
 3. More than two linked worktrees, more than five local branches, or a branch main already contains is reported with the command that fixes it.
    - reopen: `V -t "accepts the limits"` passes.
    - mutant: raise LINKED_WORKTREE_LIMIT by one inside the comparison only; that test fails.
@@ -22,4 +22,4 @@ Proofs (each re-openable before acceptance):
    - reopen: `pnpm run ci:check` exits 0, and `git diff --name-only d5e3eb2` lists only the files above and this slice's charter records.
    - mutant: n/a (regression set).
 
-Out of scope (recorded obligations): the eleven cases marked notMechanical stay replay work; checks of remote branches.
+Out of scope (recorded obligations): the fourteen cases marked notMechanical stay replay work; checks of remote branches.

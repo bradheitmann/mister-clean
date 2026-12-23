@@ -1,7 +1,7 @@
 {
-  "base_commit": "244cc3aed60b052fbb339326402fe6c85e1634d2",
+  "base_commit": "bbf8d191ad28e0ca7f238300275840ce5165b5c6",
   "brief_sha256": null,
-  "done_sha256": "0dacc873245efe2c48c37ca0f4b9780776467faba512c8d74b1e69f3506b3d3e",
+  "done_sha256": "2344af39473020ffe0bd9b6300004011d2fa620e145d572fe825a30431ca898f",
   "owner": "WF12 LEAD-OPUS56",
   "schema_version": "charter.dispatch/1",
   "slice": "mg-field-checks",
