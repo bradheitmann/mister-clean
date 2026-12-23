@@ -65,3 +65,17 @@ A case set of kind `label` is refused when answering one label every time would 
 | `unanswered-case-ignored.patch` | A case with too few attempts is unanswered. |
 | `identity-flip-accepted.patch` | One subject id has one description. |
 | `floor-allows-constant-label.patch` | A constant label can never meet the floor. |
+
+## Field checks
+
+`bun offline-scorer/field-checks.ts <repository>` looks for failures that field-evals/ recorded and a program can recognise. It reads files and Git, changes nothing and calls no model. `FIELD_CASES` in that file decides every recorded case: checked here, already refused by a named tool, or not mechanical and why.
+
+| Input | What it finds |
+|---|---|
+| the repository | more than two linked worktrees or five local branches, branches main already contains, a worktree where more than half the files of HEAD are gone, counting those that left the index and those that left the disk |
+| `--claims FILE` | claims that their own log does not support. Counts come from the output of `cargo test`, Vitest and Bun; any other runner counts as zero passed. Each claim is `{name, exit, passed, log, sha256}` |
+| `--report FILE` | `path:line` citations that do not resolve, or whose line does not hold the number or the quoted code written directly before them |
+| `--branch NAME --report FILE` | local unmerged branches that change the same files, moved files included, and that the report does not name |
+| `--log FILE` | lines that start with an ISO 8601 time, ending in Z or an offset such as +02:00, +0200 or +02, more than two minutes earlier than a line above them or in the future. Other times are not read |
+
+Exit codes: 0 nothing found, 1 findings on stdout, 2 an input was refused, 3 a bug in this tool.
