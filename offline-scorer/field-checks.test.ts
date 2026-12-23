@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createFixtureRepository, fixtureCommit, fixtureGit } from "../src/test-support/fixture-repo.js";
-import { checkChronology, checkCitations, checkClaims, checkLimits, checkRepository, FIELD_CASES, LINKED_WORKTREE_LIMIT, LOCAL_BRANCH_LIMIT, parseClaims, run, type Claim, type Finding } from "./field-checks.js";
+import { checkChronology, checkCitations, checkClaims, checkLimits, checkRepository, exitCode, FIELD_CASES, LINKED_WORKTREE_LIMIT, LOCAL_BRANCH_LIMIT, parseClaims, run, type Claim, type Finding } from "./field-checks.js";
 
 const roots: string[] = [];
 const NOW = Date.parse("2026-12-22T12:00:00Z");
@@ -327,8 +327,14 @@ describe("input", () => {
       "claims[0]: expected {name, command, exit, passed, log, sha256}",
       `claims[1].sha256: expected 64 lowercase hexadecimal characters, received "${"A".repeat(64)}"`
     ]);
-    expect(faults(JSON.stringify([claim]).replace("\"exit\":0", "\"exit\":101,\"exit\":0"))).toContain("repeats a field");
-    expect(parseClaims(JSON.stringify([{ ...claim, name: "\"exit\": 1" }]))).toHaveLength(1);
+    const twice = JSON.stringify([claim, { ...claim, passed: -1 }]).replaceAll("\"exit\":0", "\"exit\":101,\"ex\\u0069t\":0");
+    expect(faults(twice).split("\n")).toEqual([
+      "claims[1].passed: expected a whole number, received -1",
+      "claims[0].exit: repeated; keep the one its log supports",
+      "claims[1].exit: repeated; keep the one its log supports"
+    ]);
+    expect(faults("{")).not.toBe("");
+    expect(parseClaims(JSON.stringify([{ ...claim, name: "{\"exit\": 1}, \"exit\": 2" }]))).toHaveLength(1);
   });
 
 
@@ -341,5 +347,16 @@ describe("input", () => {
     expect(() => run([directory, "--branch", "main"], NOW)).toThrow("--branch needs the --report");
     expect(() => run([directory, "--main", "absent"], NOW)).toThrow("has no local branch absent");
     expect(() => run([directory, "--claims", claims], NOW)).toThrow("--claims: expected a non-empty list");
+    const codeOf = (argv: string[]): number => {
+      try {
+        run(argv, NOW);
+        return 0;
+      } catch (error) {
+        return exitCode(error);
+      }
+    };
+    writeFileSync(claims, "{");
+    expect([[], [join(directory, "..")], [directory, "--main", "absent"], [directory, "--claims", claims], [directory, "--log", "/absent"]].map(codeOf)).toEqual([2, 2, 2, 2, 2]);
+    expect(exitCode(new TypeError("a bug"))).toBe(3);
   });
 });

@@ -226,9 +226,9 @@ export function checkLimits(screen: string): Finding[] {
 }
 
 function git(directory: string, ...args: string[]): string {
-  return gitExecFileSync(directory, args, {
+  return refuseOnError(() => gitExecFileSync(directory, args, {
     encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"], timeout: GIT_DEADLINE_GUESS_MS
-  });
+  }));
 }
 
 const records = (output: string): string[] => output.split("\0").filter(Boolean);
@@ -239,7 +239,7 @@ function branches(repository: string, ...filter: string[]): string[] {
 
 function localBranch(repository: string, name: string): string {
   if (!branches(repository).includes(name)) {
-    throw new Error(`${repository} has no local branch ${name}; fetch it or name another`);
+    throw new InputRefused(`${repository} has no local branch ${name}; fetch it or name another`);
   }
   return `refs/heads/${name}`;
 }
@@ -310,23 +310,40 @@ function readOptions(argv: readonly string[]): { repository: string; options: Ma
   for (let at = 0; at < rest.length; at += 2) {
     const [name = "", value] = [rest[at], rest[at + 1]];
     if (!Object.hasOwn(OPTIONS, name) || value === undefined || options.has(name)) {
-      throw new Error(`${name} is unknown, repeated or has no value\n${USAGE}`);
+      throw new InputRefused(`${name} is unknown, repeated or has no value\n${USAGE}`);
     }
     options.set(name, value);
   }
   if (repository === undefined || repository.startsWith("--")) {
-    throw new Error(USAGE);
+    throw new InputRefused(USAGE);
   }
   if (options.has("--branch") && !options.has("--report")) {
-    throw new Error(`--branch needs the --report that should name pending changes\n${USAGE}`);
+    throw new InputRefused(`--branch needs the --report that should name pending changes\n${USAGE}`);
   }
   return { repository, options };
 }
 
+function repeatedFields(text: string): string[] {
+  let row = -1;
+  let seen = new Set<string>();
+  return [...text.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|\{/g)].flatMap(([token, name, colon]) => {
+    if (token === "{") {
+      [row, seen] = [row + 1, new Set()];
+    }
+    if (name === undefined || colon === undefined) {
+      return [];
+    }
+    const field = String(JSON.parse(name));
+    const isRepeated = seen.has(field);
+    seen.add(field);
+    return isRepeated ? [`claims[${row}].${field}: repeated; keep the one its log supports`] : [];
+  });
+}
+
 export function parseClaims(text: string): Claim[] {
-  const claims: unknown = JSON.parse(text);
+  const claims = refuseOnError(() => JSON.parse(text) as unknown);
   if (!Array.isArray(claims) || claims.length === 0) {
-    throw new Error("--claims: expected a non-empty list of claims");
+    throw new InputRefused("--claims: expected a non-empty list of claims");
   }
   const fields = Object.entries(CLAIM_FIELDS);
   const problems = claims.flatMap((claim: unknown, row) => {
@@ -339,22 +356,33 @@ export function parseClaims(text: string): Claim[] {
       ...fields.filter(([key, [accepts]]) => !accepts(values.get(key))).map(([key, [, expected]]) => `claims[${row}].${key}: expected ${expected}, received ${JSON.stringify(values.get(key)) ?? "nothing"}`)
     ];
   });
-  const written = text.match(/"(?:[^"\\]|\\.)*"\s*:/g)?.length ?? 0;
-  if (problems.length === 0 && written !== claims.length * fields.length) {
-    problems.push("--claims: a claim repeats a field; keep the one its log supports");
-  }
+  problems.push(...repeatedFields(text));
   if (problems.length > 0) {
-    throw new Error(problems.join("\n"));
+    throw new InputRefused(problems.join("\n"));
   }
   return claims as Claim[];
 }
 
 function readText(path: string): string {
-  const { size } = statSync(path);
+  const { size } = refuseOnError(() => statSync(path));
   if (size > MAX_INPUT_BYTES) {
-    throw new Error(`${path} has ${size} bytes; this check reads at most ${MAX_INPUT_BYTES}, so pass the part that matters`);
+    throw new InputRefused(`${path} has ${size} bytes; this check reads at most ${MAX_INPUT_BYTES}, so pass the part that matters`);
   }
   return readFileSync(path, "utf8");
+}
+
+class InputRefused extends Error {}
+
+export function exitCode(error: unknown): 2 | 3 {
+  return error instanceof InputRefused ? 2 : 3;
+}
+
+function refuseOnError<T>(read: () => T): T {
+  try {
+    return read();
+  } catch (error) {
+    throw new InputRefused(error instanceof Error ? error.message : String(error), { cause: error });
+  }
 }
 
 export function run(argv: readonly string[], now: number): Finding[] {
@@ -389,7 +417,7 @@ if (import.meta.main) {
     console.log(JSON.stringify({ schema: "field-checks/1", findings }, null, 2));
     process.exitCode = findings.length === 0 ? 0 : 1;
   } catch (error) {
-    console.error(error instanceof Error ? error.message : String(error));
-    process.exitCode = 2;
+    console.error(error instanceof InputRefused ? error.message : error);
+    process.exitCode = exitCode(error);
   }
 }

@@ -79,4 +79,4 @@ A case set of kind `label` is refused when answering one label every time would 
 | `--log FILE` | lines that start with an ISO 8601 time, ending in Z or an offset such as +02:00, +0200 or +02, more than two minutes earlier than a line above them or in the future. Other times are not read |
 | `--screen FILE` | provider limit banners at the start of a line, outside fenced or indented code, quotes and diffs. The wordings it knows are in `LIMIT_BANNER` |
 
-Exit codes: 0 nothing found, 1 findings on stdout, 2 an input was refused.
+Exit codes: 0 nothing found, 1 findings on stdout, 2 an input was refused, 3 a bug in this tool.
