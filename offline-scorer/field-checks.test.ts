@@ -84,7 +84,9 @@ describe("claims", () => {
     expect(check(green, { sha256: "0".repeat(64) })).toEqual(["its log suite.log is not the one the claim names"]);
     expect(check("0 pass\nexit=2\n", { exit: 1, passed: 0 })).toEqual(["it claims exit 1, and the log records 2"]);
     expect(check("0 pass\nexit=2\n", { exit: 2, passed: 0 })).toEqual([]);
-    expect(check("  2 pass\n  1 fail\nexit=0\n")).toEqual(["it claims success, and the log says \"1 fail\""]);
+    for (const end of ["", " ", "\t ", "\r"]) {
+      expect(check(`  2 pass${end}\n  1 fail${end}\nexit=0${end}\n`)).toEqual(["it claims success, and the log says \"1 fail\""]);
+    }
   });
 
   it("CS-007: counts one real limit banner among the words that a screen or a log only quotes", () => {
@@ -125,6 +127,7 @@ describe("claims", () => {
       [["/usr/bin/git", "--git-dir", "a", "--work-tree", "b", "-c", "user.name=x", "commit", "--no-verify"], "--no-verify"],
       [["git", "--config-env", "core.hooksPath=NONE", "commit"], "core.hooksPath=NONE"],
       [["git", "config", "unset", "core.hooksPath"], "core.hooksPath"],
+      [["git", "config", "core.hooksPath", "get"], "core.hooksPath"],
       ...["sudo", "nohup", "time", "exec", "command", "nice -n 5", "env -i", "{", "!"].map((front): [string[], string] => [bash(`${front} git commit --no-verify`), "--no-verify"]),
       ...["if git commit -n; then :; fi", "if :; then git commit -n; fi", "while git commit -n; do :; done", "until git commit -n; do :; done", "for a in b; do git commit -n; done"].map((script): [string[], string] => [bash(script), "-n"]),
       [bash("git commit '--no-verify'"), "--no-verify"],
@@ -139,7 +142,8 @@ describe("claims", () => {
     for (const command of [
       ["grep", "never use --no-verify", "AGENTS.md"], ["git", "grep", "-n", "--", "--no-verify", "a.ts"], ["git", "grep", "-e", "--no-verify"],
       ["git", "log", "-n", "3"], ["git", "commit", "-m", "--no-verify"], ["git", "commit", "-mn"], ["git", "merge", "-n", "lane"], ["git", "commit", "--", "-n"],
-      ["git", "config", "core.hooksPath"], ["git", "config", "--get", "core.hooksPath"], bash("echo 'git commit --no-verify'; git commit -m 'drop -n'")
+      ["git", "config", "core.hooksPath"], ["git", "config", "--get", "core.hooksPath"], ["git", "config", "--file", "f", "--get", "core.hooksPath", ".*"],
+      ["git", "config", "get", "--value", "a", "core.hooksPath", "b"], ["git", "config", "--get-all", "core.hooksPath", "a"], bash("echo 'git commit --no-verify'; git commit -m 'drop -n'")
     ]) {
       expect(check(green, { command })).toEqual([]);
     }

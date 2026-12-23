@@ -111,8 +111,9 @@ function gitOverride(args: readonly string[]): string | undefined {
     if (subcommand === undefined && HOOK_SETTING.test(/^--config-env=(.*)$/s.exec(word)?.[1] ?? "")) {
       return word;
     }
-    if (subcommand === "config" && HOOK_SETTING.test(word) && (next !== "" || args.some((other) => /^(?:--)?unset/.test(other)))) {
-      return word;
+    if (subcommand === "config" && HOOK_SETTING.test(word)) {
+      const isRead = args.some((other) => /^--get/.test(other)) || args.slice(0, at).some((other) => /^(?:get|list|--list|-l)$/.test(other));
+      return !isRead && (next !== "" || args.some((other) => /^(?:--)?unset/.test(other))) ? word : undefined;
     }
     if (RUNS_HOOKS.includes(subcommand ?? "") && (/^--no-veri/.test(word) || (/^(?:am|commit)$/.test(subcommand ?? "") && /^-[aeiopqsvz]*n/.test(word)))) {
       return word;
@@ -141,7 +142,7 @@ export function checkClaims(claims: readonly Claim[], read: (path: string) => st
     if (createHash("sha256").update(text).digest("hex") !== claim.sha256) {
       findings.push(found(`its log ${claim.log} is not the one the claim names`, "cite the digest of the log you read"));
     }
-    const lines = text.replaceAll(COLOR, "").split(/\r?\n/);
+    const lines = text.replaceAll(COLOR, "").split(/\r?\n/).map((line) => line.trimEnd());
     const exits = lines.flatMap((line) => EXIT_LINE.exec(line)?.[1] ?? []).map(Number);
     const failure = lines.find((line) => FAILED_LINE.test(line));
     const passed = lines.reduce((sum, line) => sum + Number(PASSED_LINES.map((pattern) => pattern.exec(line)?.[1]).find(Boolean) ?? 0), 0);
