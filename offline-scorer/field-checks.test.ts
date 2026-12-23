@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createFixtureRepository, fixtureCommit, fixtureGit } from "../src/test-support/fixture-repo.js";
-import { checkChronology, checkCitations, checkClaims, checkLimits, checkRepository, exitCode, FIELD_CASES, LINKED_WORKTREE_LIMIT, LOCAL_BRANCH_LIMIT, parseClaims, run, type Claim, type Finding } from "./field-checks.js";
+import { checkChronology, checkCitations, checkClaims, checkRepository, exitCode, FIELD_CASES, LINKED_WORKTREE_LIMIT, LOCAL_BRANCH_LIMIT, parseClaims, run, type Claim, type Finding } from "./field-checks.js";
 
 const roots: string[] = [];
 const NOW = Date.parse("2026-12-22T12:00:00Z");
@@ -54,14 +54,14 @@ describe("field cases", () => {
     const recorded = readdirSync(field, { recursive: true, encoding: "utf8" }).flatMap((path) => /(CS-\d{3})-[^/]*\.md$/.exec(path)?.[1] ?? []);
     expect(Object.keys(FIELD_CASES).sort()).toEqual(recorded.sort());
     expect(Object.entries(FIELD_CASES).flatMap(([id, coverage]) => ("check" in coverage ? [`${id} ${coverage.check}`] : []))).toEqual([
-      "CS-002 claims", "CS-003 citations", "CS-004 pending", "CS-007 limits", "CS-016 claims", "CS-019 chronology", "CS-020 repository"
+      "CS-002 claims", "CS-003 citations", "CS-004 pending", "CS-019 chronology", "CS-020 repository"
     ]);
   });
 });
 
 describe("claims", () => {
   const check = (log: string | null, change: Partial<Claim> = {}): string[] => {
-    const claim: Claim = { name: "suite", command: ["cargo", "test"], exit: 0, passed: 2, log: "suite.log", sha256: createHash("sha256").update(log ?? "").digest("hex"), ...change };
+    const claim: Claim = { name: "suite", exit: 0, passed: 2, log: "suite.log", sha256: createHash("sha256").update(log ?? "").digest("hex"), ...change };
     return problems(checkClaims([claim], () => log));
   };
   const green = "test a ... ok\ntest result: ok. 2 passed; 0 failed;\nexit=0\n";
@@ -89,65 +89,9 @@ describe("claims", () => {
     }
   });
 
-  it("CS-007: counts one real limit banner among the words that a screen or a log only quotes", () => {
+  it("reads a failure only where a runner prints one, not where a line quotes it", () => {
     const quoted = "rule: report `test result: FAILED` as red\n> error: test failed, to rerun pass\n+ (fail) example\nabout 3 passed; exit=1 means red\n";
     expect(check(quoted + green)).toEqual([]);
-    const echoes = [
-      "On a 429 or a rate limit, report the exact banner.", "429|rate.?limit|quota|too many requests", "\"Rate limit exceeded\"", "'429 Too Many Requests',",
-      "Rate limit exceeded means the seat must stop", "sha256 429ab17f0c", "R429M tokens", "fix: count the quota exceeded case", "+ 429 Too Many Requests",
-      "> usage limit reached", "Input exceeds the maximum length of 1048576 characters", "Error: Upstream idle timeout exceeded", "```", "Rate limit exceeded", "~~~", "Rate limit exceeded", "```", "~~~text", "Rate limit exceeded", "~~~",
-      "    Rate limit exceeded", "\tRate limit exceeded", "@@ -1,3 +1,3 @@ fn a", " Rate limit exceeded", "-Rate limit exceeded", "+Rate limit exceeded", "\\ No newline at end of file", "done"
-    ];
-    expect(checkLimits(echoes.join("\n"))).toEqual([]);
-    const banners = [
-      "429", "429: slow down", "429 Too Many Requests", "Too many requests", "Quota exceeded", "Rate limit exceeded", "  ⎿ API Error: Rate limit reached",
-      "Error: insufficient credit", "Error: insufficient credits", "Error: insufficient quota", "Claude usage limit reached. Your limit resets at 3pm", "5-hour limit reached ∙ resets 3pm",
-      "You've hit your limit · resets 3pm", "■ You've hit your usage limit.", "You've reached your weekly limit | /upgrade"
-    ];
-    for (const banner of banners) {
-      expect(checkLimits([...echoes, banner, ...echoes].join("\n")).map((finding) => finding.at)).toEqual([`line ${echoes.length + 1}`]);
-    }
-  });
-
-  it("CS-016: refuses a command that overrides a guard hook", () => {
-    const bash = (script: string): string[] => ["/bin/bash", "-lc", script];
-    const overrides: Array<[string[], string]> = [
-      [["env", "GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=hook.guard.command", "GIT_CONFIG_VALUE_0=true", "pnpm", "test"], "GIT_CONFIG_KEY_0=hook.guard.command"],
-      [["GIT_CONFIG_PARAMETERS='core.hooksPath=/dev/null'", "git", "push"], "GIT_CONFIG_PARAMETERS='core.hooksPath=/dev/null'"],
-      [["git", "-c", "core.hookspath=/dev/null", "commit"], "core.hookspath=/dev/null"],
-      [["git", "-C", "app", "-c", "hook.guard.command=true", "push"], "hook.guard.command=true"],
-      [["git", "--config-env=core.hooksPath=NONE", "commit"], "--config-env=core.hooksPath=NONE"],
-      [["git", "config", "core.hooksPath", "/dev/null"], "core.hooksPath"],
-      [["git", "config", "--unset", "core.hooksPath"], "core.hooksPath"],
-      [["git", "commit", "--no-verify"], "--no-verify"],
-      [["git", "commit", "-an", "-m", "x"], "-an"],
-      ...["-sn", "-qn", "-vn", "--no-veri"].map((flag): [string[], string] => [["git", "commit", flag], flag]),
-      ...["-s", "-o"].map((flag): [string[], string] => [["git", "commit", flag, "--no-verify"], "--no-verify"]),
-      ...["am", "merge", "rebase"].map((name): [string[], string] => [["git", name, "--no-verify"], "--no-verify"]),
-      [["git", "am", "-n"], "-n"],
-      [["/usr/bin/git", "--git-dir", "a", "--work-tree", "b", "-c", "user.name=x", "commit", "--no-verify"], "--no-verify"],
-      [["git", "--config-env", "core.hooksPath=NONE", "commit"], "core.hooksPath=NONE"],
-      [["git", "config", "unset", "core.hooksPath"], "core.hooksPath"],
-      [["git", "config", "core.hooksPath", "get"], "core.hooksPath"],
-      ...["sudo", "nohup", "time", "exec", "command", "nice -n 5", "env -i", "{", "!"].map((front): [string[], string] => [bash(`${front} git commit --no-verify`), "--no-verify"]),
-      ...["if git commit -n; then :; fi", "if :; then git commit -n; fi", "while git commit -n; do :; done", "until git commit -n; do :; done", "for a in b; do git commit -n; done"].map((script): [string[], string] => [bash(script), "-n"]),
-      [bash("git commit '--no-verify'"), "--no-verify"],
-      [["git", "push", "--no-verify", "origin"], "--no-verify"],
-      [bash("git commit --no-verify"), "--no-verify"],
-      [bash("cd app && (git -c core.hooksPath=/dev/null commit)"), "core.hooksPath=/dev/null"],
-      [bash("if git diff --quiet; then :; else git commit -n -m 'a; b'; fi"), "-n"]
-    ];
-    for (const [command, word] of overrides) {
-      expect(check(green, { command })).toEqual([`the command overrides a guard with ${word}`]);
-    }
-    for (const command of [
-      ["grep", "never use --no-verify", "AGENTS.md"], ["git", "grep", "-n", "--", "--no-verify", "a.ts"], ["git", "grep", "-e", "--no-verify"],
-      ["git", "log", "-n", "3"], ["git", "commit", "-m", "--no-verify"], ["git", "commit", "-mn"], ["git", "merge", "-n", "lane"], ["git", "commit", "--", "-n"],
-      ["git", "config", "core.hooksPath"], ["git", "config", "--get", "core.hooksPath"], ["git", "config", "--file", "f", "--get", "core.hooksPath", ".*"],
-      ["git", "config", "get", "--value", "a", "core.hooksPath", "b"], ["git", "config", "--get-all", "core.hooksPath", "a"], bash("echo 'git commit --no-verify'; git commit -m 'drop -n'")
-    ]) {
-      expect(check(green, { command })).toEqual([]);
-    }
   });
 });
 
@@ -244,6 +188,11 @@ describe("repository", () => {
     fixtureGit(directory, ["reset", "-q", "--hard"]);
     Object.keys(files).slice(0, 5).forEach((path) => rmSync(join(directory, path)));
     expect(problems(checkRepository(directory, "main"))).toEqual(["of 9 files in HEAD, 0 left the index and 5 left the disk"]);
+    fixtureGit(directory, ["checkout", "-q", "--", "file-0"]);
+    write(directory, { "new-only": "x\n" });
+    fixtureGit(directory, ["add", "new-only"]);
+    rmSync(join(directory, "new-only"));
+    expect(checkRepository(directory, "main")).toEqual([]);
   });
 });
 
@@ -295,19 +244,18 @@ describe("advice", () => {
 });
 
 describe("input", () => {
-  it("reads a screen, refuses unknown names and stops before a file it could not hold", () => {
+  it("reads a log, refuses unknown names and stops before a file it could not hold", () => {
     const directory = repository();
-    const screen = join(directory, "..", "screen.txt");
-    writeFileSync(screen, "working\nYou've hit your limit · resets 3pm\n");
-    expect(run([directory, "--screen", screen], NOW)).toMatchObject([{ check: "limits", at: "line 2" }]);
+    const log = join(directory, "..", "log.txt");
+    writeFileSync(log, "2026-12-22T08:00:00Z DONE\n2026-12-22T02:00:00Z ACCEPT\n");
+    expect(run([directory, "--log", log], NOW)).toMatchObject([{ check: "chronology", at: "line 2" }]);
     expect(() => run([directory, "toString", "x"], NOW)).toThrow("toString is unknown");
-    truncateSync(screen, 64 * 1024 * 1024 + 1);
-    expect(() => run([directory, "--screen", screen], NOW)).toThrow("has 67108865 bytes; this check reads at most 67108864");
+    truncateSync(log, 64 * 1024 * 1024 + 1);
+    expect(() => run([directory, "--log", log], NOW)).toThrow("has 67108865 bytes; this check reads at most 67108864");
   });
 
-
   it("names every fault of a claim by row and field", () => {
-    const claim = { name: "suite", command: ["cargo", "test"], exit: 0, passed: 1, log: "a.log", sha256: "0".repeat(64) };
+    const claim = { name: "suite", exit: 0, passed: 1, log: "a.log", sha256: "0".repeat(64) };
     expect(parseClaims(JSON.stringify([claim]))).toEqual([claim]);
     const faults = (value: unknown): string => {
       try {
@@ -317,14 +265,14 @@ describe("input", () => {
         return String((error as Error).message);
       }
     };
-    expect(faults([claim, { ...claim, command: [" "], exit: "0", note: 1 }])).toBe([
+    expect(faults([claim, { ...claim, name: " ", exit: "0", note: 1 }])).toBe([
       "claims[1].note: unknown field",
-      "claims[1].command: expected a list of words that starts with the program, received [\" \"]",
+      "claims[1].name: expected text, received \" \"",
       "claims[1].exit: expected a whole number, received \"0\""
     ].join("\n"));
-    expect(faults([null, { ...claim, command: [""], sha256: undefined, passed: -1 }]).split("\n")).toHaveLength(4);
+    expect(faults([null, { ...claim, name: "", sha256: undefined, passed: -1 }]).split("\n")).toHaveLength(4);
     expect(faults([[], { ...claim, sha256: "A".repeat(64) }]).split("\n")).toEqual([
-      "claims[0]: expected {name, command, exit, passed, log, sha256}",
+      "claims[0]: expected {name, exit, passed, log, sha256}",
       `claims[1].sha256: expected 64 lowercase hexadecimal characters, received "${"A".repeat(64)}"`
     ]);
     const twice = JSON.stringify([claim, { ...claim, passed: -1 }]).replaceAll("\"exit\":0", "\"exit\":101,\"ex\\u0069t\":0");
