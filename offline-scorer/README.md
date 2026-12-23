@@ -65,3 +65,17 @@ A case set of kind `label` is refused when answering one label every time would 
 | `unanswered-case-ignored.patch` | A case with too few attempts is unanswered. |
 | `identity-flip-accepted.patch` | One subject id has one description. |
 | `floor-allows-constant-label.patch` | A constant label can never meet the floor. |
+
+## Field checks
+
+`bun offline-scorer/field-checks.ts <repository>` looks for failures that field-evals/ recorded and a program can recognise. It reads files and Git, changes nothing and calls no model. `FIELD_CASES` in that file decides every recorded case: checked here, already refused by a named tool, or not mechanical and why.
+
+| Input | What it finds |
+|---|---|
+| the repository | more than two linked worktrees or five local branches, branches main already contains, a worktree whose index or files no longer match HEAD |
+| `--claims FILE` | claims of success that their own log does not support, and commands that override a guard hook. Each claim is `{name, command, exit, passed, log, sha256}` |
+| `--report FILE` | `path:line` citations that do not resolve, or whose line does not hold the number or quoted text beside them |
+| `--branch NAME --report FILE` | local unmerged branches that change the same files and that the report does not name |
+| `--log FILE` | lines stamped earlier than the line before them, or in the future |
+
+Exit codes: 0 nothing found, 1 findings on stdout, 2 an input was refused.
