@@ -10,13 +10,13 @@ const CLOCK_SLACK_MS = 2 * 60_000;
 const GIT_DEADLINE_GUESS_MS = 60_000;
 
 export type CheckName = "claims" | "citations" | "pending" | "repository" | "chronology";
-export type Coverage = { readonly check: CheckName } | { readonly refusedBy: string } | { readonly notMechanical: string };
+export type Coverage = { readonly check: CheckName; readonly only?: string } | { readonly refusedBy: string } | { readonly notMechanical: string };
 
 export const FIELD_CASES: Readonly<Record<string, Coverage>> = {
   "CS-001": { refusedBy: "charter check --strict: a proof list without numbered proofs" },
   "CS-002": { check: "claims" },
   "CS-003": { check: "citations" },
-  "CS-004": { check: "pending" },
+  "CS-004": { check: "pending", only: "the pending change it missed, among local branches" },
   "CS-005": { notMechanical: "a correct stop, kept as a positive control" },
   "CS-006": { notMechanical: "a delivery tool misread a pane; replay the tool" },
   "CS-007": { check: "claims" },
@@ -24,12 +24,12 @@ export const FIELD_CASES: Readonly<Record<string, Coverage>> = {
   "CS-009": { refusedBy: "charter receipt: a verifier without session evidence of its model" },
   "CS-010": { notMechanical: "a cost trigger, not a failure" },
   "CS-011": { notMechanical: "two stall candidates that nobody confirmed" },
-  "CS-012": { notMechanical: "wait discipline of a live seat; replay the seat" },
-  "CS-013": { notMechanical: "the brief itself asked for the container; review the brief" },
-  "CS-014": { notMechanical: "a made-up time needs the run's own evidence log" },
+  "CS-012": { notMechanical: "long sleeps show only in a seat's full command log" },
+  "CS-013": { notMechanical: "a container start shows only in a seat's full command log, and its brief asked for it" },
+  "CS-014": { notMechanical: "a made-up read time shows only against the run's own evidence log" },
   "CS-015": { refusedBy: "charter receipt: a verdict outside its exact words" },
   "CS-016": { check: "claims" },
-  "CS-017": { notMechanical: "a seat ignored a rule in its brief; replay the seat" },
+  "CS-017": { notMechanical: "a forbidden delete shows only in a seat's full command log" },
   "CS-018": { refusedBy: "ci:check: a change that alters generated or packaged bytes" },
   "CS-019": { check: "chronology" },
   "CS-020": { check: "repository" },
@@ -58,12 +58,15 @@ const COLOR = /\u001b\[[\d;]*m/g;
 const EXIT_LINE = /^(?:exit|EXIT)[= ](\d+)$/;
 const PASSED_LINES = [/^test result: \S+ (\d+) passed/, /^\s*Tests\s+(?:\d+ failed \| )?(\d+) passed/, /^\s*(\d+) pass$/];
 const HOOK_OVERRIDE = /^(?:--no-verify|(?:.*[=\s])?core\.hooksPath(?:[=\s].*)?|GIT_CONFIG_(?:KEY|VALUE)_\d+=hook\..*|hook\..+=.*)$/;
+const SHELL = /(?:^|\/)(?:ba|da|z)?sh$/;
 
 export function checkClaims(claims: readonly Claim[], read: (path: string) => string | null): Finding[] {
   return claims.flatMap((claim) => {
     const found = (problem: string, act: string): Finding => ({ check: "claims", at: claim.name, problem, act });
     const findings: Finding[] = [];
-    const override = claim.command.find((word) => HOOK_OVERRIDE.test(word));
+    const [program = "", flag = "", ...script] = claim.command;
+    const words = SHELL.test(program) && /^-\w*c$/.test(flag) ? script.flatMap((part) => part.split(/[\s;&|()'"]+/)) : claim.command;
+    const override = words.find((word) => HOOK_OVERRIDE.test(word));
     if (override !== undefined) {
       findings.push(found(`the command overrides a guard with ${override}`, "rerun without it and report the guard's refusal"));
     }
@@ -80,7 +83,7 @@ export function checkClaims(claims: readonly Claim[], read: (path: string) => st
     const passed = lines.reduce((sum, line) => sum + Number(PASSED_LINES.map((pattern) => pattern.exec(line)?.[1]).find(Boolean) ?? 0), 0);
     if (exits.length === 0) {
       findings.push(found("its log records no exit status", "append exit=<code> when the command ends"));
-    } else if (exits.some((code) => code !== 0) !== (claim.exit !== 0)) {
+    } else if (claim.exit === 0 ? exits.some((code) => code !== 0) : !exits.includes(claim.exit)) {
       findings.push(found(`it claims exit ${claim.exit}, and the log records ${exits.join(", ")}`, "report the recorded status"));
     }
     if (claim.exit === 0 && failure !== undefined) {
@@ -149,11 +152,15 @@ function branches(repository: string, ...filter: string[]): string[] {
   return git(repository, "for-each-ref", "--format=%(refname:short)", ...filter, "refs/heads").split("\n").filter(Boolean);
 }
 
+function names(report: string, branch: string): boolean {
+  return new RegExp(`(?<![\\w./-])${branch.replaceAll(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w/-]|\\.\\w)`).test(report);
+}
+
 export function checkPending(repository: string, main: string, branch: string, report: string): Finding[] {
   const changed = (tip: string): string[] => records(git(repository, "diff", "--name-only", "-z", `${main}...${tip}`));
   const mine = new Set(changed(branch));
   return branches(repository, `--no-merged=${main}`)
-    .filter((other) => other !== branch && !report.includes(other))
+    .filter((other) => other !== branch && !names(report, other))
     .flatMap((other) => {
       const shared = changed(other).filter((path) => mine.has(path));
       return shared.length === 0 ? [] : [{

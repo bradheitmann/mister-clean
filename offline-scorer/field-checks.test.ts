@@ -79,6 +79,8 @@ describe("claims", () => {
     ]);
     expect(check(`${green}test result: FAILED. 0 passed; 1 failed;\nexit=101\nexit=0\n`)[0]).toBe("it claims exit 0, and the log records 0, 101, 0");
     expect(check(green, { sha256: "0".repeat(64) })).toEqual(["its log suite.log is not the one the claim names"]);
+    expect(check("0 pass\nexit=2\n", { exit: 1, passed: 0 })).toEqual(["it claims exit 1, and the log records 2"]);
+    expect(check("0 pass\nexit=2\n", { exit: 2, passed: 0 })).toEqual([]);
   });
 
   it("CS-007: ignores failure words that a log only quotes", () => {
@@ -89,6 +91,9 @@ describe("claims", () => {
   it("CS-016: refuses a command that overrides a guard hook", () => {
     for (const word of ["--no-verify", "core.hooksPath=/dev/null", "GIT_CONFIG_KEY_0=hook.guard.command", "hook.guard.command=true"]) {
       expect(check(green, { command: ["git", word, "commit"] })).toEqual([`the command overrides a guard with ${word}`]);
+    }
+    for (const script of ["git commit --no-verify", "cd app && (git -c core.hooksPath=/dev/null commit)"]) {
+      expect(check(green, { command: ["/bin/bash", "-lc", script] })).toHaveLength(1);
     }
     expect(check(green, { command: ["grep", "never use --no-verify", "AGENTS.md"] })).toEqual([]);
   });
@@ -106,6 +111,7 @@ describe("citations", () => {
     expect(check("The threshold is 3 (src/gate.ts:2).")).toEqual(["the claim says 3, and the line says \"if (count > 2) {\""]);
     expect(check("`accept()` at src/gate.ts:3")).toEqual(["the claim says accept(), and the line says \"reject();\""]);
     expect(check("See src/gate.ts:5 and src/gate.ts:3-2 and src/gone.ts:1.")).toEqual(["the file has 4 lines", "the file has 4 lines", "the cited file does not exist at this commit"]);
+    expect(check("See src/gate.ts:0.")).toEqual(["the file has 4 lines"]);
   });
 });
 
@@ -116,6 +122,8 @@ describe("chronology", () => {
     expect(findings.map((finding) => finding.at)).toEqual(["line 4"]);
     expect(findings[0]?.problem).toContain("6.0 h before an earlier line");
     expect(checkChronology("2026-12-22T12:03:00Z early\n2026-13-01T00:00:00Z never\n", NOW)).toHaveLength(2);
+    const drift = ["08:10:00", "08:08:30", "08:07:00"].map((time) => `2026-12-22T${time}Z step\n`).join("");
+    expect(checkChronology(drift, NOW).map((finding) => finding.at)).toEqual(["line 3"]);
   });
 });
 
@@ -131,6 +139,14 @@ describe("repository", () => {
     expect(checkRepository(directory, "main")).toEqual([]);
     fixtureGit(directory, ["worktree", "add", "-q", "-b", "extra", join(directory, "..", "extra"), "main"]);
     expect(problems(checkRepository(directory, "main"))).toEqual(["3 linked worktrees; the limit is 2", "6 local branches; the limit is 5", "main already contains it"]);
+  });
+
+  it("names a registered worktree that is gone from disk", () => {
+    const directory = repository();
+    branchWith(directory, "lane", { lane: "x\n" });
+    fixtureGit(directory, ["worktree", "add", "-q", join(directory, "..", "lane"), "lane"]);
+    rmSync(join(directory, "..", "lane"), { recursive: true });
+    expect(problems(checkRepository(directory, "main"))).toEqual(["registered but missing on disk"]);
   });
 
   it("CS-020: refuses a worktree whose index or files no longer match HEAD", () => {
@@ -156,6 +172,10 @@ describe("pending changes", () => {
     writeFileSync(report, "Changes a.ts:1.\n");
     const argv = [directory, "--branch", "mine", "--report", report];
     expect(run(argv, NOW)).toMatchObject([{ check: "pending", at: "theirs", problem: "it also changes a.ts, and the report does not name it" }]);
+    for (const other of ["theirs-2 and more/theirs", "theirstory", "theirs.ts"]) {
+      writeFileSync(report, `Changes a.ts:1. Not ${other}.\n`);
+      expect(run(argv, NOW)).toHaveLength(1);
+    }
     writeFileSync(report, "Changes a.ts:1. Lands before theirs, which must then rebase.\n");
     expect(run(argv, NOW)).toEqual([]);
   });
